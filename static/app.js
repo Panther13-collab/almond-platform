@@ -3245,21 +3245,22 @@ function initCoverLetterModal() {
     });
 
     downloadBtn?.addEventListener("click", () => {
-
         const textarea = document.getElementById("coverLetterTextarea");
-
         if (!textarea || !textarea.value) return;
 
+        if (!isUserLoggedIn()) {
+            sessionStorage.setItem("almond_pending_download_cl", textarea.value);
+            if (typeof window.openAuthModal === "function") {
+                window.openAuthModal("signup", "download_cover_letter");
+            }
+            return;
+        }
+
         const blob = new Blob([textarea.value], { type: "text/plain;charset=utf-8" });
-
         const a = document.createElement("a");
-
         a.href = URL.createObjectURL(blob);
-
         a.download = `Tailored_Cover_Letter_${Date.now()}.txt`;
-
         a.click();
-
     });
 
 }
@@ -5662,7 +5663,9 @@ window.openProfileModal = function(contextReason = "") {
     if (contextNotice) {
         if (contextReason === "search_intercept" || contextReason === "signup_links" || contextReason === "save_job") {
             if (contextText) {
-                if (contextReason === "save_job") {
+                if (contextReason === "download_cover_letter") {
+                    contextText.textContent = "Create a free candidate account or sign in to download tailored cover letters as .txt files.";
+                } else if (contextReason === "save_job") {
                     contextText.textContent = "Create a free account to save jobs to your personal Kanban tracker and access them anytime.";
                 } else if (contextReason === "signup_links") {
                     contextText.textContent = "Sign up free in seconds to unblur direct company apply links & save jobs.";
@@ -5972,6 +5975,18 @@ window.handleAuthSubmit = async function(e) {
                 }
             }, 350);
             return;
+        }
+
+        const pendingDownloadCl = sessionStorage.getItem("almond_pending_download_cl");
+        if (pendingDownloadCl) {
+            sessionStorage.removeItem("almond_pending_download_cl");
+            try {
+                const blob = new Blob([pendingDownloadCl], { type: "text/plain;charset=utf-8" });
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(blob);
+                a.download = `Tailored_Cover_Letter_${Date.now()}.txt`;
+                a.click();
+            } catch (_) {}
         }
 
         const pendingSaveJobStr = sessionStorage.getItem("almond_pending_save_job");

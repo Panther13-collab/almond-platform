@@ -481,7 +481,7 @@
             justify-content: flex-start !important;
         }
 
-        /* Persistent Fixed Background: Zero-video GPU-light ambient studio backdrop */
+        /* Persistent Fixed Background: Apple Ceramic Minimalist studio backdrop */
         #persistentHeroBg {
             position: fixed !important;
             inset: 0 !important;
@@ -492,33 +492,7 @@
             pointer-events: none !important;
             overflow: hidden !important;
             background-color: #faf8f5 !important;
-            background-image:
-                radial-gradient(60% 45% at 18% 12%, rgba(124, 58, 237, 0.08), transparent 70%),
-                radial-gradient(50% 45% at 85% 22%, rgba(217, 119, 6, 0.07), transparent 70%),
-                radial-gradient(65% 50% at 50% 90%, rgba(16, 185, 129, 0.05), transparent 75%) !important;
-            transform: scale(1.28) translate(-8.5%, 0) !important;
-            transform-origin: center center !important;
             opacity: 1 !important;
-        }
-
-        /* Moving Soldier Video Background (Right-Bottom away from letters) */
-        #persistentHeroBg video {
-            display: none;
-        }
-        @media (min-width: 768px) {
-            #persistentHeroBg video {
-                display: block !important;
-                position: absolute !important;
-                right: -2% !important;
-                bottom: 0 !important;
-                width: 45vw !important;
-                max-width: 650px !important;
-                height: 80vh !important;
-                object-fit: contain !important;
-                object-position: right bottom !important;
-                opacity: 0.28 !important;
-                pointer-events: none !important;
-            }
         }
 
         /* Mobile Scrolling Fluidity & GPU Hardware Compositing: 60/120fps fluid scrolling */
@@ -880,17 +854,8 @@
     <!-- KINETIC REEL / STORY PRESENTATION VIEWPORT -->
     <div id="story-viewport" class="relative w-full min-h-screen">
 
-        <!-- PERSISTENT LIGHTWEIGHT AMBIENT BACKDROP (0 KB on mobile; crisp studio artwork on desktop) -->
-        <div id="persistentHeroBg" class="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#faf8f5]">
-            <!-- Desktop Animated Soldier Video Loop (Right-Bottom Corner) -->
-            <video autoplay loop muted playsinline preload="auto" poster="/static/warrior_clean.webp" class="pointer-events-none">
-                <source src="/static/kage_clean.webm" type="video/webm">
-                <source src="/static/kage_clean.mp4" type="video/mp4">
-            </video>
-            <!-- Atmospheric washes ensuring text readability -->
-            <div class="absolute inset-0 bg-[#faf8f5]/55 pointer-events-none"></div>
-            <div class="absolute inset-0 bg-gradient-to-t from-[#faf8f5] via-transparent to-[#faf8f5]/80 pointer-events-none"></div>
-        </div>
+        <!-- PERSISTENT CLEAN MINIMALIST BACKDROP -->
+        <div id="persistentHeroBg" class="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#faf8f5]"></div>
 
         <div id="story-track" class="w-full relative z-10 flex flex-col">
 
@@ -3428,7 +3393,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261130_v33_guest_ai_save_auth"></script>
+    <script src="/static/app.js?v=20261130_v34_download_txt_auth_clean_bg"></script>
     <script>
         lucide.createIcons();
     </script>
