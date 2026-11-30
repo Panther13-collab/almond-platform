@@ -1817,7 +1817,7 @@ def omni_search_all_feeds(
 
     # 7. Fetch external / LinkedIn postings when matching resume (or on initial search)
     external_jobs = []
-    if match_resume and offset == 0:
+    if offset == 0:
         try:
             from core.job_engine import query_linkedin_jobs
             li_query = (target_role or "").strip()

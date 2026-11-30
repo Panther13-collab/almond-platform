@@ -5509,7 +5509,9 @@ window.switchAuthTab = function(tab) {
         if (tabLogin) tabLogin.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all text-slate-600 hover:text-slate-950 cursor-pointer";
         if (tabSignup) tabSignup.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all bg-white text-slate-950 shadow-xs cursor-pointer";
         if (nameField) nameField.classList.add("hidden");
-        if (confirmPassField) confirmPassField.classList.add("hidden");
+        if (confirmPassField) confirmPassField.classList.remove("hidden");
+        const confirmPassInput = document.getElementById("authConfirmPasswordInput");
+        if (confirmPassInput) confirmPassInput.required = true;
         if (submitBtnText) submitBtnText.textContent = "Create Free Account →";
         if (toggleHint) toggleHint.innerHTML = `Already have an account? <button type="button" onclick="switchAuthTab('login')" class="text-violet-700 font-bold hover:underline cursor-pointer">Log in with Email</button>`;
     } else {
@@ -5518,6 +5520,8 @@ window.switchAuthTab = function(tab) {
         if (tabSignup) tabSignup.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all text-slate-600 hover:text-slate-950 cursor-pointer";
         if (nameField) nameField.classList.add("hidden");
         if (confirmPassField) confirmPassField.classList.add("hidden");
+        const confirmPassInput = document.getElementById("authConfirmPasswordInput");
+        if (confirmPassInput) confirmPassInput.required = false;
         if (submitBtnText) submitBtnText.textContent = "Log In to Almond Jobs";
         if (toggleHint) toggleHint.innerHTML = `Don't have an account? <button type="button" onclick="switchAuthTab('signup')" class="text-violet-700 font-bold hover:underline cursor-pointer">Sign up free</button>`;
     }
@@ -8303,12 +8307,36 @@ window.toggleJobSaveInKanban = function(jobObj) {
     }
 };
 
-window.buildExternalLinkedinCardHtml = function(ej) {
+window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
     const ejComp = window.escapeClean(ej.company || "External Employer");
     const ejRole = window.escapeClean(ej.role || ej.title || "Role Opening");
     const ejLoc = window.escapeClean(ej.location || "Remote / India");
     const ejDate = window.escapeClean(ej.date_posted_str || "Recent");
     const ejUrl = (ej.url && /^(https?:\/\/)/i.test(ej.url)) ? encodeURI(ej.url) : "#";
+
+    if (isBlurredVip) {
+        return `
+            <div onclick="openAuthModal('signup')" class="w-full p-4 rounded-2xl bg-white/95 border border-slate-200/90 hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer group shadow-2xs">
+                <div class="min-w-0 space-y-1.5 flex-1">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition">🏢 ${ejComp}</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">LinkedIn (Unofficial)</span>
+                    </div>
+                    <div class="filter blur-[4.5px] opacity-60 select-none pointer-events-none space-y-0.5">
+                        <h4 class="text-sm font-black text-slate-900">${ejRole}</h4>
+                        <div class="text-xs text-slate-600">📍 ${ejLoc} &bull; ${ejDate}</div>
+                    </div>
+                </div>
+                <div class="shrink-0">
+                    <button type="button" onclick="event.stopPropagation();openAuthModal('signup');" class="px-4 py-2 rounded-xl bg-slate-950 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shadow-xs cursor-pointer">
+                        <span>🔒</span>
+                        <span>Sign Up to View</span>
+                    </button>
+                </div>
+            </div>
+        `;
+    }
+
     const isAuthLocked = !isUserLoggedIn() || Boolean(ej.is_auth_locked);
     const actionEl = isAuthLocked
         ? window.renderDirectApplyActionHtml({ isAuthLocked: true, isVipLocked: false, safeUrl: "#", compact: true })
@@ -8360,7 +8388,7 @@ window.loadMoreLinkedinResults = async function() {
         const moreJobs = data.external_jobs || [];
         moreJobs.forEach(ej => {
             const wrapper = document.createElement("div");
-            wrapper.innerHTML = window.buildExternalLinkedinCardHtml(ej);
+            wrapper.innerHTML = window.buildExternalLinkedinCardHtml(ej, !isUserLoggedIn());
             if (wrapper.firstElementChild) listEl.appendChild(wrapper.firstElementChild);
         });
         window.omniLinkedinOffset = data.next_offset || (window.omniLinkedinOffset + moreJobs.length);
@@ -8507,53 +8535,62 @@ window.renderOmniResults = function(result, query, append) {
 
     if (!userLoggedIn) {
         // GUEST / UNAUTHENTICATED RULE:
-        // When resume is uploaded: display exactly 5 free direct jobs; remaining jobs locked behind VIP.
-        // Standard feed: display 9 free direct jobs (4 latest + 5 benchmark); remaining locked behind VIP.
-        const isLatestJob = (j) => {
-            if (j.days_ago !== undefined && j.days_ago <= 5) return true;
-            if (j.is_latest_vip || j.is_fresh || j.is_just_now) return true;
-            const str = String(j.date_posted_str || "").toLowerCase();
-            return str.includes("now") || str.includes("today") || str.includes("1d") || str.includes("2d") || str.includes("3d") || str.includes("4d") || str.includes("5d");
-        };
-
-        let freePool = [];
-        let lockedPool = [];
-
-        if (window.omniMatchResumeMode) {
-            freePool = items.slice(0, 5);
-            lockedPool = items.slice(5);
+        // 1. On initial load (!append): First freeLimit jobs are free and unblocked (4 latest + 5 benchmark, or 5 for resume).
+        // 2. On "Show 5 more" (append === true): ALL newly appended jobs are ALWAYS BLURRED VIP JOBS!
+        if (append) {
+            displayItems.forEach(j => {
+                j._isFreeUnrestricted = false;
+                j._isBlurredVip = true;
+                j.is_auth_locked = true;
+                j.is_locked = true;
+            });
         } else {
-            const latestPool = items.filter(isLatestJob);
-            const standardPool = items.filter(j => !isLatestJob(j));
+            const isLatestJob = (j) => {
+                if (j.days_ago !== undefined && j.days_ago <= 5) return true;
+                if (j.is_latest_vip || j.is_fresh || j.is_just_now) return true;
+                const str = String(j.date_posted_str || "").toLowerCase();
+                return str.includes("now") || str.includes("today") || str.includes("1d") || str.includes("2d") || str.includes("3d") || str.includes("4d") || str.includes("5d");
+            };
 
-            const freeLatest = latestPool.slice(0, 4);
-            const remainingLatest = latestPool.slice(4);
+            let freePool = [];
+            let lockedPool = [];
 
-            const freeStandard = standardPool.slice(0, 5);
-            const remainingStandard = standardPool.slice(5);
+            if (window.omniMatchResumeMode) {
+                freePool = items.slice(0, 5);
+                lockedPool = items.slice(5);
+            } else {
+                const latestPool = items.filter(isLatestJob);
+                const standardPool = items.filter(j => !isLatestJob(j));
 
-            freePool = freeLatest.concat(freeStandard);
-            if (freePool.length < 9 && remainingLatest.length > 0) {
-                const needed = 9 - freePool.length;
-                freePool = freePool.concat(remainingLatest.splice(0, needed));
+                const freeLatest = latestPool.slice(0, 4);
+                const remainingLatest = latestPool.slice(4);
+
+                const freeStandard = standardPool.slice(0, 5);
+                const remainingStandard = standardPool.slice(5);
+
+                freePool = freeLatest.concat(freeStandard);
+                if (freePool.length < 9 && remainingLatest.length > 0) {
+                    const needed = 9 - freePool.length;
+                    freePool = freePool.concat(remainingLatest.splice(0, needed));
+                }
+                lockedPool = remainingLatest.concat(remainingStandard);
             }
-            lockedPool = remainingLatest.concat(remainingStandard);
+
+            freePool.forEach(j => {
+                j._isFreeUnrestricted = true;
+                j.is_auth_locked = false;
+                j.is_locked = false;
+            });
+
+            lockedPool.forEach(j => {
+                j._isFreeUnrestricted = false;
+                j._isBlurredVip = true;
+                j.is_auth_locked = true;
+                j.is_locked = true;
+            });
+
+            displayItems = freePool.concat(lockedPool);
         }
-
-        freePool.forEach(j => {
-            j._isFreeUnrestricted = true;
-            j.is_auth_locked = false;
-            j.is_locked = false;
-        });
-
-        lockedPool.forEach(j => {
-            j._isFreeUnrestricted = false;
-            j._isBlurredVip = true;
-            j.is_auth_locked = true;
-            j.is_locked = true;
-        });
-
-        displayItems = freePool.concat(lockedPool);
     }
 
     displayItems.forEach((job, jobIdx) => {
@@ -8561,7 +8598,7 @@ window.renderOmniResults = function(result, query, append) {
         const isBlurredVip = !userLoggedIn && jobIdx >= freeLimit;
 
         // Insert VIP Members Only divider before the 10th job (index 9) for unauthenticated visitors
-        if (!userLoggedIn && jobIdx === freeLimit) {
+        if (!userLoggedIn && !append && jobIdx === freeLimit) {
             const vipCard = document.createElement("div");
             vipCard.className = "w-full p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white text-center space-y-4 my-4 shadow-xl border border-slate-800";
             vipCard.innerHTML = `
@@ -8574,7 +8611,7 @@ window.renderOmniResults = function(result, query, append) {
                 </p>
                 <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
                     <button type="button" onclick="openAuthModal('signup')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer flex items-center justify-center gap-2">
-                        <span>Sign Up Free to View Links &rarr;</span>
+                        <span>Sign Up Free &rarr;</span>
                     </button>
                     <button type="button" onclick="openUpgradeModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5">
                         <span>👑 Upgrade to VIP</span>
@@ -8586,7 +8623,7 @@ window.renderOmniResults = function(result, query, append) {
 
         const card = document.createElement("div");
         if (isBlurredVip) {
-            card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white/70 border border-slate-200/80 shadow-2xs transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group filter blur-[3.5px] opacity-75 hover:opacity-90 cursor-pointer relative overflow-hidden select-none";
+            card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-2xs hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group cursor-pointer relative overflow-hidden";
             card.onclick = () => {
                 if (typeof openAuthModal === "function") {
                     openAuthModal("signup");
@@ -8620,7 +8657,8 @@ window.renderOmniResults = function(result, query, append) {
         };
         const displayComp = window.escapeClean(formatCompanyLabel(compName));
         const matchPct = (typeof job.match_score === "number" && job.match_score > 0) ? Math.min(99, Math.max(50, Math.round(job.match_score))) : 0;
-        const matchBadgeHtml = matchPct > 0
+        // User requested: No need to show match percentage on blurred cards!
+        const matchBadgeHtml = (!isBlurredVip && matchPct > 0)
             ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-violet-100 text-violet-900 border border-violet-200">🎯 ${matchPct}% Match</span>`
             : "";
         const letter = window.escapeClean(displayComp.charAt(0).toUpperCase());
@@ -8678,7 +8716,55 @@ window.renderOmniResults = function(result, query, append) {
             ? `<span>✓</span><span>Saved</span>`
             : `<span>🔖</span><span>Save</span>`;
 
-        card.innerHTML = `
+        if (isBlurredVip) {
+            // Blurred VIP Card: UNBLURRED Company Name zone, BLURRED details, NO match percentage badge
+            card.innerHTML = `
+                <!-- Left Zone: Sharp Company Avatar + Company Name Alone -->
+                <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-xs">
+                        ${letter}
+                    </div>
+                    <div class="min-w-0 flex-1 space-y-1.5">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h4 class="text-base sm:text-lg font-black text-slate-950 tracking-tight leading-tight group-hover:text-violet-700 transition flex items-center gap-1.5">
+                                <span>🏢</span>
+                                <span>${displayComp}</span>
+                            </h4>
+                            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full border border-violet-200">
+                                <span>✓</span>
+                                <span>Verified Corporate</span>
+                            </span>
+                        </div>
+
+                        <!-- BLURRED Details Zone (Role, Package, Location) -->
+                        <div class="filter blur-[4.5px] opacity-60 select-none pointer-events-none space-y-1">
+                            <div class="text-xs sm:text-sm font-bold text-slate-800 leading-snug flex items-baseline gap-1.5">
+                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Role:</span>
+                                <span>${roleName}</span>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 font-semibold pt-0.5">
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/90 text-emerald-800 font-bold border border-emerald-200/70">💰 ${pkgDisplay}</span>
+                                <span class="text-slate-300">&bull;</span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200/80">📍 ${locName}</span>
+                                <span class="text-slate-300">&bull;</span>
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50/80 text-violet-800 font-bold border border-violet-200/60">${empType}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right Zone: BLURRED actions + Sharp VIP lock button -->
+                <div class="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
+                    <div class="flex items-center gap-1.5 filter blur-[3.5px] opacity-40 select-none pointer-events-none hidden sm:flex">
+                        <span class="text-xs text-slate-400">Save</span>
+                        <span class="text-xs text-slate-400">Cover Letter</span>
+                    </div>
+                    ${applyActionHtml}
+                </div>
+            `;
+        } else {
+            // Standard Unrestricted Card
+            card.innerHTML = `
             <!-- Left Zone: Highlighted Company Name + Visible Role + Compact Metadata -->
             <div class="flex items-start gap-3.5 min-w-0 flex-1">
                 <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-xs">
@@ -8736,6 +8822,8 @@ window.renderOmniResults = function(result, query, append) {
             </div>
         `;
 
+        
+        }
         gridEl.appendChild(card);
     });
 
@@ -8784,7 +8872,7 @@ window.renderOmniResults = function(result, query, append) {
             extSection.id = "omniExternalJobsSection";
             extSection.className = "mt-8 pt-6 border-t border-slate-200/90 space-y-3.5";
 
-            const cardsHtml = extJobs.map(ej => window.buildExternalLinkedinCardHtml(ej)).join("");
+            const cardsHtml = extJobs.map((ej, idx) => window.buildExternalLinkedinCardHtml(ej, !userLoggedIn && idx >= 5)).join("");
 
             extSection.innerHTML = `
                 <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/90 flex items-start gap-3">
@@ -10673,19 +10761,55 @@ window.setOnboardRoleQuick = function(role) {
     window.closeOnboardRoleDropdown();
 };
 
+
+window.setOnboardExperience = function(exp, clickedBtn) {
+    window.onboardState.experience = exp;
+    document.querySelectorAll(".onboard-exp-btn").forEach(b => {
+        b.className = "onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs";
+        const titleSpan = b.querySelectorAll("span")[1];
+        if (titleSpan) titleSpan.className = "text-xs font-extrabold text-slate-900 block";
+        const subSpan = b.querySelectorAll("span")[2];
+        if (subSpan) subSpan.className = "text-[10px] text-slate-500 font-medium block";
+    });
+    if (clickedBtn) {
+        clickedBtn.className = "onboard-exp-btn p-3 rounded-xl bg-slate-950 text-white border border-slate-950 text-center transition cursor-pointer shadow-xs";
+        const titleSpan = clickedBtn.querySelectorAll("span")[1];
+        if (titleSpan) titleSpan.className = "text-xs font-extrabold text-white block";
+        const subSpan = clickedBtn.querySelectorAll("span")[2];
+        if (subSpan) subSpan.className = "text-[10px] text-slate-300 font-medium block";
+    }
+};
+
 window.setOnboardStatus = function(status, clickedBtn) {
     window.onboardState.employmentStatus = status;
     document.querySelectorAll(".onboard-status-btn").forEach(b => {
         b.className = "onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs";
-        const spans = b.querySelectorAll("span");
-        if (spans[1]) spans[1].className = "text-sm font-extrabold text-slate-900 block";
-        if (spans[2]) spans[2].className = "text-xs text-slate-500 font-medium block mt-0.5";
+        const titleSpan = b.querySelector(".font-extrabold");
+        if (titleSpan) {
+            titleSpan.className = "text-sm font-extrabold text-slate-900 block";
+        }
+        const subSpan = b.querySelectorAll("span")[2];
+        if (subSpan) {
+            subSpan.className = "text-xs text-slate-500 font-medium block mt-0.5";
+        }
     });
     if (clickedBtn) {
         clickedBtn.className = "onboard-status-btn p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs";
-        const spans = clickedBtn.querySelectorAll("span");
-        if (spans[1]) spans[1].className = "text-sm font-extrabold text-white block";
-        if (spans[2]) spans[2].className = "text-xs text-slate-300 font-medium block mt-0.5";
+        const titleSpan = clickedBtn.querySelector(".font-extrabold");
+        if (titleSpan) {
+            titleSpan.className = "text-sm font-extrabold text-white block";
+        }
+        const subSpan = clickedBtn.querySelectorAll("span")[2];
+        if (subSpan) {
+            subSpan.className = "text-xs text-slate-300 font-medium block mt-0.5";
+        }
+    }
+    // Auto-select 0 Years experience when Fresher is chosen
+    if (status === "fresher") {
+        const fresherBtn = document.querySelector(".onboard-exp-btn");
+        if (fresherBtn && typeof window.setOnboardExperience === "function") {
+            window.setOnboardExperience("0", fresherBtn);
+        }
     }
 };
 

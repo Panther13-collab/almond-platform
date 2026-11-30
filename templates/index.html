@@ -1616,7 +1616,7 @@
                         Your direct pass to company career pages.
                     </h1>
                     <p class="text-base sm:text-lg font-medium text-slate-600">
-                        No brokers. No expired posts.
+                        No brokers. No expired posts. No consultancy.
                     </p>
                 </div>
                 <div class="pt-2">
@@ -1634,7 +1634,7 @@
                         What is your target package?
                     </h2>
                     <p class="text-sm sm:text-base font-medium text-slate-600">
-                        We filter roles matching your salary expectation across the world.
+                        We filter roles matching your salary expectation across the world &bull; No brokers &bull; No expired posts &bull; No consultancy.
                     </p>
                 </div>
 
@@ -1798,6 +1798,34 @@
                     </button>
                 </div>
 
+                
+                <!-- Experience Level Selector (0 Years / Fresher, 1-3 Years, 3-5 Years, 5+ Years) -->
+                <div class="space-y-2 pt-1">
+                    <label class="block text-xs font-bold text-slate-700">How much experience do you have?</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button type="button" onclick="setOnboardExperience('0', this)" class="onboard-exp-btn p-3 rounded-xl bg-slate-950 text-white border border-slate-950 text-center transition cursor-pointer shadow-xs">
+                            <span class="text-base block mb-0.5">🌱</span>
+                            <span class="text-xs font-extrabold text-white block">0 Years</span>
+                            <span class="text-[10px] text-slate-300 font-medium block">Fresher</span>
+                        </button>
+                        <button type="button" onclick="setOnboardExperience('1-3', this)" class="onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
+                            <span class="text-base block mb-0.5">🚀</span>
+                            <span class="text-xs font-extrabold text-slate-900 block">1 - 3 Years</span>
+                            <span class="text-[10px] text-slate-500 font-medium block">Junior</span>
+                        </button>
+                        <button type="button" onclick="setOnboardExperience('3-5', this)" class="onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
+                            <span class="text-base block mb-0.5">⭐</span>
+                            <span class="text-xs font-extrabold text-slate-900 block">3 - 5 Years</span>
+                            <span class="text-[10px] text-slate-500 font-medium block">3+ Mid-level</span>
+                        </button>
+                        <button type="button" onclick="setOnboardExperience('5+', this)" class="onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
+                            <span class="text-base block mb-0.5">👑</span>
+                            <span class="text-xs font-extrabold text-slate-900 block">5+ Years</span>
+                            <span class="text-[10px] text-slate-500 font-medium block">Senior / Lead</span>
+                        </button>
+                    </div>
+                </div>
+
                 <!-- Desired Role Input with Clean Watermark & Live Autocomplete (A-Z) -->
                 <div class="space-y-2">
                     <label class="block text-xs font-bold text-slate-700">What role are you targeting?</label>
@@ -1903,7 +1931,7 @@
 
         <!-- Minimalist Bottom Footer -->
         <footer class="w-full max-w-3xl mx-auto py-2 text-center text-xs text-slate-400 select-none">
-            &copy; 2026 Almond Jobs &bull; Direct Corporate Career Portals &bull; No Brokers &bull; No Expired Posts
+            &copy; 2026 Almond Jobs &bull; Direct Corporate Career Portals &bull; No Brokers &bull; No Expired Posts &bull; No Consultancy
         </footer>
     </div>
 
@@ -3400,7 +3428,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261130_v26_complete_patch"></script>
+    <script src="/static/app.js?v=20261130_v27_blurred_experience"></script>
     <script>
         lucide.createIcons();
     </script>
