@@ -1829,15 +1829,17 @@ def omni_search_all_feeds(
                     if ml.get("url") not in seen_li:
                         raw_li.append(ml)
                         seen_li.add(ml.get("url"))
-            for lj in raw_li:
+            for li_idx, lj in enumerate(raw_li):
                 lj_copy = dict(lj)
                 lj_copy["role"] = lj_copy.get("title") or "External Opening"
                 lj_copy["portal_provider"] = "LinkedIn (Unofficial)"
                 lj_copy["date_posted_str"] = lj_copy.get("posted_at") or "Recent"
                 lj_copy["is_locked"] = False
-                lj_copy["is_auth_locked"] = not bool(user_is_logged_in)
-                if not user_is_logged_in:
+                if not user_is_logged_in and li_idx >= 5:
                     lj_copy["url"] = "#signup-required"
+                    lj_copy["is_auth_locked"] = True
+                else:
+                    lj_copy["is_auth_locked"] = False
                 external_jobs.append(lj_copy)
         except Exception as li_err:
             print(f"[OMNI] LinkedIn external fetch note: {li_err}")

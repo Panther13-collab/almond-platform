@@ -8261,6 +8261,11 @@ window.executeOmniSearch = async function(query = "", append = false, forceRefre
         if (!res.ok) throw new Error("Search API responded with status " + res.status);
         const data = await res.json();
         window.renderOmniResults(data.result, query, append);
+        const loadMoreBtn = document.getElementById("omniLoadMoreBtn");
+        if (loadMoreBtn) {
+            loadMoreBtn.disabled = false;
+            loadMoreBtn.innerHTML = "<span>Show More Direct Jobs (+5)</span>";
+        }
     } catch (err) {
         if (err.name === "AbortError") return; // Handled silently
         console.warn("[OMNI-SEARCH] Query error:", err);
@@ -8361,7 +8366,7 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
         `;
     }
 
-    const isAuthLocked = !isUserLoggedIn() || Boolean(ej.is_auth_locked);
+    const isAuthLocked = Boolean(ej.is_auth_locked);
     const actionEl = isAuthLocked
         ? window.renderDirectApplyActionHtml({ isAuthLocked: true, isVipLocked: false, safeUrl: "#", compact: true })
         : `<a href="${ejUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0 whitespace-nowrap">
@@ -8581,11 +8586,18 @@ window.renderOmniResults = function(result, query, append) {
 
         const userLoggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
     let displayItems = items;
-    const freeLimit = window.omniMatchResumeMode ? 5 : 9;
+    let freeLimit = 9;
+    if (window.omniMatchResumeMode) {
+        freeLimit = 5;
+    } else if (items.length <= 10) {
+        freeLimit = 6;
+    } else {
+        freeLimit = 9;
+    }
 
     if (!userLoggedIn) {
         // GUEST / UNAUTHENTICATED RULE:
-        // 1. On initial load (!append): First freeLimit jobs are free and unblocked (4 latest + 5 benchmark, or 5 for resume).
+        // 1. On initial load (!append): First freeLimit jobs are free and unblocked (4 latest + 5 benchmark, or 6 if total <= 10, or 5 for resume).
         // 2. On "Show 5 more" (append === true): ALL newly appended jobs are ALWAYS BLURRED VIP JOBS!
         if (append) {
             displayItems.forEach(j => {
@@ -8608,6 +8620,9 @@ window.renderOmniResults = function(result, query, append) {
             if (window.omniMatchResumeMode) {
                 freePool = items.slice(0, 5);
                 lockedPool = items.slice(5);
+            } else if (items.length <= 10) {
+                freePool = items.slice(0, 6);
+                lockedPool = items.slice(6);
             } else {
                 const latestPool = items.filter(isLatestJob);
                 const standardPool = items.filter(j => !isLatestJob(j));
@@ -8644,8 +8659,8 @@ window.renderOmniResults = function(result, query, append) {
     }
 
     displayItems.forEach((job, jobIdx) => {
-        const isFreeJob = !userLoggedIn && jobIdx < freeLimit;
-        const isBlurredVip = !userLoggedIn && jobIdx >= freeLimit;
+        const isFreeJob = !userLoggedIn && !append && (jobIdx < freeLimit);
+        const isBlurredVip = !userLoggedIn && (append || jobIdx >= freeLimit);
 
         // Insert VIP Members Only divider before the 10th job (index 9) for unauthenticated visitors
         if (!userLoggedIn && !append && jobIdx === freeLimit) {
@@ -8657,7 +8672,7 @@ window.renderOmniResults = function(result, query, append) {
                 </div>
                 <h3 class="text-xl sm:text-2xl font-black tracking-tight">Reserved for Pro &amp; VIP Members</h3>
                 <p class="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
-                    You are enjoying the 9 free direct jobs. All latest company career portal links below (Just Now, 1d, 2d ago) are reserved exclusively for VIP members for direct access.
+                    You are enjoying the ${freeLimit} free direct jobs. All latest company career portal links below (Just Now, 1d, 2d ago) are reserved exclusively for VIP members for direct access.
                 </p>
                 <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
                     <button type="button" onclick="openAuthModal('signup')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer flex items-center justify-center gap-2">
@@ -8891,7 +8906,7 @@ window.renderOmniResults = function(result, query, append) {
     });
 
     // Single-Digit Helper Notice: If matching jobs are < 10, prompt user to adjust filters
-    if (displayItems.length > 0 && displayItems.length < 10) {
+    if (!append && displayItems.length > 0 && displayItems.length < 10) {
         const singleNotice = document.createElement("div");
         singleNotice.className = "w-full my-6 p-6 rounded-2xl bg-gradient-to-r from-violet-50/90 via-slate-50 to-indigo-50/90 border border-violet-100 text-center space-y-2.5 shadow-2xs";
         singleNotice.innerHTML = `
