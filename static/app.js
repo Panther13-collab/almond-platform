@@ -9906,15 +9906,131 @@ window.showAlmondRecoveryOfferPopup = function(offer) {
 
 
 // =========================================================================
-// APPLE CERAMIC MINIMALIST ONBOARDING & JARVIS NEURAL MATCH CONTROLLER
 // =========================================================================
+// APPLE CERAMIC MINIMALIST ONBOARDING & ALMOND NEURAL MATCH CONTROLLER
+// =========================================================================
+
+// Comprehensive Global Location Directory (Countries, Tech Metros & World Cities from A-Z)
+window.ONBOARD_GLOBAL_LOCATIONS = [
+    // Global & Remote
+    { name: "Remote / Worldwide", code: "Remote", flag: "🌐", country: "Global", aliases: ["remote", "worldwide", "wfh", "anywhere", "global"] },
+    // Nations / Countries
+    { name: "United States (America)", code: "United States", flag: "🇺🇸", country: "USA", aliases: ["america", "usa", "us", "united states", "north america"] },
+    { name: "India (All Hubs)", code: "India", flag: "🇮🇳", country: "India", aliases: ["india", "bharat", "pan-india", "all india"] },
+    { name: "United Kingdom (UK)", code: "United Kingdom", flag: "🇬🇧", country: "UK", aliases: ["uk", "england", "great britain", "britain"] },
+    { name: "Germany", code: "Germany", flag: "🇩🇪", country: "Europe", aliases: ["germany", "deutschland", "berlin", "munich", "europe"] },
+    { name: "Canada", code: "Canada", flag: "🇨🇦", country: "Canada", aliases: ["canada", "toronto", "vancouver"] },
+    { name: "Australia", code: "Australia", flag: "🇦🇺", country: "Australia", aliases: ["australia", "sydney", "melbourne"] },
+    { name: "Ireland", code: "Ireland", flag: "🇮🇪", country: "Europe", aliases: ["ireland", "dublin", "europe"] },
+    { name: "Singapore", code: "Singapore", flag: "🇸🇬", country: "APAC", aliases: ["singapore", "sg", "apac"] },
+    { name: "Netherlands", code: "Netherlands", flag: "🇳🇱", country: "Europe", aliases: ["netherlands", "holland", "amsterdam"] },
+    { name: "United Arab Emirates (UAE)", code: "UAE", flag: "🇦🇪", country: "Middle East", aliases: ["uae", "dubai", "abu dhabi", "emirates"] },
+    { name: "Japan", code: "Japan", flag: "🇯🇵", country: "APAC", aliases: ["japan", "tokyo"] },
+    { name: "Switzerland", code: "Switzerland", flag: "🇨🇭", country: "Europe", aliases: ["switzerland", "zurich", "geneva"] },
+    { name: "Sweden", code: "Sweden", flag: "🇸🇪", country: "Europe", aliases: ["sweden", "stockholm"] },
+    { name: "France", code: "France", flag: "🇫🇷", country: "Europe", aliases: ["france", "paris"] },
+    { name: "Poland", code: "Poland", flag: "🇵🇱", country: "Europe", aliases: ["poland", "warsaw", "krakow"] },
+    { name: "Spain", code: "Spain", flag: "🇪🇸", country: "Europe", aliases: ["spain", "barcelona", "madrid"] },
+    { name: "New Zealand", code: "New Zealand", flag: "🇳🇿", country: "APAC", aliases: ["new zealand", "nz", "auckland"] },
+
+    // Indian IT Hubs & Metros (A-Z)
+    { name: "Ahmedabad", code: "Ahmedabad", flag: "🏢", country: "India", aliases: ["ahmedabad", "gujarat", "india"] },
+    { name: "Bangalore / Bengaluru", code: "Bangalore", flag: "🏢", country: "India", aliases: ["bangalore", "bengaluru", "blr", "karnataka", "india"] },
+    { name: "Chandigarh", code: "Chandigarh", flag: "🏢", country: "India", aliases: ["chandigarh", "punjab", "haryana", "india"] },
+    { name: "Chennai", code: "Chennai", flag: "🏢", country: "India", aliases: ["chennai", "madras", "tamil nadu", "tn", "india"] },
+    { name: "Coimbatore", code: "Coimbatore", flag: "🏢", country: "India", aliases: ["coimbatore", "tamil nadu", "india"] },
+    { name: "Delhi NCR / Gurgaon / Noida", code: "Delhi NCR", flag: "🏢", country: "India", aliases: ["delhi", "delhi ncr", "gurgaon", "gurugram", "noida", "haryana", "india"] },
+    { name: "Hyderabad", code: "Hyderabad", flag: "🏢", country: "India", aliases: ["hyderabad", "hyd", "cyberabad", "telangana", "india"] },
+    { name: "Indore", code: "Indore", flag: "🏢", country: "India", aliases: ["indore", "madhya pradesh", "india"] },
+    { name: "Jaipur", code: "Jaipur", flag: "🏢", country: "India", aliases: ["jaipur", "rajasthan", "india"] },
+    { name: "Kochi / Cochin", code: "Kochi", flag: "🏢", country: "India", aliases: ["kochi", "cochin", "kerala", "india"] },
+    { name: "Kolkata", code: "Kolkata", flag: "🏢", country: "India", aliases: ["kolkata", "calcutta", "west bengal", "india"] },
+    { name: "Mumbai", code: "Mumbai", flag: "🏢", country: "India", aliases: ["mumbai", "bombay", "maharashtra", "india"] },
+    { name: "Pune", code: "Pune", flag: "🏢", country: "India", aliases: ["pune", "maharashtra", "india"] },
+    { name: "Trivandrum / Thiruvananthapuram", code: "Trivandrum", flag: "🏢", country: "India", aliases: ["trivandrum", "thiruvananthapuram", "kerala", "india"] },
+
+    // US & Global Tech Cities (A-Z)
+    { name: "Amsterdam", code: "Amsterdam", flag: "🇳🇱", country: "Netherlands", aliases: ["amsterdam", "netherlands", "europe"] },
+    { name: "Atlanta, GA", code: "Atlanta, GA", flag: "🇺🇸", country: "United States (America)", aliases: ["atlanta", "ga", "georgia", "america", "usa"] },
+    { name: "Auckland", code: "Auckland", flag: "🇳🇿", country: "New Zealand", aliases: ["auckland", "new zealand"] },
+    { name: "Austin, TX", code: "Austin, TX", flag: "🇺🇸", country: "United States (America)", aliases: ["austin", "texas", "tx", "america", "usa"] },
+    { name: "Barcelona", code: "Barcelona", flag: "🇪🇸", country: "Spain", aliases: ["barcelona", "spain", "europe"] },
+    { name: "Berlin", code: "Berlin", flag: "🇩🇪", country: "Germany", aliases: ["berlin", "germany", "europe"] },
+    { name: "Boston, MA", code: "Boston, MA", flag: "🇺🇸", country: "United States (America)", aliases: ["boston", "ma", "massachusetts", "america", "usa"] },
+    { name: "Brisbane", code: "Brisbane", flag: "🇦🇺", country: "Australia", aliases: ["brisbane", "queensland", "australia"] },
+    { name: "Chicago, IL", code: "Chicago, IL", flag: "🇺🇸", country: "United States (America)", aliases: ["chicago", "il", "illinois", "america", "usa"] },
+    { name: "Dallas, TX", code: "Dallas, TX", flag: "🇺🇸", country: "United States (America)", aliases: ["dallas", "texas", "tx", "america", "usa"] },
+    { name: "Denver, CO", code: "Denver, CO", flag: "🇺🇸", country: "United States (America)", aliases: ["denver", "co", "colorado", "america", "usa"] },
+    { name: "Dubai", code: "Dubai", flag: "🇦🇪", country: "UAE", aliases: ["dubai", "uae", "middle east"] },
+    { name: "Dublin", code: "Dublin", flag: "🇮🇪", country: "Ireland", aliases: ["dublin", "ireland", "europe"] },
+    { name: "Frankfurt", code: "Frankfurt", flag: "🇩🇪", country: "Germany", aliases: ["frankfurt", "germany", "europe"] },
+    { name: "London", code: "London", flag: "🇬🇧", country: "United Kingdom", aliases: ["london", "uk", "england", "britain"] },
+    { name: "Los Angeles, CA", code: "Los Angeles, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["los angeles", "la", "california", "ca", "america", "usa"] },
+    { name: "Madrid", code: "Madrid", flag: "🇪🇸", country: "Spain", aliases: ["madrid", "spain", "europe"] },
+    { name: "Melbourne", code: "Melbourne", flag: "🇦🇺", country: "Australia", aliases: ["melbourne", "australia"] },
+    { name: "Munich", code: "Munich", flag: "🇩🇪", country: "Germany", aliases: ["munich", "germany", "europe"] },
+    { name: "New York, NY", code: "New York, NY", flag: "🇺🇸", country: "United States (America)", aliases: ["new york", "nyc", "ny", "america", "usa"] },
+    { name: "Paris", code: "Paris", flag: "🇫🇷", country: "France", aliases: ["paris", "france", "europe"] },
+    { name: "San Francisco / Silicon Valley", code: "San Francisco, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["san francisco", "sf", "bay area", "silicon valley", "california", "ca", "america", "usa"] },
+    { name: "Seattle, WA", code: "Seattle, WA", flag: "🇺🇸", country: "United States (America)", aliases: ["seattle", "wa", "washington", "america", "usa"] },
+    { name: "Singapore", code: "Singapore", flag: "🇸🇬", country: "Singapore", aliases: ["singapore", "sg"] },
+    { name: "Stockholm", code: "Stockholm", flag: "🇸🇪", country: "Sweden", aliases: ["stockholm", "sweden", "europe"] },
+    { name: "Sydney", code: "Sydney", flag: "🇦🇺", country: "Australia", aliases: ["sydney", "australia"] },
+    { name: "Tokyo", code: "Tokyo", flag: "🇯🇵", country: "Japan", aliases: ["tokyo", "japan"] },
+    { name: "Toronto", code: "Toronto", flag: "🇨🇦", country: "Canada", aliases: ["toronto", "canada"] },
+    { name: "Vancouver", code: "Vancouver", flag: "🇨🇦", country: "Canada", aliases: ["vancouver", "canada"] },
+    { name: "Warsaw", code: "Warsaw", flag: "🇵🇱", country: "Poland", aliases: ["warsaw", "poland", "europe"] },
+    { name: "Washington, DC", code: "Washington, DC", flag: "🇺🇸", country: "United States (America)", aliases: ["washington", "dc", "america", "usa"] },
+    { name: "Zurich", code: "Zurich", flag: "🇨🇭", country: "Switzerland", aliases: ["zurich", "switzerland", "europe"] }
+];
+
+// Comprehensive Designation Catalog (A-Z Corporate & Tech Titles)
+window.ONBOARD_DESIGNATIONS = [
+    // A
+    "AI / ML Engineer", "AI Research Scientist", "Android Developer", "Angular Developer", "Applications Engineer", "Architect (Solutions)", "Associate Software Engineer", "Automation QA Engineer", "AWS Cloud Engineer", "Azure Cloud Engineer",
+    // B
+    "Backend Developer", "Backend Engineer", "Big Data Engineer", "Blockchain Developer", "Business Analyst", "BI Developer",
+    // C
+    "Cloud Architect", "Cloud Engineer", "Cloud Security Engineer", "Computer Vision Engineer", "Cyber Security Analyst",
+    // D
+    "Data Analyst", "Data Engineer", "Data Scientist", "Database Administrator (DBA)", "DevOps Architect", "DevOps Engineer", "DevOps Lead", "DevSecOps Engineer", "Director of Engineering",
+    // E
+    "Embedded Systems Engineer", "Engineering Manager", "Enterprise Architect", "ETL Developer",
+    // F
+    "Flutter Developer", "Frontend Developer", "Frontend Engineer", "Full Stack Developer", "Full Stack Engineer", "Firmware Engineer",
+    // G
+    "Golang Developer", "Game Developer", "Growth Product Manager",
+    // I
+    "iOS Developer", "Information Security Analyst", "Infrastructure Engineer", "Integration Engineer",
+    // J
+    "Java Developer", "Java Full Stack Developer", "JavaScript Engineer",
+    // L
+    "Lead Software Engineer", "Linux Systems Administrator", "LLM / Generative AI Engineer",
+    // M
+    "Machine Learning Engineer", "Microservices Architect", "Mobile App Developer", "MLOps Engineer",
+    // N
+    "Network Engineer", "Node.js Developer", "NLP Engineer",
+    // P
+    "Platform Engineer", "Product Designer (UI/UX)", "Product Manager", "Program Manager", "Project Manager", "Python Developer",
+    // Q
+    "QA Automation Engineer", "QA Manual Tester", "Quality Assurance Lead",
+    // R
+    "React Developer", "React Native Developer", "Release Engineer", "Rust Developer",
+    // S
+    "Salesforce Developer", "SAP Consultant", "Scrum Master", "Security Engineer", "Senior Backend Engineer", "Senior Data Engineer", "Senior Frontend Engineer", "Senior Product Manager", "Senior Software Engineer", "Site Reliability Engineer (SRE)", "Software Architect", "Software Engineer", "Solutions Architect", "Staff Software Engineer", "Systems Engineer",
+    // T
+    "Technical Lead", "Technical Program Manager (TPM)", "Technical Writer", "Test Automation Architect",
+    // U / V / W
+    "UI Designer", "UI/UX Designer", "UX Researcher", "Web Developer"
+];
 
 window.onboardState = {
     step: 0,
     packageLpa: 18,
     locations: ["bangalore", "hyderabad"],
     role: "Software Engineer",
-    employmentStatus: "employed"
+    employmentStatus: "employed",
+    workArrangement: "Full-Time"
 };
 
 window.openSuperOnboarding = function() {
@@ -10001,7 +10117,67 @@ window.updateOnboardPackageSlider = function(val) {
     if (display) display.textContent = `₹ ${lpa} LPA Minimum`;
 };
 
-// --- LEVEL 2: LOCATION CONTROLLERS (MINIMUM 2 LOCATIONS) ---
+// --- LEVEL 2: LOCATION CONTROLLERS (WITH LIVE GLOBAL AUTOCOMPLETE A-Z) ---
+window.handleOnboardLocationInput = function(rawVal) {
+    const dropdown = document.getElementById("onboardLocationDropdown");
+    if (!dropdown) return;
+    const q = String(rawVal || "").trim().toLowerCase();
+
+    const matches = window.ONBOARD_GLOBAL_LOCATIONS.filter(item => {
+        if (!q) return true;
+        const nameMatch = item.name.toLowerCase().includes(q);
+        const codeMatch = item.code.toLowerCase().includes(q);
+        const countryMatch = item.country.toLowerCase().includes(q);
+        const aliasMatch = item.aliases && item.aliases.some(a => a.toLowerCase().includes(q));
+        return nameMatch || codeMatch || countryMatch || aliasMatch;
+    }).slice(0, 15);
+
+    dropdown.innerHTML = "";
+
+    // If query typed and not exact match, offer "+ Add custom: 'q'"
+    if (q && !matches.some(m => m.code.toLowerCase() === q || m.name.toLowerCase() === q)) {
+        const customItem = document.createElement("div");
+        customItem.className = "px-4 py-3 text-xs font-bold text-violet-800 bg-violet-50/70 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition";
+        customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Add custom: <strong>${q.toUpperCase()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
+        customItem.onclick = () => {
+            window.addOnboardLocation(q);
+            window.closeOnboardLocationDropdown();
+        };
+        dropdown.appendChild(customItem);
+    }
+
+    if (matches.length === 0 && !q) {
+        dropdown.classList.add("hidden");
+        return;
+    }
+
+    matches.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer flex items-center justify-between transition group";
+        row.innerHTML = `
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-base shrink-0">${item.flag || "📍"}</span>
+                <span class="font-bold text-slate-900 group-hover:text-violet-700 truncate">${item.name}</span>
+            </div>
+            <span class="text-[10px] font-bold text-slate-400 group-hover:text-slate-600 shrink-0 ml-2">${item.country}</span>
+        `;
+        row.onclick = () => {
+            window.addOnboardLocation(item.code || item.name);
+            window.closeOnboardLocationDropdown();
+        };
+        dropdown.appendChild(row);
+    });
+
+    dropdown.classList.remove("hidden");
+};
+
+window.closeOnboardLocationDropdown = function() {
+    const dropdown = document.getElementById("onboardLocationDropdown");
+    if (dropdown) dropdown.classList.add("hidden");
+    const input = document.getElementById("onboardLocationInput");
+    if (input) input.value = "";
+};
+
 window.addOnboardLocation = function(rawLoc) {
     const loc = String(rawLoc || "").trim().toLowerCase();
     if (!loc) return;
@@ -10034,6 +10210,7 @@ window.addOnboardLocationFromInput = function() {
         window.addOnboardLocation(val);
         input.value = "";
     }
+    window.closeOnboardLocationDropdown();
 };
 
 window.renderOnboardLocationTags = function() {
@@ -10083,7 +10260,62 @@ window.validateAndGoToStep3 = function() {
     window.goToOnboardStep(3);
 };
 
-// --- LEVEL 3: EMPLOYMENT STATUS CONTROLLERS ---
+// --- LEVEL 3: EMPLOYMENT STATUS, ROLE AUTOCOMPLETE (A-Z) & WORK ARRANGEMENT ---
+window.handleOnboardRoleInput = function(rawVal) {
+    const dropdown = document.getElementById("onboardRoleDropdown");
+    if (!dropdown) return;
+    const q = String(rawVal || "").trim().toLowerCase();
+
+    const matches = window.ONBOARD_DESIGNATIONS.filter(role => {
+        if (!q) return true;
+        return role.toLowerCase().includes(q);
+    }).slice(0, 15);
+
+    dropdown.innerHTML = "";
+
+    // Custom option if typed something
+    if (q && !matches.some(m => m.toLowerCase() === q)) {
+        const customItem = document.createElement("div");
+        customItem.className = "px-4 py-3 text-xs font-bold text-violet-800 bg-violet-50/70 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition";
+        customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Use custom: <strong>${rawVal.trim()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
+        customItem.onclick = () => {
+            window.setOnboardRoleQuick(rawVal.trim());
+            window.closeOnboardRoleDropdown();
+        };
+        dropdown.appendChild(customItem);
+    }
+
+    if (matches.length === 0 && !q) {
+        dropdown.classList.add("hidden");
+        return;
+    }
+
+    matches.forEach(role => {
+        const row = document.createElement("div");
+        row.className = "px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer flex items-center justify-between transition group";
+        row.innerHTML = `<span class="font-bold text-slate-900 group-hover:text-violet-700 truncate">${role}</span><span class="text-[10px] font-bold text-slate-400 group-hover:text-slate-600 shrink-0 ml-2">Select &rarr;</span>`;
+        row.onclick = () => {
+            window.setOnboardRoleQuick(role);
+            window.closeOnboardRoleDropdown();
+        };
+        dropdown.appendChild(row);
+    });
+
+    dropdown.classList.remove("hidden");
+};
+
+window.closeOnboardRoleDropdown = function() {
+    const dropdown = document.getElementById("onboardRoleDropdown");
+    if (dropdown) dropdown.classList.add("hidden");
+};
+
+window.setOnboardRoleQuick = function(role) {
+    const input = document.getElementById("onboardRoleInput");
+    if (input) input.value = role;
+    window.onboardState.role = role;
+    window.closeOnboardRoleDropdown();
+};
+
 window.setOnboardStatus = function(status, clickedBtn) {
     window.onboardState.employmentStatus = status;
     document.querySelectorAll(".onboard-status-btn").forEach(b => {
@@ -10100,20 +10332,45 @@ window.setOnboardStatus = function(status, clickedBtn) {
     }
 };
 
-window.setOnboardRoleQuick = function(role) {
-    const input = document.getElementById("onboardRoleInput");
-    if (input) input.value = role;
-    window.onboardState.role = role;
+window.setOnboardArrangement = function(arrType, clickedBtn) {
+    window.onboardState.workArrangement = arrType;
+    document.querySelectorAll(".onboard-arrangement-btn").forEach(b => {
+        b.className = "onboard-arrangement-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs";
+        const t = b.querySelector("span:last-child");
+        if (t) t.className = "text-xs font-extrabold text-slate-900 block";
+    });
+    if (clickedBtn) {
+        clickedBtn.className = "onboard-arrangement-btn p-3 rounded-xl bg-slate-950 text-white border border-slate-950 text-center transition cursor-pointer shadow-xs";
+        const t = clickedBtn.querySelector("span:last-child");
+        if (t) t.className = "text-xs font-extrabold text-white block";
+    }
 };
 
-// --- LEVEL 4: JARVIS NEURAL MATCH ENGINE & HANDOFF ---
-window.launchJarvisNeuralEngine = function() {
+// Global click handler to close dropdowns when clicking outside
+document.addEventListener("click", (e) => {
+    const locInput = document.getElementById("onboardLocationInput");
+    const locDropdown = document.getElementById("onboardLocationDropdown");
+    if (locInput && locDropdown && !locInput.contains(e.target) && !locDropdown.contains(e.target)) {
+        locDropdown.classList.add("hidden");
+    }
+
+    const roleInput = document.getElementById("onboardRoleInput");
+    const roleDropdown = document.getElementById("onboardRoleDropdown");
+    if (roleInput && roleDropdown && !roleInput.contains(e.target) && !roleDropdown.contains(e.target)) {
+        roleDropdown.classList.add("hidden");
+    }
+});
+
+// --- LEVEL 4: ALMOND NEURAL MATCH ENGINE & HANDOFF ---
+window.launchAlmondNeuralEngine = function() {
     const roleInput = document.getElementById("onboardRoleInput");
     if (roleInput && roleInput.value.trim()) {
         window.onboardState.role = roleInput.value.trim();
+    } else if (!window.onboardState.role) {
+        window.onboardState.role = "Software Engineer";
     }
 
-    // Advance to step 4 (Jarvis screen)
+    // Advance to step 4 (Engine simulation screen)
     window.goToOnboardStep(4);
 
     const l1 = document.getElementById("jarvisLogLine1");
@@ -10130,7 +10387,7 @@ window.launchJarvisNeuralEngine = function() {
     setTimeout(() => {
         if (l1) {
             l1.classList.remove("hidden");
-            l1.textContent = "> [ATS_MATRIX] Ingesting 3.3M+ direct corporate listings...";
+            l1.textContent = "> [PORTAL_STREAM] Ingesting 3.3M+ direct corporate listings...";
         }
         if (pct) pct.textContent = "42%";
     }, 450);
@@ -10139,7 +10396,7 @@ window.launchJarvisNeuralEngine = function() {
         if (l2) {
             l2.classList.remove("hidden");
             const locStr = window.onboardState.locations.join(", ");
-            l2.textContent = `> [CLUSTER_ALIGN] Matching "${window.onboardState.role}" in [${locStr}]...`;
+            l2.textContent = `> [AI_ALIGN] Matching "${window.onboardState.role}" in [${locStr}] (${window.onboardState.workArrangement})...`;
         }
         if (pct) pct.textContent = "78%";
     }, 950);
@@ -10147,7 +10404,7 @@ window.launchJarvisNeuralEngine = function() {
     setTimeout(() => {
         if (l3) {
             l3.classList.remove("hidden");
-            l3.textContent = `> [VERIFIED] 10 verified roles matching your criteria found (>= ₹${window.onboardState.packageLpa} LPA) • Zero brokers • Zero expired posts!`;
+            l3.textContent = `> [VERIFIED] 10 verified direct corporate roles matched (>= ₹${window.onboardState.packageLpa} LPA) • Zero brokers • No expired posts!`;
         }
         if (pct) pct.textContent = "100%";
     }, 1500);
@@ -10157,6 +10414,9 @@ window.launchJarvisNeuralEngine = function() {
         window.completeOnboardingHandoff();
     }, 2200);
 };
+
+// Backward-compatible alias
+window.launchJarvisNeuralEngine = window.launchAlmondNeuralEngine;
 
 window.completeOnboardingHandoff = function() {
     // 1. Close onboarding modal
@@ -10210,13 +10470,14 @@ window.completeOnboardingHandoff = function() {
                 role: role,
                 locations: window.onboardState.locations,
                 package: minLpa,
-                status: window.onboardState.employmentStatus
+                status: window.onboardState.employmentStatus,
+                arrangement: window.onboardState.workArrangement
             }
         });
     }
 
     if (typeof fbq === "function") {
-        fbq('trackCustom', 'JarvisOnboardingComplete', {
+        fbq('trackCustom', 'OnboardingComplete', {
             content_name: role,
             content_category: primaryLoc,
             value: minLpa
@@ -10240,3 +10501,4 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     } catch (_) {}
 });
+

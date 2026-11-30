@@ -501,18 +501,15 @@
             opacity: 1 !important;
         }
 
-        @media (min-width: 768px) {
+        @media (min-width: 640px) {
             #persistentHeroBg::before {
                 content: "";
                 position: absolute;
                 inset: 0;
-                background-image: 
-                    radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.07) 0%, transparent 60%),
-                    radial-gradient(circle at 85% 25%, rgba(99, 102, 241, 0.05) 0%, transparent 50%),
-                    linear-gradient(to right, rgba(226, 232, 240, 0.3) 1px, transparent 1px),
-                    linear-gradient(to bottom, rgba(226, 232, 240, 0.3) 1px, transparent 1px);
-                background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
-                opacity: 0.8;
+                background: url('/static/warrior_clean.webp') right center / contain no-repeat;
+                opacity: 0.22;
+                transform: scaleX(-1) translate(-10%, 0);
+                -webkit-transform: scaleX(-1) translate(-10%, 0);
                 pointer-events: none;
             }
         }
@@ -943,11 +940,7 @@
                             <i data-lucide="globe" class="w-3.5 h-3.5 text-emerald-500"></i>
                             <span>Remote</span>
                         </button>
-                        <button type="button" data-quick-filter="free" onclick="applyQuickJobFilter('free', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                            <i data-lucide="unlock" class="w-3.5 h-3.5 text-emerald-600"></i>
-                            <span>Free Direct Links</span>
-                        </button>
-                    </div>
+                        </div>
 
                     <!-- ACTIVE RESUME PROFILE BAR (Full-width compact horizontal strip aligned to results container) -->
                     <div id="omniActiveResumeCard" class="hidden w-full max-w-5xl mx-auto mb-5 rounded-2xl bg-white/95 border border-violet-200/90 shadow-md shadow-violet-500/5 px-4 py-3.5 sm:px-5 sm:py-4 text-left backdrop-blur-md">
@@ -1675,15 +1668,19 @@
                     </p>
                 </div>
 
-                <!-- Custom Search & Add -->
-                <div class="flex items-center gap-2">
-                    <div class="relative flex-1">
-                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-                        <input type="text" id="onboardLocationInput" placeholder="Type and add any city or country..." onkeydown="if(event.key==='Enter'){event.preventDefault();addOnboardLocationFromInput();}" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                <!-- Custom Search & Live Global Autocomplete (A-Z) -->
+                <div class="relative">
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                            <input type="text" id="onboardLocationInput" autocomplete="off" placeholder="Type any city or country (e.g. America, Bangalore, Dublin...)" oninput="handleOnboardLocationInput(this.value)" onfocus="handleOnboardLocationInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();addOnboardLocationFromInput();}" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                        </div>
+                        <button type="button" onclick="addOnboardLocationFromInput()" class="px-5 py-3 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-bold text-xs transition cursor-pointer shrink-0">
+                            + Add
+                        </button>
                     </div>
-                    <button type="button" onclick="addOnboardLocationFromInput()" class="px-5 py-3 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-bold text-xs transition cursor-pointer shrink-0">
-                        + Add
-                    </button>
+                    <!-- Live Global Autocomplete Dropdown (A-Z) -->
+                    <div id="onboardLocationDropdown" class="hidden absolute top-full left-0 right-0 mt-1.5 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl z-50 divide-y divide-slate-100 text-left"></div>
                 </div>
 
                 <!-- 7 Featured World & India Cities + Remote -->
@@ -1776,19 +1773,45 @@
                     </button>
                 </div>
 
-                <!-- Desired Role Input -->
+                <!-- Desired Role Input with Clean Watermark & Live Autocomplete (A-Z) -->
                 <div class="space-y-2">
                     <label class="block text-xs font-bold text-slate-700">What role are you targeting?</label>
                     <div class="relative">
                         <i data-lucide="briefcase" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-                        <input type="text" id="onboardRoleInput" placeholder="e.g. Software Engineer, Backend, Frontend, AI/ML, Data..." value="Software Engineer" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                        <input type="text" id="onboardRoleInput" autocomplete="off" placeholder="e.g. Software Engineer, DevOps, Product Manager..." value="" oninput="handleOnboardRoleInput(this.value)" onfocus="handleOnboardRoleInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();closeOnboardRoleDropdown();}" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                        <!-- Live Role Autocomplete Dropdown (A-Z) -->
+                        <div id="onboardRoleDropdown" class="hidden absolute top-full left-0 right-0 mt-1.5 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl z-50 divide-y divide-slate-100 text-left"></div>
                     </div>
                     <div class="flex flex-wrap gap-1.5 pt-0.5">
                         <button type="button" onclick="setOnboardRoleQuick('Software Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Software Engineer</button>
+                        <button type="button" onclick="setOnboardRoleQuick('DevOps Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">DevOps</button>
                         <button type="button" onclick="setOnboardRoleQuick('Backend Developer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Backend</button>
                         <button type="button" onclick="setOnboardRoleQuick('Frontend Developer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Frontend</button>
                         <button type="button" onclick="setOnboardRoleQuick('AI / ML Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">AI &bull; ML</button>
-                        <button type="button" onclick="setOnboardRoleQuick('Data Analyst')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Data Analyst</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Product Manager')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Product Manager</button>
+                    </div>
+                </div>
+
+                <!-- Preferred Work Arrangement (Full-Time, Remote, Hybrid, Part-Time) -->
+                <div class="space-y-2 pt-1">
+                    <label class="block text-xs font-bold text-slate-700">Preferred Work Arrangement</label>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <button type="button" onclick="setOnboardArrangement('Full-Time', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-slate-950 text-white border border-slate-950 text-center transition cursor-pointer shadow-xs">
+                            <span class="text-base block mb-0.5">🏢</span>
+                            <span class="text-xs font-extrabold block">Full-Time</span>
+                        </button>
+                        <button type="button" onclick="setOnboardArrangement('Remote', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
+                            <span class="text-base block mb-0.5">🌐</span>
+                            <span class="text-xs font-extrabold text-slate-900 block">Remote</span>
+                        </button>
+                        <button type="button" onclick="setOnboardArrangement('Hybrid', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
+                            <span class="text-base block mb-0.5">🔄</span>
+                            <span class="text-xs font-extrabold text-slate-900 block">Hybrid</span>
+                        </button>
+                        <button type="button" onclick="setOnboardArrangement('Part-Time', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
+                            <span class="text-base block mb-0.5">⏳</span>
+                            <span class="text-xs font-extrabold text-slate-900 block">Part-Time</span>
+                        </button>
                     </div>
                 </div>
 
@@ -1796,8 +1819,8 @@
                     <button type="button" onclick="goToOnboardStep(2)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
                         &larr; Back
                     </button>
-                    <button type="button" onclick="launchJarvisNeuralEngine()" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-2">
-                        <span>Launch Jarvis Engine 🚀</span>
+                    <button type="button" onclick="launchAlmondNeuralEngine()" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-2">
+                        <span>Dive into your dream job 🚀</span>
                     </button>
                 </div>
             </div>
@@ -1830,12 +1853,12 @@
                 <!-- Live Diagnostic Log -->
                 <div class="space-y-2">
                     <h3 class="text-xl font-black text-slate-950 tracking-tight">
-                        Jarvis Neural Matching Engine Active
+                        Almond Neural Matching Engine Active
                     </h3>
                     <div id="jarvisConsoleBox" class="max-w-md mx-auto p-4 rounded-2xl bg-white border border-slate-200 text-left font-mono text-xs space-y-1.5 shadow-2xs text-slate-700">
-                        <div class="text-slate-400">> [JARVIS] Connecting to live corporate portal nodes...</div>
-                        <div id="jarvisLogLine1" class="hidden text-slate-800">> [ATS_MATRIX] Ingesting 3.3M+ direct corporate listings...</div>
-                        <div id="jarvisLogLine2" class="hidden text-violet-700 font-semibold">> [CLUSTER_ALIGN] Matching target roles &amp; locations...</div>
+                        <div class="text-slate-400">> [PORTAL_SYNC] Connecting to live corporate portal nodes...</div>
+                        <div id="jarvisLogLine1" class="hidden text-slate-800">> [PORTAL_STREAM] Ingesting 3.3M+ direct corporate listings...</div>
+                        <div id="jarvisLogLine2" class="hidden text-violet-700 font-semibold">> [AI_ALIGN] Matching target roles &amp; locations...</div>
                         <div id="jarvisLogLine3" class="hidden text-emerald-700 font-bold">> [VERIFIED] Zero brokers • Zero expired posts confirmed!</div>
                     </div>
                 </div>
@@ -1853,7 +1876,7 @@
 
         <!-- Minimalist Bottom Footer -->
         <footer class="w-full max-w-3xl mx-auto py-2 text-center text-xs text-slate-400 select-none">
-            &copy; 2026 Almond Jobs &bull; Direct Corporate ATS Ingestion &bull; No Brokers &bull; No Expired Posts
+            &copy; 2026 Almond Jobs &bull; Direct Corporate Career Portals &bull; No Brokers &bull; No Expired Posts
         </footer>
     </div>
 
@@ -4172,7 +4195,7 @@
             </p>
             <div class="flex items-center gap-2 mt-1">
                 <span id="socialToastTime" class="text-[10px] text-slate-400 font-medium">Just now</span>
-                <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800/40 font-semibold tracking-wider uppercase">Direct ATS Feed</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800/40 font-semibold tracking-wider uppercase">Direct Corporate Portals</span>
             </div>
         </div>
         <button id="dismissSocialToastBtn" type="button" onclick="dismissSocialToast()" 
