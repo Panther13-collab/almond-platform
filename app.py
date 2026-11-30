@@ -506,6 +506,18 @@ async def serve_index(request: Request):
         return HTMLResponse(content=content)
     return HTMLResponse("<h1>Almond Jobs Platform is starting up...</h1>")
 
+@app.get("/start", response_class=HTMLResponse)
+async def serve_start_quiz(request: Request):
+    quiz_file = os.path.join(TEMPLATES_DIR, "start_quiz.html")
+    if os.path.exists(quiz_file):
+        with open(quiz_file, "r", encoding="utf-8") as f:
+            content = f.read()
+        pixel_id = get_meta_pixel_id()
+        if pixel_id:
+            content = content.replace('window.__ALMOND_META_PIXEL_ID__ || ""', f'"{pixel_id}"')
+        return HTMLResponse(content=content)
+    return RedirectResponse(url="/")
+
 @app.get("/template/{template_id}", response_class=HTMLResponse)
 async def serve_template(template_id: int):
     template_map = {

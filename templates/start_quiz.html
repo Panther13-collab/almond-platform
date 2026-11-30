@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Find Direct Tech Openings in 30 Seconds | Almond Jobs</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="description" content="Match directly with corporate job openings on Greenhouse, Ashby & Lever in Bengaluru, Hyderabad & Remote. No consultancies, no spam.">
+    <link rel="icon" type="image/png" href="/static/logo.png">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+        body {
+            font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: #faf9f6;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .step-transition {
+            transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+    </style>
+    <!-- Meta Pixel & Telemetry -->
+    <script>
+        window.__ALMOND_META_PIXEL_ID__ = window.__ALMOND_META_PIXEL_ID__ || "";
+        if (window.__ALMOND_META_PIXEL_ID__) {
+            !function(f,b,e,v,n,t,s)
+            {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
+            n.callMethod.apply(n,arguments):n.queue.push(arguments)};
+            if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';
+            n.queue=[];t=b.createElement(e);t.async=!0;
+            t.src=v;s=b.getElementsByTagName(e)[0];
+            s.parentNode.insertBefore(t,s)}(window, document,'script',
+            'https://connect.facebook.net/en_US/fbevents.js');
+            fbq('init', window.__ALMOND_META_PIXEL_ID__);
+            fbq('track', 'PageView');
+            fbq('trackCustom', 'QuizLanding', { source: 'instagram_ad' });
+        }
+    </script>
+</head>
+<body class="min-h-screen text-slate-900 flex flex-col justify-between antialiased selection:bg-violet-100 selection:text-violet-900">
+
+    <!-- Top Mini Brand Bar -->
+    <header class="w-full py-3.5 px-4 sm:px-6 bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 flex items-center justify-between">
+        <a href="/" class="flex items-center gap-2.5 no-underline">
+            <img src="/static/logo.png" alt="Almond Logo" class="w-7 h-7 object-contain">
+            <span class="font-black text-slate-950 text-base tracking-tight">Almond Job<span class="text-violet-600">s</span></span>
+        </a>
+        <div class="flex items-center gap-2">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span>Direct Portals Only</span>
+            </span>
+            <a href="/" class="text-xs font-bold text-slate-500 hover:text-slate-900 transition ml-2">Browse All</a>
+        </div>
+    </header>
+
+    <!-- Main Funnel Container -->
+    <main class="w-full max-w-xl mx-auto px-4 py-6 sm:py-10 flex-1 flex flex-col justify-center">
+
+        <!-- Progress Bar Indicator -->
+        <div id="quizProgressBarContainer" class="mb-6 space-y-2">
+            <div class="flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-500">
+                <span id="quizStepLabel">Step 1 of 4</span>
+                <span id="quizStepName">Target Role</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
+                <div id="quizProgressBar" class="h-full bg-gradient-to-r from-violet-600 to-indigo-600 rounded-full transition-all duration-300" style="width: 25%;"></div>
+            </div>
+        </div>
+
+        <!-- STEP 1: TARGET ROLE -->
+        <section id="step1" class="step-card space-y-4">
+            <div class="text-center sm:text-left space-y-1">
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">What role are you targeting?</h2>
+                <p class="text-sm font-medium text-slate-600">We scan company ATS portals the instant jobs are opened.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                <button type="button" onclick="selectRole('Software Engineer / Full Stack')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">💻</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Software / Full Stack</span>
+                        <span class="block text-[11px] font-medium text-slate-500">React, Node, Go, Full Stack</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectRole('Backend Engineer')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">⚙️</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Backend Engineer</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Python, Java, Spring, Microservices</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectRole('Frontend / Mobile')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">📱</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Frontend / Mobile</span>
+                        <span class="block text-[11px] font-medium text-slate-500">React, Next.js, Flutter, iOS</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectRole('AI / Machine Learning / Data')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">🤖</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">AI / ML & Data</span>
+                        <span class="block text-[11px] font-medium text-slate-500">GenAI, PyTorch, Data Engineering</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectRole('Fresher / Graduate Intern')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">🎓</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Fresher / Intern</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Entry level, Graduate, Internship</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectRole('DevOps / Cloud / QA')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">☁️</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">DevOps / Cloud / QA</span>
+                        <span class="block text-[11px] font-medium text-slate-500">AWS, Kubernetes, CI/CD, SDET</span>
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 2: PREFERRED LOCATION -->
+        <section id="step2" class="step-card hidden space-y-4">
+            <div class="text-center sm:text-left space-y-1">
+                <div class="flex items-center gap-2 mb-1">
+                    <button type="button" onclick="goToStep(1)" class="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back
+                    </button>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">Where do you want to work?</h2>
+                <p class="text-sm font-medium text-slate-600">Select your preferred city or remote setup.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                <button type="button" onclick="selectLocation('bengaluru')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Bengaluru (Tech Hub)</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Whitefield, ORR, HSR, Koramangala</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectLocation('hyderabad')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Hyderabad</span>
+                        <span class="block text-[11px] font-medium text-slate-500">HITEC City, Gachibowli, Madhapur</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectLocation('pune')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Pune</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Hinjawadi, Magarpatta, Baner</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectLocation('delhi')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Delhi NCR / Gurgaon</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Cyber City, Noida, Golf Course Road</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectLocation('remote')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-lg shrink-0">🌐</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">100% Remote</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Work from anywhere in India / Global</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectLocation('all')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg shrink-0">📍</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">All India Tech Hubs</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Open to any premier location</span>
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 3: EXPERIENCE LEVEL -->
+        <section id="step3" class="step-card hidden space-y-4">
+            <div class="text-center sm:text-left space-y-1">
+                <div class="flex items-center gap-2 mb-1">
+                    <button type="button" onclick="goToStep(2)" class="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back
+                    </button>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">Your experience level?</h2>
+                <p class="text-sm font-medium text-slate-600">Filters out mismatched seniority requirements.</p>
+            </div>
+            <div class="space-y-2.5 pt-2">
+                <button type="button" onclick="selectExperience('0-1')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                    <div class="flex items-center gap-3.5">
+                        <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">🌱</span>
+                        <div>
+                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Fresher / 0 - 1 Year</span>
+                            <span class="block text-[11px] font-medium text-slate-500">Graduates, entry-level candidates & interns</span>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                </button>
+                <button type="button" onclick="selectExperience('1-3')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                    <div class="flex items-center gap-3.5">
+                        <span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg shrink-0">🚀</span>
+                        <div>
+                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">1 - 3 Years</span>
+                            <span class="block text-[11px] font-medium text-slate-500">Junior to mid engineer roles</span>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                </button>
+                <button type="button" onclick="selectExperience('3-5')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                    <div class="flex items-center gap-3.5">
+                        <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">⭐</span>
+                        <div>
+                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">3 - 5 Years</span>
+                            <span class="block text-[11px] font-medium text-slate-500">Mid-senior software developer</span>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                </button>
+                <button type="button" onclick="selectExperience('5+')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                    <div class="flex items-center gap-3.5">
+                        <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">👑</span>
+                        <div>
+                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">5+ Years (Senior / Lead)</span>
+                            <span class="block text-[11px] font-medium text-slate-500">Senior, Staff, Tech Lead & Engineering Manager</span>
+                        </div>
+                    </div>
+                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 4: PACKAGE RANGE -->
+        <section id="step4" class="step-card hidden space-y-4">
+            <div class="text-center sm:text-left space-y-1">
+                <div class="flex items-center gap-2 mb-1">
+                    <button type="button" onclick="goToStep(3)" class="text-xs font-bold text-slate-500 hover:text-slate-900 flex items-center gap-1 cursor-pointer">
+                        <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back
+                    </button>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">Expected CTC / Package?</h2>
+                <p class="text-sm font-medium text-slate-600">Disclosed directly by employers — zero recruiter spread.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
+                <button type="button" onclick="selectPackage(0)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg shrink-0">🤝</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Market Standard</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Show all verified roles</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectPackage(6)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">💰</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">6 - 12 LPA</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Early growth & Tier-1 startups</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectPackage(12)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">💎</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">12 - 25 LPA</span>
+                        <span class="block text-[11px] font-medium text-slate-500">High-growth tech companies</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectPackage(25)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">🚀</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">25+ LPA</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Top-tier product engineering</span>
+                    </div>
+                </button>
+            </div>
+        </section>
+
+        <!-- STEP 5: MATCHING LOADER & RESULTS -->
+        <section id="step5" class="step-card hidden space-y-5">
+            <!-- Loading screen -->
+            <div id="quizMatchLoading" class="text-center py-12 space-y-4">
+                <div class="w-14 h-14 rounded-2xl bg-violet-600 text-white mx-auto flex items-center justify-center shadow-md shadow-violet-500/20">
+                    <div class="w-7 h-7 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
+                </div>
+                <div class="space-y-1">
+                    <h3 class="text-lg font-black text-slate-950">Scanning Direct ATS Openings...</h3>
+                    <p class="text-xs font-semibold text-slate-500">Checking Greenhouse, Ashby & Lever corporate career pages</p>
+                </div>
+            </div>
+
+            <!-- Instant Results Container -->
+            <div id="quizMatchResults" class="hidden space-y-5">
+                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-50 via-white to-violet-50 border-2 border-emerald-300 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+                    <div>
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black uppercase tracking-wider mb-1">
+                            <span>✓ Direct Match Ready</span>
+                        </span>
+                        <h3 class="text-lg sm:text-xl font-black text-slate-950 tracking-tight" id="matchHeadline">
+                            We found verified direct openings for you!
+                        </h3>
+                        <p class="text-xs text-slate-600 font-medium mt-0.5">
+                            Apply straight to corporate portals before applicants flood in.
+                        </p>
+                    </div>
+                    <div class="text-center sm:text-right shrink-0">
+                        <span class="text-2xl sm:text-3xl font-black text-violet-700 block" id="matchedCountDisplay">15+</span>
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Live Openings</span>
+                    </div>
+                </div>
+
+                <!-- 3 Top Unlocked Results Cards -->
+                <div id="matchedCardsContainer" class="space-y-3">
+                    <!-- Populated dynamically via JS -->
+                </div>
+
+                <!-- Frictionless 1-Tap Save To Email Form (Instant Sign Up Without Passwords/OTP) -->
+                <div class="p-5 sm:p-6 rounded-3xl bg-white border-2 border-violet-300 shadow-xl space-y-3.5 text-center sm:text-left">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">📬</div>
+                        <div>
+                            <h4 class="text-base font-black text-slate-950 tracking-tight">Save my matches (free & instant)</h4>
+                            <p class="text-xs text-slate-500 font-semibold">Enter your email to unlock all direct links — no password needed.</p>
+                        </div>
+                    </div>
+
+                    <form id="quizInstantSaveForm" onsubmit="handleQuizInstantSave(event)" class="space-y-3">
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input type="email" id="quizEmailInput" required placeholder="Enter your email (e.g. name@gmail.com)" class="flex-1 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-violet-500 focus:bg-white focus:outline-none text-sm font-medium text-slate-900 transition">
+                            <button type="submit" id="quizSaveSubmitBtn" class="px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.02] active:scale-98 transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
+                                <span>Save &amp; View All Jobs &rarr;</span>
+                            </button>
+                        </div>
+                        <p class="text-[11px] text-slate-400 font-medium text-center">
+                            🔒 100% Free &bull; Zero spam &bull; Instant access
+                        </p>
+                    </form>
+                    <div id="quizSaveSuccess" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 text-xs font-bold text-center">
+                        ✓ Matches saved! Redirecting to your unlocked feed...
+                    </div>
+                </div>
+
+                <!-- Link to Main Board -->
+                <div class="text-center pt-2">
+                    <a href="/" class="text-xs font-bold text-slate-500 hover:text-violet-700 underline transition">
+                        Or explore all 9,000+ direct jobs on the main board &rarr;
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Simple Trust Footer -->
+    <footer class="w-full py-4 text-center text-xs text-slate-400 border-t border-slate-200/80 bg-white/50">
+        <p>&copy; 2026 Almond Jobs &bull; Direct Corporate ATS Ingestion &bull; No Recruiters</p>
+    </footer>
+
+    <!-- Quiz Logic Script -->
+    <script>
+        const quizState = {
+            role: "",
+            location: "bengaluru",
+            experience: "",
+            package: 0
+        };
+
+        function goToStep(step) {
+            document.querySelectorAll(".step-card").forEach(s => s.classList.add("hidden"));
+            const target = document.getElementById("step" + step);
+            if (target) target.classList.remove("hidden");
+
+            const bar = document.getElementById("quizProgressBar");
+            const label = document.getElementById("quizStepLabel");
+            const name = document.getElementById("quizStepName");
+
+            const stepNames = {
+                1: "Target Role",
+                2: "Preferred Location",
+                3: "Experience Level",
+                4: "Target CTC",
+                5: "Matches Ready"
+            };
+
+            if (bar) bar.style.width = (step * 20) + "%";
+            if (label) label.textContent = step < 5 ? `Step ${step} of 4` : "Complete";
+            if (name) name.textContent = stepNames[step] || "";
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function selectRole(role) {
+            quizState.role = role;
+            if (typeof fbq === "function") {
+                fbq('trackCustom', 'QuizStep1Role', { role: role });
+            }
+            goToStep(2);
+        }
+
+        function selectLocation(loc) {
+            quizState.location = loc;
+            if (typeof fbq === "function") {
+                fbq('trackCustom', 'QuizStep2Location', { location: loc });
+            }
+            goToStep(3);
+        }
+
+        function selectExperience(exp) {
+            quizState.experience = exp;
+            if (typeof fbq === "function") {
+                fbq('trackCustom', 'QuizStep3Exp', { experience: exp });
+            }
+            goToStep(4);
+        }
+
+        function selectPackage(pkg) {
+            quizState.package = pkg;
+            if (typeof fbq === "function") {
+                fbq('trackCustom', 'QuizStep4Pkg', { min_lpa: pkg });
+            }
+            loadMatches();
+        }
+
+        async function loadMatches() {
+            goToStep(5);
+            const loadEl = document.getElementById("quizMatchLoading");
+            const resEl = document.getElementById("quizMatchResults");
+
+            loadEl.classList.remove("hidden");
+            resEl.classList.add("hidden");
+
+            try {
+                const params = new URLSearchParams({
+                    q: quizState.role,
+                    location: quizState.location,
+                    min_lpa: String(quizState.package),
+                    limit: "5"
+                });
+
+                const resp = await fetch("/api/omni-search?" + params.toString());
+                const data = await resp.json().catch(() => ({}));
+                const items = data.result?.items || [];
+                const total = data.result?.total || items.length;
+
+                renderMatchedCards(items, total);
+
+                if (typeof fbq === "function") {
+                    fbq('track', 'ViewContent', {
+                        content_name: quizState.role,
+                        content_category: quizState.location,
+                        value: quizState.package
+                    });
+                }
+            } catch (err) {
+                console.warn("[Quiz] Fetch error:", err);
+            } finally {
+                setTimeout(() => {
+                    loadEl.classList.add("hidden");
+                    resEl.classList.remove("hidden");
+                    if (window.lucide) lucide.createIcons();
+                }, 400);
+            }
+        }
+
+        function renderMatchedCards(items, total) {
+            const countEl = document.getElementById("matchedCountDisplay");
+            if (countEl) countEl.textContent = (total || items.length || "15") + "+";
+
+            const container = document.getElementById("matchedCardsContainer");
+            if (!container) return;
+            container.innerHTML = "";
+
+            if (!items || items.length === 0) {
+                container.innerHTML = `<div class="p-4 rounded-2xl bg-white border border-slate-200 text-center text-xs text-slate-500">Matching openings found! Save below to view your matches.</div>`;
+                return;
+            }
+
+            // Render top 3 verified matches
+            items.slice(0, 3).forEach((item, idx) => {
+                const comp = item.company || "Direct Corporate";
+                const role = item.role || item.title || "Career Opening";
+                const loc = item.location || "Bengaluru / India";
+                const pkg = item.package_display || "Disclosed Band";
+                const dateStr = item.date_posted_str || "Recently posted";
+                const letter = comp.charAt(0).toUpperCase();
+
+                // Direct URL or Free Sample
+                const isSample = Boolean(item.is_free_sample) || !item.is_auth_locked;
+                const safeUrl = (item.url && item.url.startsWith("http")) ? item.url : "#save-email";
+
+                const actionBtn = isSample
+                    ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+                        <span>Apply Direct ↗</span>
+                       </a>`
+                    : `<button type="button" onclick="document.getElementById('quizEmailInput')?.focus()" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-black text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+                        <span>🔒 Save Email to Unlock</span>
+                       </button>`;
+
+                const card = document.createElement("div");
+                card.className = "p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs hover:shadow-md hover:border-violet-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left";
+                card.innerHTML = `
+                    <div class="flex items-start gap-3 min-w-0 flex-1">
+                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
+                            ${letter}
+                        </div>
+                        <div class="min-w-0 space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h4 class="text-sm font-black text-slate-950">${comp}</h4>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-800 border border-violet-200">Corporate Portal</span>
+                                <span class="text-[10px] font-medium text-slate-500">${dateStr}</span>
+                            </div>
+                            <div class="text-xs font-bold text-slate-800">${role}</div>
+                            <div class="flex items-center gap-2 text-[11px] text-slate-600 font-medium">
+                                <span class="text-emerald-700 font-bold">💰 ${pkg}</span>
+                                <span>&bull;</span>
+                                <span>📍 ${loc}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="shrink-0 flex items-center justify-end">
+                        ${actionBtn}
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+
+        async function handleQuizInstantSave(e) {
+            e.preventDefault();
+            const emailInput = document.getElementById("quizEmailInput");
+            const submitBtn = document.getElementById("quizSaveSubmitBtn");
+            const successEl = document.getElementById("quizSaveSuccess");
+
+            const email = (emailInput?.value || "").trim().toLowerCase();
+            if (!email || !email.includes("@")) return;
+
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `<span>Saving...</span>`;
+            }
+
+            try {
+                // Auto create candidate account with temporary pass
+                const tempPass = "AlmondPass2026!";
+                const fullName = email.split("@")[0].replace(/[._-]+/g, " ");
+
+                const resp = await fetch("/api/auth/signup", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        email: email,
+                        password: tempPass,
+                        full_name: fullName
+                    })
+                });
+                const data = await resp.json().catch(() => ({}));
+
+                if (data.token) {
+                    localStorage.setItem("almond_session_token", data.token);
+                    document.cookie = `almond_session_token=${data.token}; path=/; max-age=2592000; SameSite=Lax`;
+                    localStorage.setItem("almond_user_id", data.user_id || "");
+                    localStorage.setItem("almond_user_email", email);
+                }
+
+                if (typeof fbq === "function") {
+                    fbq('track', 'CompleteRegistration', {
+                        content_name: 'Quiz Save Email',
+                        email: email
+                    });
+                }
+
+                if (successEl) successEl.classList.remove("hidden");
+
+                setTimeout(() => {
+                    // Redirect to main board with their selected location
+                    window.location.href = "/?location=" + encodeURIComponent(quizState.location);
+                }, 1000);
+            } catch (err) {
+                console.warn("[QuizSave] Error:", err);
+                window.location.href = "/";
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            if (window.lucide) lucide.createIcons();
+        });
+    </script>
+</body>
+</html>

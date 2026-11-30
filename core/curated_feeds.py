@@ -1373,9 +1373,11 @@ def _build_signed_in_free_mixed_feed(
                     mid.append(x)
                 else:
                     older.append(x)
+            recent.sort(key=lambda x: int(x.get("date_posted_ts") or 0), reverse=True)
+            mid.sort(key=lambda x: int(x.get("date_posted_ts") or 0), reverse=True)
+            older.sort(key=lambda x: int(x.get("date_posted_ts") or 0), reverse=True)
             for grp in (recent, mid, older):
                 if grp:
-                    rng.shuffle(grp)
                     out.extend(grp)
         return out
 
@@ -1770,16 +1772,26 @@ def omni_search_all_feeds(
 
     apply_vip_latest_feed_lock(processed_items, user_is_paid=user_is_paid, user_is_logged_in=user_is_logged_in)
 
-    # Unlock 2 genuine 5+ day direct sample links for first-time guest visitors so they can verify real corporate portals before signing up
+    # Unlock 2 genuine direct sample links for first-time guest visitors (slots 1 and 3) so they can verify real corporate portals before signing up
     if not user_is_logged_in and offset == 0:
         unlocked_samples = 0
-        for item_copy in processed_items:
+        for i, item_copy in enumerate(processed_items):
             orig_sample_url = str(item_copy.pop("_orig_url_sample", "") or "")
-            if unlocked_samples < 2 and not item_copy.get("is_locked") and orig_sample_url.startswith(("http://", "https://")):
+            if i in (1, 3) and unlocked_samples < 2 and orig_sample_url.startswith(("http://", "https://")):
                 item_copy["url"] = orig_sample_url
                 item_copy["is_auth_locked"] = False
+                item_copy["is_locked"] = False
                 item_copy["is_free_sample"] = True
                 unlocked_samples += 1
+        if unlocked_samples < 2:
+            for i, item_copy in enumerate(processed_items):
+                orig_sample_url = str(item_copy.pop("_orig_url_sample", "") or "")
+                if i > 0 and unlocked_samples < 2 and orig_sample_url.startswith(("http://", "https://")) and not item_copy.get("is_free_sample"):
+                    item_copy["url"] = orig_sample_url
+                    item_copy["is_auth_locked"] = False
+                    item_copy["is_locked"] = False
+                    item_copy["is_free_sample"] = True
+                    unlocked_samples += 1
     else:
         for item_copy in processed_items:
             item_copy.pop("_orig_url_sample", None)

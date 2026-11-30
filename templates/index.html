@@ -506,10 +506,13 @@
                 content: "";
                 position: absolute;
                 inset: 0;
-                background: url('/static/warrior_clean.webp') center / cover no-repeat;
-                opacity: 0.20;
-                transform: scaleX(-1) translate(-12%, 0);
-                -webkit-transform: scaleX(-1) translate(-12%, 0);
+                background-image: 
+                    radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.07) 0%, transparent 60%),
+                    radial-gradient(circle at 85% 25%, rgba(99, 102, 241, 0.05) 0%, transparent 50%),
+                    linear-gradient(to right, rgba(226, 232, 240, 0.3) 1px, transparent 1px),
+                    linear-gradient(to bottom, rgba(226, 232, 240, 0.3) 1px, transparent 1px);
+                background-size: 100% 100%, 100% 100%, 48px 48px, 48px 48px;
+                opacity: 0.8;
                 pointer-events: none;
             }
         }
@@ -863,14 +866,13 @@
 
                     <!-- Perfectly Centered Dual Headline -->
                     <h1 class="tracking-tight max-w-5xl mx-auto mb-4 text-center select-none flex flex-col items-center justify-center">
-                        <span class="block text-4xl sm:text-6xl md:text-7xl font-black text-slate-950 tracking-tight leading-[1.05] whitespace-nowrap">Move first.</span>
-                        <span class="block text-4xl sm:text-6xl md:text-7xl font-black text-violet-600 tracking-tight leading-[1.05] mt-1 whitespace-nowrap">Apply unseen!</span>
+                        <span class="block text-3xl sm:text-5xl md:text-6xl font-black text-slate-950 tracking-tight leading-[1.1]">Apply straight to company career pages,</span>
+                        <span class="block text-3xl sm:text-5xl md:text-6xl font-black text-violet-600 tracking-tight leading-[1.1] mt-1">before the crowd does.</span>
                     </h1>
 
                     <!-- Narrative Subheadline: Clean 2-Line Proportion -->
-                    <p class="text-sm sm:text-base md:text-lg text-slate-600 font-medium max-w-xl mx-auto leading-normal mb-8">
-                        The job market isn't oversaturated &mdash; you're just applying too late.<br class="hidden sm:inline">
-                        We ingest openings directly from company career portals the second they open.
+                    <p class="text-sm sm:text-base md:text-lg text-slate-600 font-medium max-w-2xl mx-auto leading-normal mb-8">
+                        No recruiters. No consultancy fees. Direct openings from Greenhouse, Ashby &amp; Lever the second they open.
                     </p>
 
                     <!-- UNIFIED OMNI-SEARCH & RESUME BAR -->
@@ -888,11 +890,15 @@
                                 </button>
                             </div>
 
-                            <!-- Right: Upload Resume Action Chip / Button -->
-                            <div class="shrink-0 flex items-center justify-end">
-                                <button type="button" id="omniResumeUploadBtn" onclick="if(window.triggerOmniResumeUpload){window.triggerOmniResumeUpload();}else{document.getElementById('omniResumeFileInput')?.click();}" class="w-full sm:w-auto flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-violet-500/20 hover:scale-[1.02] active:scale-98 transition cursor-pointer whitespace-nowrap">
-                                    <i data-lucide="paperclip" class="w-4 h-4 text-violet-200"></i>
-                                    <span id="omniResumeUploadLabel">Upload your resume to find your dream job</span>
+                            <!-- Right: Instant Discovery Action Button + Optional CV chip -->
+                            <div class="shrink-0 flex flex-col sm:flex-row items-center gap-2">
+                                <button type="button" id="omniResumeUploadBtn" onclick="if(window.triggerOmniResumeUpload){window.triggerOmniResumeUpload();}else{document.getElementById('omniResumeFileInput')?.click();}" class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-violet-500/20 hover:scale-[1.02] active:scale-98 transition cursor-pointer whitespace-nowrap">
+                                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
+                                    <span id="omniResumeUploadLabel">Show my jobs (30 seconds, no resume needed)</span>
+                                </button>
+                                <button type="button" onclick="document.getElementById('omniResumeFileInput')?.click()" class="text-[11px] font-bold text-slate-500 hover:text-violet-700 underline flex items-center gap-1 cursor-pointer py-1 px-2 whitespace-nowrap">
+                                    <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+                                    <span>Optional: Match CV</span>
                                 </button>
                                 <input type="file" id="omniResumeFileInput" accept=".pdf,.docx,.txt" class="hidden" onchange="handleOmniResumeSelected(event)">
                             </div>
@@ -901,26 +907,32 @@
 
                     <!-- QUICK ROLE & REGION CHIPS (1-tap mobile discovery without needing a PDF resume) -->
                     <div id="omniQuickFilterChips" class="w-full max-w-4xl mx-auto -mt-3 mb-7 flex flex-wrap items-center justify-center gap-2 px-1" role="group" aria-label="Quick job filters">
-                        <button type="button" data-quick-filter="all" onclick="applyQuickJobFilter('all', this)" class="omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-950 text-white border border-slate-950 shadow-xs transition cursor-pointer">
-                            All Live Roles
+                        <button type="button" data-quick-filter="all" onclick="applyQuickJobFilter('all', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-950 text-white border border-slate-950 shadow-xs transition cursor-pointer flex items-center gap-1.5">
+                            <span>All Roles</span>
                         </button>
-                        <button type="button" data-quick-filter="india" onclick="applyQuickJobFilter('india', this)" class="omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer">
-                            &#127470;&#127475; India Hubs
+                        <button type="button" data-quick-filter="india" onclick="applyQuickJobFilter('india', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-500"></i>
+                            <span>India Tech Hubs</span>
                         </button>
-                        <button type="button" data-quick-filter="software" onclick="applyQuickJobFilter('software', this)" class="omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer">
-                            &#128187; Software &amp; Tech
+                        <button type="button" data-quick-filter="software" onclick="applyQuickJobFilter('software', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="code" class="w-3.5 h-3.5 text-blue-500"></i>
+                            <span>Software &amp; Tech</span>
                         </button>
-                        <button type="button" data-quick-filter="ai" onclick="applyQuickJobFilter('ai', this)" class="omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer">
-                            &#129302; AI &amp; Data
+                        <button type="button" data-quick-filter="ai" onclick="applyQuickJobFilter('ai', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="cpu" class="w-3.5 h-3.5 text-violet-500"></i>
+                            <span>AI &amp; Data</span>
                         </button>
-                        <button type="button" data-quick-filter="intern" onclick="applyQuickJobFilter('intern', this)" class="omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer">
-                            &#127891; Freshers &amp; Interns
+                        <button type="button" data-quick-filter="intern" onclick="applyQuickJobFilter('intern', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-amber-500"></i>
+                            <span>Freshers &amp; Interns</span>
                         </button>
-                        <button type="button" data-quick-filter="remote" onclick="applyQuickJobFilter('remote', this)" class="omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer">
-                            &#127968; Remote
+                        <button type="button" data-quick-filter="remote" onclick="applyQuickJobFilter('remote', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="globe" class="w-3.5 h-3.5 text-emerald-500"></i>
+                            <span>Remote</span>
                         </button>
-                        <button type="button" data-quick-filter="free" onclick="applyQuickJobFilter('free', this)" class="omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 shadow-2xs transition cursor-pointer">
-                            &#128275; Free Direct Links
+                        <button type="button" data-quick-filter="free" onclick="applyQuickJobFilter('free', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="unlock" class="w-3.5 h-3.5 text-emerald-600"></i>
+                            <span>Free Direct Links</span>
                         </button>
                     </div>
 
@@ -979,20 +991,26 @@
                                 <span id="omniResultsCountBadge" class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">Streaming live</span>
                             </div>
 
-                            <!-- Discovery Actions Bar (Refresh, Export & Sort) -->
+                            <!-- Discovery Actions Bar (Refresh, Location Filter, Export & Sort) -->
                             <div id="omniResumeActionBar" class="flex items-center gap-2 flex-wrap">
                                 <button type="button" id="omniFeedRefreshBtn" onclick="refreshOmniLiveFeed(this)" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5 active:scale-95" title="Refresh to check for newly posted Just Now openings">
                                     <span class="refresh-spin-icon">↻</span>
                                     <span>Refresh</span>
                                 </button>
-                                <button type="button" onclick="exportOmniResults('csv')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                                    <span>📊</span>
-                                    <span>Export Sheet</span>
-                                </button>
-                                <button type="button" onclick="exportOmniResults('pdf')" class="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 font-bold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                                    <span>📄</span>
-                                    <span>Export PDF</span>
-                                </button>
+                                <!-- Location Filter Dropdown -->
+                                <div class="relative">
+                                    <select id="omniLocationSelect" onchange="setOmniLocationFilter(this.value)" class="pl-3 pr-7 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs shadow-2xs transition cursor-pointer appearance-none focus:border-violet-400 focus:outline-hidden">
+                                        <option value="all" selected>📍 All Locations</option>
+                                        <option value="bengaluru">🏢 Bengaluru (IT Hub)</option>
+                                        <option value="hyderabad">🏢 Hyderabad</option>
+                                        <option value="pune">🏢 Pune</option>
+                                        <option value="delhi">🏢 Delhi NCR</option>
+                                        <option value="mumbai">🏢 Mumbai</option>
+                                        <option value="chennai">🏢 Chennai</option>
+                                        <option value="remote">🌐 Remote</option>
+                                    </select>
+                                    <span class="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</span>
+                                </div>
                                 <div class="relative">
                                     <select id="omniSortSelect" onchange="setOmniSortMode(this.value)" class="pl-3 pr-7 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs shadow-2xs transition cursor-pointer appearance-none focus:border-violet-400 focus:outline-hidden">
                                         <option value="best_match" selected>Sort: Best Match</option>
@@ -1004,6 +1022,14 @@
                                     </select>
                                     <span class="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</span>
                                 </div>
+                                <button type="button" onclick="exportOmniResults('csv')" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs shadow-2xs transition cursor-pointer items-center gap-1.5">
+                                    <span>📊</span>
+                                    <span>Export Sheet</span>
+                                </button>
+                                <button type="button" onclick="exportOmniResults('pdf')" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 font-bold text-xs shadow-2xs transition cursor-pointer items-center gap-1.5">
+                                    <span>📄</span>
+                                    <span>Export PDF</span>
+                                </button>
                             </div>
                         </div>
 
@@ -1034,13 +1060,18 @@
                             </div>
                         </div>
 
-                        <!-- Standalone Free Access Guide Banner (Shown to Free/Guest Users — Non-Closable) -->
-                        <div id="omniFreeAccessStrip" class="hidden mb-3.5 p-3.5 rounded-2xl bg-gradient-to-r from-amber-50/90 via-white to-slate-50 border border-amber-200/80 text-left">
-                            <div class="flex items-start gap-2.5 text-xs text-slate-800 leading-relaxed">
-                                <span class="text-sm shrink-0 mt-0.5">ℹ️</span>
-                                <span>
-                                    <strong>Free Plan:</strong> Latest jobs (less competition &amp; viewed early by HRs) are Pro-only. Use <strong>Sort</strong> to view 5+ day free jobs.
-                                </span>
+                        <!-- Standalone Direct Career Access Trust Strip -->
+                        <div id="omniFreeAccessStrip" class="mb-3.5 p-3 rounded-2xl bg-gradient-to-r from-emerald-50/90 via-white to-violet-50/80 border border-emerald-200/80 text-left">
+                            <div class="flex items-center justify-between gap-3 text-xs text-slate-800 flex-wrap">
+                                <div class="flex items-center gap-2">
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold">✓</span>
+                                    <span>
+                                        <strong>100% Direct Corporate Links:</strong> Real applications on Greenhouse, Ashby &amp; Lever. No middlemen.
+                                    </span>
+                                </div>
+                                <a href="/start" class="text-[11px] font-black text-violet-700 hover:text-violet-900 underline flex items-center gap-1">
+                                    <span>🎯 Take 30-Sec Match Quiz &rarr;</span>
+                                </a>
                             </div>
                         </div>
 

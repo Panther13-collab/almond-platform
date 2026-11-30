@@ -2714,7 +2714,7 @@ function renderJobCards(jobs, containerId = "jobListContainer", isThirdParty = f
         `;
 
         const isLocked = isJobLatestFeedLocked(job);
-        const isAuthLocked = !isUserLoggedIn() || Boolean(job.is_auth_locked);
+        const isAuthLocked = (typeof job.is_auth_locked === "boolean") ? job.is_auth_locked : !isUserLoggedIn();
 
         // Date Badge (ALWAYS clearly visible even when latest post is blurred)
         const dateInfo = formatJobDate(job.posted_at || job.created_at, job.days_ago);
@@ -8118,6 +8118,14 @@ window.setOmniSortMode = function(mode) {
     window.executeOmniSearch(window.omniCurrentQuery, false);
 };
 
+window.setOmniLocationFilter = function(loc) {
+    window.omniActiveLocation = (loc === "all" || !loc) ? "all" : loc;
+    const sel = document.getElementById("omniLocationSelect");
+    if (sel && sel.value !== loc) sel.value = loc;
+    window.omniCurrentOffset = 0;
+    window.executeOmniSearch(window.omniCurrentQuery, false);
+};
+
 window.setOmniCategoryFilter = function(category) {
     window.omniActiveCategory = category;
     const cats = ["All", "internships", "entrylevel", "aiml"];
@@ -9452,11 +9460,11 @@ window.applyQuickJobFilter = function(preset, clickedBtn) {
     document.querySelectorAll(".omni-quick-chip").forEach(btn => {
         const isFreeBtn = btn.getAttribute("data-quick-filter") === "free";
         if (btn === clickedBtn) {
-            btn.className = "omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-extrabold bg-slate-950 text-white border border-slate-950 shadow-xs transition cursor-pointer";
+            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-950 text-white border border-slate-950 shadow-xs transition cursor-pointer flex items-center gap-1.5";
         } else if (isFreeBtn) {
-            btn.className = "omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 shadow-2xs transition cursor-pointer";
+            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
         } else {
-            btn.className = "omni-quick-chip shrink-0 px-3 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer";
+            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
         }
     });
 
