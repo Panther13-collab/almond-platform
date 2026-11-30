@@ -8526,6 +8526,14 @@ window.renderOmniResults = function(result, query, append) {
         }
 
         const card = document.createElement("div");
+        card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group";
+
+        const compName = window.escapeClean(job.company || "Direct Corporate");
+        const roleName = window.escapeClean(job.role || job.title || "Corporate Career Opening");
+        const locName = window.escapeClean(window.formatCompactLocationClient(job.location || "Remote / Hybrid"));
+        let rawPkg = job.package_display || (job.package_inr_lpa ? `${job.package_inr_lpa} LPA Benchmark` : "Disclosed Corporate Band");
+        rawPkg = String(rawPkg).replace(/[₹\u20b9]/g, "").trim();
+        const pkgDisplay = window.escapeClean(rawPkg);
         const isLocked = Boolean(job.is_locked);
         let rawProvider = job.portal_provider || job.source || (job.url && job.url.includes("greenhouse") ? "Greenhouse" : (job.url && job.url.includes("lever") ? "Lever" : (job.url && job.url.includes("ashby") ? "Ashby" : (job.url && job.url.includes("workday") ? "Workday" : "Direct Portal"))));
         rawProvider = String(rawProvider).replace(/\bATS\b/gi, "Portal").trim();
@@ -9910,78 +9918,308 @@ window.showAlmondRecoveryOfferPopup = function(offer) {
 // APPLE CERAMIC MINIMALIST ONBOARDING & ALMOND NEURAL MATCH CONTROLLER
 // =========================================================================
 
-// Comprehensive Global Location Directory (Countries, Tech Metros & World Cities from A-Z)
+// Comprehensive Global Directory: All Nations & Exhaustive Cities A-Z
 window.ONBOARD_GLOBAL_LOCATIONS = [
-    // Global & Remote
-    { name: "Remote / Worldwide", code: "Remote", flag: "🌐", country: "Global", aliases: ["remote", "worldwide", "wfh", "anywhere", "global"] },
-    // Nations / Countries
-    { name: "United States (America)", code: "United States", flag: "🇺🇸", country: "USA", aliases: ["america", "usa", "us", "united states", "north america"] },
-    { name: "India (All Hubs)", code: "India", flag: "🇮🇳", country: "India", aliases: ["india", "bharat", "pan-india", "all india"] },
-    { name: "United Kingdom (UK)", code: "United Kingdom", flag: "🇬🇧", country: "UK", aliases: ["uk", "england", "great britain", "britain"] },
-    { name: "Germany", code: "Germany", flag: "🇩🇪", country: "Europe", aliases: ["germany", "deutschland", "berlin", "munich", "europe"] },
-    { name: "Canada", code: "Canada", flag: "🇨🇦", country: "Canada", aliases: ["canada", "toronto", "vancouver"] },
-    { name: "Australia", code: "Australia", flag: "🇦🇺", country: "Australia", aliases: ["australia", "sydney", "melbourne"] },
-    { name: "Ireland", code: "Ireland", flag: "🇮🇪", country: "Europe", aliases: ["ireland", "dublin", "europe"] },
-    { name: "Singapore", code: "Singapore", flag: "🇸🇬", country: "APAC", aliases: ["singapore", "sg", "apac"] },
-    { name: "Netherlands", code: "Netherlands", flag: "🇳🇱", country: "Europe", aliases: ["netherlands", "holland", "amsterdam"] },
-    { name: "United Arab Emirates (UAE)", code: "UAE", flag: "🇦🇪", country: "Middle East", aliases: ["uae", "dubai", "abu dhabi", "emirates"] },
-    { name: "Japan", code: "Japan", flag: "🇯🇵", country: "APAC", aliases: ["japan", "tokyo"] },
-    { name: "Switzerland", code: "Switzerland", flag: "🇨🇭", country: "Europe", aliases: ["switzerland", "zurich", "geneva"] },
-    { name: "Sweden", code: "Sweden", flag: "🇸🇪", country: "Europe", aliases: ["sweden", "stockholm"] },
-    { name: "France", code: "France", flag: "🇫🇷", country: "Europe", aliases: ["france", "paris"] },
-    { name: "Poland", code: "Poland", flag: "🇵🇱", country: "Europe", aliases: ["poland", "warsaw", "krakow"] },
-    { name: "Spain", code: "Spain", flag: "🇪🇸", country: "Europe", aliases: ["spain", "barcelona", "madrid"] },
-    { name: "New Zealand", code: "New Zealand", flag: "🇳🇿", country: "APAC", aliases: ["new zealand", "nz", "auckland"] },
+    // Global / Remote
+    { name: "Remote / Worldwide", code: "Remote", flag: "🌐", country: "Global", aliases: ["remote", "worldwide", "wfh", "anywhere", "global", "telecommute"] },
 
-    // Indian IT Hubs & Metros (A-Z)
-    { name: "Ahmedabad", code: "Ahmedabad", flag: "🏢", country: "India", aliases: ["ahmedabad", "gujarat", "india"] },
-    { name: "Bangalore / Bengaluru", code: "Bangalore", flag: "🏢", country: "India", aliases: ["bangalore", "bengaluru", "blr", "karnataka", "india"] },
-    { name: "Chandigarh", code: "Chandigarh", flag: "🏢", country: "India", aliases: ["chandigarh", "punjab", "haryana", "india"] },
-    { name: "Chennai", code: "Chennai", flag: "🏢", country: "India", aliases: ["chennai", "madras", "tamil nadu", "tn", "india"] },
-    { name: "Coimbatore", code: "Coimbatore", flag: "🏢", country: "India", aliases: ["coimbatore", "tamil nadu", "india"] },
-    { name: "Delhi NCR / Gurgaon / Noida", code: "Delhi NCR", flag: "🏢", country: "India", aliases: ["delhi", "delhi ncr", "gurgaon", "gurugram", "noida", "haryana", "india"] },
-    { name: "Hyderabad", code: "Hyderabad", flag: "🏢", country: "India", aliases: ["hyderabad", "hyd", "cyberabad", "telangana", "india"] },
-    { name: "Indore", code: "Indore", flag: "🏢", country: "India", aliases: ["indore", "madhya pradesh", "india"] },
-    { name: "Jaipur", code: "Jaipur", flag: "🏢", country: "India", aliases: ["jaipur", "rajasthan", "india"] },
-    { name: "Kochi / Cochin", code: "Kochi", flag: "🏢", country: "India", aliases: ["kochi", "cochin", "kerala", "india"] },
-    { name: "Kolkata", code: "Kolkata", flag: "🏢", country: "India", aliases: ["kolkata", "calcutta", "west bengal", "india"] },
-    { name: "Mumbai", code: "Mumbai", flag: "🏢", country: "India", aliases: ["mumbai", "bombay", "maharashtra", "india"] },
-    { name: "Pune", code: "Pune", flag: "🏢", country: "India", aliases: ["pune", "maharashtra", "india"] },
-    { name: "Trivandrum / Thiruvananthapuram", code: "Trivandrum", flag: "🏢", country: "India", aliases: ["trivandrum", "thiruvananthapuram", "kerala", "india"] },
+    // Nations of the World (A-Z)
+    { name: "Afghanistan", code: "Afghanistan", flag: "🇦🇫", country: "Asia", aliases: ["afghanistan"] },
+    { name: "Albania", code: "Albania", flag: "🇦🇱", country: "Europe", aliases: ["albania", "tirana"] },
+    { name: "Algeria", code: "Algeria", flag: "🇩🇿", country: "Africa", aliases: ["algeria", "algiers"] },
+    { name: "Andorra", code: "Andorra", flag: "🇦🇩", country: "Europe", aliases: ["andorra"] },
+    { name: "Angola", code: "Angola", flag: "🇦🇴", country: "Africa", aliases: ["angola"] },
+    { name: "Argentina", code: "Argentina", flag: "🇦🇷", country: "South America", aliases: ["argentina", "buenos aires"] },
+    { name: "Armenia", code: "Armenia", flag: "🇦🇲", country: "Asia", aliases: ["armenia", "yerevan"] },
+    { name: "Australia", code: "Australia", flag: "🇦🇺", country: "Australia", aliases: ["australia", "sydney", "melbourne", "brisbane", "perth"] },
+    { name: "Austria", code: "Austria", flag: "🇦🇹", country: "Europe", aliases: ["austria", "vienna", "salzburg"] },
+    { name: "Azerbaijan", code: "Azerbaijan", flag: "🇦🇿", country: "Asia", aliases: ["azerbaijan", "baku"] },
+    { name: "Bahamas", code: "Bahamas", flag: "🇧🇸", country: "Americas", aliases: ["bahamas"] },
+    { name: "Bahrain", code: "Bahrain", flag: "🇧🇭", country: "Middle East", aliases: ["bahrain", "manama"] },
+    { name: "Bangladesh", code: "Bangladesh", flag: "🇧🇩", country: "Asia", aliases: ["bangladesh", "dhaka"] },
+    { name: "Barbados", code: "Barbados", flag: "🇧🇧", country: "Americas", aliases: ["barbados"] },
+    { name: "Belarus", code: "Belarus", flag: "🇧🇾", country: "Europe", aliases: ["belarus", "minsk"] },
+    { name: "Belgium", code: "Belgium", flag: "🇧🇪", country: "Europe", aliases: ["belgium", "brussels", "antwerp"] },
+    { name: "Belize", code: "Belize", flag: "🇧🇿", country: "Americas", aliases: ["belize"] },
+    { name: "Benin", code: "Benin", flag: "🇧🇯", country: "Africa", aliases: ["benin"] },
+    { name: "Bhutan", code: "Bhutan", flag: "🇧🇹", country: "Asia", aliases: ["bhutan"] },
+    { name: "Bolivia", code: "Bolivia", flag: "🇧🇴", country: "South America", aliases: ["bolivia"] },
+    { name: "Bosnia and Herzegovina", code: "Bosnia", flag: "🇧🇦", country: "Europe", aliases: ["bosnia", "sarajevo"] },
+    { name: "Brazil", code: "Brazil", flag: "🇧🇷", country: "South America", aliases: ["brazil", "brasil", "sao paulo", "rio de janeiro"] },
+    { name: "Bulgaria", code: "Bulgaria", flag: "🇧🇬", country: "Europe", aliases: ["bulgaria", "sofia"] },
+    { name: "Cambodia", code: "Cambodia", flag: "🇰🇭", country: "Asia", aliases: ["cambodia"] },
+    { name: "Cameroon", code: "Cameroon", flag: "🇨🇲", country: "Africa", aliases: ["cameroon"] },
+    { name: "Canada", code: "Canada", flag: "🇨🇦", country: "North America", aliases: ["canada", "toronto", "vancouver", "montreal", "ottawa", "calgary"] },
+    { name: "Chile", code: "Chile", flag: "🇨🇱", country: "South America", aliases: ["chile", "santiago"] },
+    { name: "China", code: "China", flag: "🇨🇳", country: "Asia", aliases: ["china", "beijing", "shanghai", "shenzhen"] },
+    { name: "Colombia", code: "Colombia", flag: "🇨🇴", country: "South America", aliases: ["colombia", "bogota", "medellin"] },
+    { name: "Costa Rica", code: "Costa Rica", flag: "🇨🇷", country: "Americas", aliases: ["costa rica", "san jose"] },
+    { name: "Croatia", code: "Croatia", flag: "🇭🇷", country: "Europe", aliases: ["croatia", "zagreb"] },
+    { name: "Cuba", code: "Cuba", flag: "🇨🇺", country: "Americas", aliases: ["cuba", "havana"] },
+    { name: "Cyprus", code: "Cyprus", flag: "🇨🇾", country: "Europe", aliases: ["cyprus", "nicosia"] },
+    { name: "Czech Republic (Czechia)", code: "Czech Republic", flag: "🇨🇿", country: "Europe", aliases: ["czech", "czechia", "prague", "brno"] },
+    { name: "Denmark", code: "Denmark", flag: "🇩🇰", country: "Europe", aliases: ["denmark", "copenhagen"] },
+    { name: "Dominican Republic", code: "Dominican Republic", flag: "🇩🇴", country: "Americas", aliases: ["dominican republic"] },
+    { name: "Ecuador", code: "Ecuador", flag: "🇪🇨", country: "South America", aliases: ["ecuador", "quito"] },
+    { name: "Egypt", code: "Egypt", flag: "🇪🇬", country: "Africa", aliases: ["egypt", "cairo"] },
+    { name: "Estonia", code: "Estonia", flag: "🇪🇪", country: "Europe", aliases: ["estonia", "tallinn"] },
+    { name: "Ethiopia", code: "Ethiopia", flag: "🇪🇹", country: "Africa", aliases: ["ethiopia", "addis ababa"] },
+    { name: "Fiji", code: "Fiji", flag: "🇫🇯", country: "Oceania", aliases: ["fiji"] },
+    { name: "Finland", code: "Finland", flag: "🇫🇮", country: "Europe", aliases: ["finland", "helsinki", "espoo", "tampere"] },
+    { name: "France", code: "France", flag: "🇫🇷", country: "Europe", aliases: ["france", "paris", "lyon", "marseille", "toulouse"] },
+    { name: "Georgia", code: "Georgia", flag: "🇬🇪", country: "Europe", aliases: ["georgia", "tbilisi"] },
+    { name: "Germany", code: "Germany", flag: "🇩🇪", country: "Europe", aliases: ["germany", "deutschland", "berlin", "munich", "frankfurt", "hamburg", "cologne"] },
+    { name: "Ghana", code: "Ghana", flag: "🇬🇭", country: "Africa", aliases: ["ghana", "accra"] },
+    { name: "Greece", code: "Greece", flag: "🇬🇷", country: "Europe", aliases: ["greece", "athens"] },
+    { name: "Guatemala", code: "Guatemala", flag: "🇬🇹", country: "Americas", aliases: ["guatemala"] },
+    { name: "Honduras", code: "Honduras", flag: "🇭🇳", country: "Americas", aliases: ["honduras"] },
+    { name: "Hong Kong", code: "Hong Kong", flag: "🇭🇰", country: "Asia", aliases: ["hong kong", "hk"] },
+    { name: "Hungary", code: "Hungary", flag: "🇭🇺", country: "Europe", aliases: ["hungary", "budapest"] },
+    { name: "Iceland", code: "Iceland", flag: "🇮🇸", country: "Europe", aliases: ["iceland", "reykjavik"] },
+    { name: "India", code: "India", flag: "🇮🇳", country: "Asia", aliases: ["india", "bharat", "pan-india", "all india"] },
+    { name: "Indonesia", code: "Indonesia", flag: "🇮🇩", country: "Asia", aliases: ["indonesia", "jakarta", "bali"] },
+    { name: "Iran", code: "Iran", flag: "🇮🇷", country: "Middle East", aliases: ["iran", "tehran"] },
+    { name: "Iraq", code: "Iraq", flag: "🇮🇶", country: "Middle East", aliases: ["iraq", "baghdad"] },
+    { name: "Ireland", code: "Ireland", flag: "🇮🇪", country: "Europe", aliases: ["ireland", "dublin", "cork", "galway", "irish"] },
+    { name: "Israel", code: "Israel", flag: "🇮🇱", country: "Middle East", aliases: ["israel", "tel aviv", "jerusalem"] },
+    { name: "Italy", code: "Italy", flag: "🇮🇹", country: "Europe", aliases: ["italy", "italia", "rome", "milan", "turin", "florence", "venice", "bologna"] },
+    { name: "Jamaica", code: "Jamaica", flag: "🇯🇲", country: "Americas", aliases: ["jamaica", "kingston"] },
+    { name: "Japan", code: "Japan", flag: "🇯🇵", country: "Asia", aliases: ["japan", "tokyo", "osaka", "kyoto", "fukuoka", "yokohama"] },
+    { name: "Jordan", code: "Jordan", flag: "🇯🇴", country: "Middle East", aliases: ["jordan", "amman"] },
+    { name: "Kazakhstan", code: "Kazakhstan", flag: "🇰🇿", country: "Asia", aliases: ["kazakhstan", "astana", "almaty"] },
+    { name: "Kenya", code: "Kenya", flag: "🇰🇪", country: "Africa", aliases: ["kenya", "nairobi"] },
+    { name: "Kuwait", code: "Kuwait", flag: "🇰🇼", country: "Middle East", aliases: ["kuwait"] },
+    { name: "Latvia", code: "Latvia", flag: "🇱🇻", country: "Europe", aliases: ["latvia", "riga"] },
+    { name: "Lebanon", code: "Lebanon", flag: "🇱🇧", country: "Middle East", aliases: ["lebanon", "beirut"] },
+    { name: "Liechtenstein", code: "Liechtenstein", flag: "🇱🇮", country: "Europe", aliases: ["liechtenstein", "vaduz"] },
+    { name: "Lithuania", code: "Lithuania", flag: "🇱🇹", country: "Europe", aliases: ["lithuania", "vilnius", "kaunas"] },
+    { name: "Luxembourg", code: "Luxembourg", flag: "🇱🇺", country: "Europe", aliases: ["luxembourg"] },
+    { name: "Malaysia", code: "Malaysia", flag: "🇲🇾", country: "Asia", aliases: ["malaysia", "kuala lumpur", "penang"] },
+    { name: "Maldives", code: "Maldives", flag: "🇲🇻", country: "Asia", aliases: ["maldives", "male"] },
+    { name: "Malta", code: "Malta", flag: "🇲🇹", country: "Europe", aliases: ["malta", "valletta"] },
+    { name: "Mauritius", code: "Mauritius", flag: "🇲🇺", country: "Africa", aliases: ["mauritius"] },
+    { name: "Mexico", code: "Mexico", flag: "🇲🇽", country: "Americas", aliases: ["mexico", "mexico city", "guadalajara", "monterrey"] },
+    { name: "Monaco", code: "Monaco", flag: "🇲🇨", country: "Europe", aliases: ["monaco", "monte carlo"] },
+    { name: "Mongolia", code: "Mongolia", flag: "🇲🇳", country: "Asia", aliases: ["mongolia", "ulaanbaatar"] },
+    { name: "Montenegro", code: "Montenegro", flag: "🇲🇪", country: "Europe", aliases: ["montenegro", "podgorica"] },
+    { name: "Morocco", code: "Morocco", flag: "🇲🇦", country: "Africa", aliases: ["morocco", "casablanca", "rabat"] },
+    { name: "Nepal", code: "Nepal", flag: "🇳🇵", country: "Asia", aliases: ["nepal", "kathmandu"] },
+    { name: "Netherlands", code: "Netherlands", flag: "🇳🇱", country: "Europe", aliases: ["netherlands", "holland", "amsterdam", "rotterdam", "utrecht", "eindhoven", "hague"] },
+    { name: "New Zealand", code: "New Zealand", flag: "🇳🇿", country: "Oceania", aliases: ["new zealand", "nz", "auckland", "wellington", "christchurch"] },
+    { name: "Nigeria", code: "Nigeria", flag: "🇳🇬", country: "Africa", aliases: ["nigeria", "lagos", "abuja"] },
+    { name: "Norway", code: "Norway", flag: "🇳🇴", country: "Europe", aliases: ["norway", "oslo", "bergen", "trondheim"] },
+    { name: "Oman", code: "Oman", flag: "🇴🇲", country: "Middle East", aliases: ["oman", "muscat"] },
+    { name: "Pakistan", code: "Pakistan", flag: "🇵🇰", country: "Asia", aliases: ["pakistan", "lahore", "karachi", "islamabad"] },
+    { name: "Panama", code: "Panama", flag: "🇵🇦", country: "Americas", aliases: ["panama"] },
+    { name: "Peru", code: "Peru", flag: "🇵🇪", country: "South America", aliases: ["peru", "lima"] },
+    { name: "Philippines", code: "Philippines", flag: "🇵🇭", country: "Asia", aliases: ["philippines", "manila", "cebu"] },
+    { name: "Poland", code: "Poland", flag: "🇵🇱", country: "Europe", aliases: ["poland", "warsaw", "krakow", "wroclaw", "gdansk", "poznan"] },
+    { name: "Portugal", code: "Portugal", flag: "🇵🇹", country: "Europe", aliases: ["portugal", "lisbon", "porto"] },
+    { name: "Qatar", code: "Qatar", flag: "🇶🇦", country: "Middle East", aliases: ["qatar", "doha"] },
+    { name: "Romania", code: "Romania", flag: "🇷🇴", country: "Europe", aliases: ["romania", "bucharest", "cluj"] },
+    { name: "Russia", code: "Russia", flag: "🇷🇺", country: "Europe/Asia", aliases: ["russia", "moscow", "saint petersburg"] },
+    { name: "Rwanda", code: "Rwanda", flag: "🇷🇼", country: "Africa", aliases: ["rwanda", "kigali"] },
+    { name: "San Marino", code: "San Marino", flag: "🇸🇲", country: "Europe", aliases: ["san marino"] },
+    { name: "Saudi Arabia", code: "Saudi Arabia", flag: "🇸🇦", country: "Middle East", aliases: ["saudi arabia", "riyadh", "jeddah"] },
+    { name: "Serbia", code: "Serbia", flag: "🇷🇸", country: "Europe", aliases: ["serbia", "belgrade"] },
+    { name: "Singapore", code: "Singapore", flag: "🇸🇬", country: "Asia", aliases: ["singapore", "sg"] },
+    { name: "Slovakia", code: "Slovakia", flag: "🇸🇰", country: "Europe", aliases: ["slovakia", "bratislava"] },
+    { name: "Slovenia", code: "Slovenia", flag: "🇸🇮", country: "Europe", aliases: ["slovenia", "ljubljana"] },
+    { name: "South Africa", code: "South Africa", flag: "🇿🇦", country: "Africa", aliases: ["south africa", "johannesburg", "cape town", "durban"] },
+    { name: "South Korea", code: "South Korea", flag: "🇰🇷", country: "Asia", aliases: ["south korea", "korea", "seoul", "busan"] },
+    { name: "Spain", code: "Spain", flag: "🇪🇸", country: "Europe", aliases: ["spain", "espana", "barcelona", "madrid", "valencia", "seville", "bilbao"] },
+    { name: "Sri Lanka", code: "Sri Lanka", flag: "🇱🇰", country: "Asia", aliases: ["sri lanka", "colombo"] },
+    { name: "Sweden", code: "Sweden", flag: "🇸🇪", country: "Europe", aliases: ["sweden", "stockholm", "gothenburg", "malmo"] },
+    { name: "Switzerland", code: "Switzerland", flag: "🇨🇭", country: "Europe", aliases: ["switzerland", "zurich", "geneva", "basel", "bern", "lausanne"] },
+    { name: "Taiwan", code: "Taiwan", flag: "🇹🇼", country: "Asia", aliases: ["taiwan", "taipei", "hsinchu"] },
+    { name: "Thailand", code: "Thailand", flag: "🇹🇭", country: "Asia", aliases: ["thailand", "bangkok", "chiang mai"] },
+    { name: "Turkey", code: "Turkey", flag: "🇹🇷", country: "Europe/Asia", aliases: ["turkey", "turkiye", "istanbul", "ankara", "izmir"] },
+    { name: "Ukraine", code: "Ukraine", flag: "🇺🇦", country: "Europe", aliases: ["ukraine", "kyiv", "lviv"] },
+    { name: "United Arab Emirates (UAE)", code: "UAE", flag: "🇦🇪", country: "Middle East", aliases: ["uae", "united arab emirates", "dubai", "abu dhabi", "sharjah"] },
+    { name: "United Kingdom (UK)", code: "United Kingdom", flag: "🇬🇧", country: "Europe", aliases: ["uk", "united kingdom", "england", "scotland", "wales", "london", "manchester", "birmingham", "edinburgh"] },
+    { name: "United States (America)", code: "United States", flag: "🇺🇸", country: "North America", aliases: ["america", "usa", "us", "united states", "states"] },
+    { name: "Uruguay", code: "Uruguay", flag: "🇺🇾", country: "South America", aliases: ["uruguay", "montevideo"] },
+    { name: "Uzbekistan", code: "Uzbekistan", flag: "🇺🇿", country: "Asia", aliases: ["uzbekistan", "tashkent"] },
+    { name: "Vatican City", code: "Vatican City", flag: "🇻🇦", country: "Europe", aliases: ["vatican", "vatican city", "holy see", "rome"] },
+    { name: "Venezuela", code: "Venezuela", flag: "🇻🇪", country: "South America", aliases: ["venezuela", "caracas"] },
+    { name: "Vietnam", code: "Vietnam", flag: "🇻🇳", country: "Asia", aliases: ["vietnam", "ho chi minh", "hanoi", "da nang"] },
+    { name: "Zimbabwe", code: "Zimbabwe", flag: "🇿🇼", country: "Africa", aliases: ["zimbabwe", "harare"] },
 
-    // US & Global Tech Cities (A-Z)
-    { name: "Amsterdam", code: "Amsterdam", flag: "🇳🇱", country: "Netherlands", aliases: ["amsterdam", "netherlands", "europe"] },
-    { name: "Atlanta, GA", code: "Atlanta, GA", flag: "🇺🇸", country: "United States (America)", aliases: ["atlanta", "ga", "georgia", "america", "usa"] },
-    { name: "Auckland", code: "Auckland", flag: "🇳🇿", country: "New Zealand", aliases: ["auckland", "new zealand"] },
-    { name: "Austin, TX", code: "Austin, TX", flag: "🇺🇸", country: "United States (America)", aliases: ["austin", "texas", "tx", "america", "usa"] },
-    { name: "Barcelona", code: "Barcelona", flag: "🇪🇸", country: "Spain", aliases: ["barcelona", "spain", "europe"] },
-    { name: "Berlin", code: "Berlin", flag: "🇩🇪", country: "Germany", aliases: ["berlin", "germany", "europe"] },
-    { name: "Boston, MA", code: "Boston, MA", flag: "🇺🇸", country: "United States (America)", aliases: ["boston", "ma", "massachusetts", "america", "usa"] },
-    { name: "Brisbane", code: "Brisbane", flag: "🇦🇺", country: "Australia", aliases: ["brisbane", "queensland", "australia"] },
-    { name: "Chicago, IL", code: "Chicago, IL", flag: "🇺🇸", country: "United States (America)", aliases: ["chicago", "il", "illinois", "america", "usa"] },
-    { name: "Dallas, TX", code: "Dallas, TX", flag: "🇺🇸", country: "United States (America)", aliases: ["dallas", "texas", "tx", "america", "usa"] },
-    { name: "Denver, CO", code: "Denver, CO", flag: "🇺🇸", country: "United States (America)", aliases: ["denver", "co", "colorado", "america", "usa"] },
-    { name: "Dubai", code: "Dubai", flag: "🇦🇪", country: "UAE", aliases: ["dubai", "uae", "middle east"] },
-    { name: "Dublin", code: "Dublin", flag: "🇮🇪", country: "Ireland", aliases: ["dublin", "ireland", "europe"] },
-    { name: "Frankfurt", code: "Frankfurt", flag: "🇩🇪", country: "Germany", aliases: ["frankfurt", "germany", "europe"] },
-    { name: "London", code: "London", flag: "🇬🇧", country: "United Kingdom", aliases: ["london", "uk", "england", "britain"] },
-    { name: "Los Angeles, CA", code: "Los Angeles, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["los angeles", "la", "california", "ca", "america", "usa"] },
-    { name: "Madrid", code: "Madrid", flag: "🇪🇸", country: "Spain", aliases: ["madrid", "spain", "europe"] },
-    { name: "Melbourne", code: "Melbourne", flag: "🇦🇺", country: "Australia", aliases: ["melbourne", "australia"] },
-    { name: "Munich", code: "Munich", flag: "🇩🇪", country: "Germany", aliases: ["munich", "germany", "europe"] },
-    { name: "New York, NY", code: "New York, NY", flag: "🇺🇸", country: "United States (America)", aliases: ["new york", "nyc", "ny", "america", "usa"] },
-    { name: "Paris", code: "Paris", flag: "🇫🇷", country: "France", aliases: ["paris", "france", "europe"] },
-    { name: "San Francisco / Silicon Valley", code: "San Francisco, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["san francisco", "sf", "bay area", "silicon valley", "california", "ca", "america", "usa"] },
-    { name: "Seattle, WA", code: "Seattle, WA", flag: "🇺🇸", country: "United States (America)", aliases: ["seattle", "wa", "washington", "america", "usa"] },
+    // Indian Cities & Metros (A-Z)
+    { name: "Agra", code: "Agra", flag: "🏢", country: "India", aliases: ["agra", "uttar pradesh"] },
+    { name: "Ahmedabad", code: "Ahmedabad", flag: "🏢", country: "India", aliases: ["ahmedabad", "gujarat"] },
+    { name: "Allahabad / Prayagraj", code: "Allahabad", flag: "🏢", country: "India", aliases: ["allahabad", "prayagraj"] },
+    { name: "Amritsar", code: "Amritsar", flag: "🏢", country: "India", aliases: ["amritsar", "punjab"] },
+    { name: "Bangalore / Bengaluru", code: "Bangalore", flag: "🏢", country: "India", aliases: ["bangalore", "bengaluru", "blr", "karnataka"] },
+    { name: "Bhopal", code: "Bhopal", flag: "🏢", country: "India", aliases: ["bhopal", "madhya pradesh"] },
+    { name: "Bhubaneswar", code: "Bhubaneswar", flag: "🏢", country: "India", aliases: ["bhubaneswar", "odisha"] },
+    { name: "Calicut / Kozhikode", code: "Calicut", flag: "🏢", country: "India", aliases: ["calicut", "kozhikode", "kerala"] },
+    { name: "Chandigarh", code: "Chandigarh", flag: "🏢", country: "India", aliases: ["chandigarh", "punjab", "haryana"] },
+    { name: "Chennai", code: "Chennai", flag: "🏢", country: "India", aliases: ["chennai", "madras", "tamil nadu", "tn"] },
+    { name: "Cochin / Kochi", code: "Kochi", flag: "🏢", country: "India", aliases: ["kochi", "cochin", "kerala"] },
+    { name: "Coimbatore", code: "Coimbatore", flag: "🏢", country: "India", aliases: ["coimbatore", "tamil nadu"] },
+    { name: "Dehradun", code: "Dehradun", flag: "🏢", country: "India", aliases: ["dehradun", "uttarakhand"] },
+    { name: "Delhi NCR", code: "Delhi NCR", flag: "🏢", country: "India", aliases: ["delhi", "delhi ncr", "new delhi"] },
+    { name: "Gurgaon / Gurugram", code: "Gurgaon", flag: "🏢", country: "India", aliases: ["gurgaon", "gurugram", "haryana", "ncr"] },
+    { name: "Guwahati", code: "Guwahati", flag: "🏢", country: "India", aliases: ["guwahati", "assam"] },
+    { name: "Gwalior", code: "Gwalior", flag: "🏢", country: "India", aliases: ["gwalior", "madhya pradesh"] },
+    { name: "Hubli-Dharwad", code: "Hubli", flag: "🏢", country: "India", aliases: ["hubli", "dharwad", "karnataka"] },
+    { name: "Hyderabad", code: "Hyderabad", flag: "🏢", country: "India", aliases: ["hyderabad", "hyd", "cyberabad", "telangana"] },
+    { name: "Indore", code: "Indore", flag: "🏢", country: "India", aliases: ["indore", "madhya pradesh"] },
+    { name: "Jabalpur", code: "Jabalpur", flag: "🏢", country: "India", aliases: ["jabalpur", "madhya pradesh"] },
+    { name: "Jaipur", code: "Jaipur", flag: "🏢", country: "India", aliases: ["jaipur", "rajasthan"] },
+    { name: "Jalandhar", code: "Jalandhar", flag: "🏢", country: "India", aliases: ["jalandhar", "punjab"] },
+    { name: "Jamshedpur", code: "Jamshedpur", flag: "🏢", country: "India", aliases: ["jamshedpur", "jharkhand"] },
+    { name: "Jodhpur", code: "Jodhpur", flag: "🏢", country: "India", aliases: ["jodhpur", "rajasthan"] },
+    { name: "Kanpur", code: "Kanpur", flag: "🏢", country: "India", aliases: ["kanpur", "uttar pradesh"] },
+    { name: "Kolkata", code: "Kolkata", flag: "🏢", country: "India", aliases: ["kolkata", "calcutta", "west bengal"] },
+    { name: "Lucknow", code: "Lucknow", flag: "🏢", country: "India", aliases: ["lucknow", "uttar pradesh"] },
+    { name: "Ludhiana", code: "Ludhiana", flag: "🏢", country: "India", aliases: ["ludhiana", "punjab"] },
+    { name: "Madurai", code: "Madurai", flag: "🏢", country: "India", aliases: ["madurai", "tamil nadu"] },
+    { name: "Mangalore", code: "Mangalore", flag: "🏢", country: "India", aliases: ["mangalore", "mangaluru", "karnataka"] },
+    { name: "Mumbai", code: "Mumbai", flag: "🏢", country: "India", aliases: ["mumbai", "bombay", "maharashtra"] },
+    { name: "Mysore / Mysuru", code: "Mysore", flag: "🏢", country: "India", aliases: ["mysore", "mysuru", "karnataka"] },
+    { name: "Nagpur", code: "Nagpur", flag: "🏢", country: "India", aliases: ["nagpur", "maharashtra"] },
+    { name: "Nashik", code: "Nashik", flag: "🏢", country: "India", aliases: ["nashik", "maharashtra"] },
+    { name: "Navi Mumbai", code: "Navi Mumbai", flag: "🏢", country: "India", aliases: ["navi mumbai", "maharashtra"] },
+    { name: "Noida", code: "Noida", flag: "🏢", country: "India", aliases: ["noida", "greater noida", "uttar pradesh", "ncr"] },
+    { name: "Patna", code: "Patna", flag: "🏢", country: "India", aliases: ["patna", "bihar"] },
+    { name: "Pondicherry / Puducherry", code: "Pondicherry", flag: "🏢", country: "India", aliases: ["pondicherry", "puducherry"] },
+    { name: "Pune", code: "Pune", flag: "🏢", country: "India", aliases: ["pune", "poona", "maharashtra"] },
+    { name: "Raipur", code: "Raipur", flag: "🏢", country: "India", aliases: ["raipur", "chhattisgarh"] },
+    { name: "Rajkot", code: "Rajkot", flag: "🏢", country: "India", aliases: ["rajkot", "gujarat"] },
+    { name: "Ranchi", code: "Ranchi", flag: "🏢", country: "India", aliases: ["ranchi", "jharkhand"] },
+    { name: "Salem", code: "Salem", flag: "🏢", country: "India", aliases: ["salem", "tamil nadu"] },
+    { name: "Surat", code: "Surat", flag: "🏢", country: "India", aliases: ["surat", "gujarat"] },
+    { name: "Thane", code: "Thane", flag: "🏢", country: "India", aliases: ["thane", "maharashtra"] },
+    { name: "Tiruchirappalli / Trichy", code: "Trichy", flag: "🏢", country: "India", aliases: ["trichy", "tiruchirappalli", "tamil nadu"] },
+    { name: "Trivandrum / Thiruvananthapuram", code: "Trivandrum", flag: "🏢", country: "India", aliases: ["trivandrum", "thiruvananthapuram", "kerala"] },
+    { name: "Udaipur", code: "Udaipur", flag: "🏢", country: "India", aliases: ["udaipur", "rajasthan"] },
+    { name: "Vadodara / Baroda", code: "Vadodara", flag: "🏢", country: "India", aliases: ["vadodara", "baroda", "gujarat"] },
+    { name: "Varanasi / Banaras", code: "Varanasi", flag: "🏢", country: "India", aliases: ["varanasi", "banaras", "kashi", "uttar pradesh"] },
+    { name: "Vijayawada", code: "Vijayawada", flag: "🏢", country: "India", aliases: ["vijayawada", "andhra pradesh"] },
+    { name: "Visakhapatnam / Vizag", code: "Visakhapatnam", flag: "🏢", country: "India", aliases: ["visakhapatnam", "vizag", "andhra pradesh"] },
+
+    // Global Tech Hubs & Major Cities (A-Z)
+    { name: "Adelaide", code: "Adelaide", flag: "🇦🇺", country: "Australia", aliases: ["adelaide"] },
+    { name: "Amsterdam", code: "Amsterdam", flag: "🇳🇱", country: "Netherlands", aliases: ["amsterdam", "holland"] },
+    { name: "Athens", code: "Athens", flag: "🇬🇷", country: "Greece", aliases: ["athens"] },
+    { name: "Atlanta, GA", code: "Atlanta, GA", flag: "🇺🇸", country: "United States (America)", aliases: ["atlanta", "ga", "georgia", "usa"] },
+    { name: "Auckland", code: "Auckland", flag: "🇳🇿", country: "New Zealand", aliases: ["auckland"] },
+    { name: "Austin, TX", code: "Austin, TX", flag: "🇺🇸", country: "United States (America)", aliases: ["austin", "texas", "tx", "usa"] },
+    { name: "Barcelona", code: "Barcelona", flag: "🇪🇸", country: "Spain", aliases: ["barcelona", "catalonia"] },
+    { name: "Berlin", code: "Berlin", flag: "🇩🇪", country: "Germany", aliases: ["berlin"] },
+    { name: "Birmingham", code: "Birmingham", flag: "🇬🇧", country: "United Kingdom", aliases: ["birmingham"] },
+    { name: "Bogota", code: "Bogota", flag: "🇨🇴", country: "Colombia", aliases: ["bogota"] },
+    { name: "Bologna", code: "Bologna", flag: "🇮🇹", country: "Italy", aliases: ["bologna"] },
+    { name: "Boston, MA", code: "Boston, MA", flag: "🇺🇸", country: "United States (America)", aliases: ["boston", "ma", "massachusetts", "usa"] },
+    { name: "Brisbane", code: "Brisbane", flag: "🇦🇺", country: "Australia", aliases: ["brisbane"] },
+    { name: "Bristol", code: "Bristol", flag: "🇬🇧", country: "United Kingdom", aliases: ["bristol"] },
+    { name: "Brussels", code: "Brussels", flag: "🇧🇪", country: "Belgium", aliases: ["brussels"] },
+    { name: "Budapest", code: "Budapest", flag: "🇭🇺", country: "Hungary", aliases: ["budapest"] },
+    { name: "Buenos Aires", code: "Buenos Aires", flag: "🇦🇷", country: "Argentina", aliases: ["buenos aires"] },
+    { name: "Calgary", code: "Calgary", flag: "🇨🇦", country: "Canada", aliases: ["calgary", "alberta"] },
+    { name: "Cambridge", code: "Cambridge", flag: "🇬🇧", country: "United Kingdom", aliases: ["cambridge"] },
+    { name: "Cape Town", code: "Cape Town", flag: "🇿🇦", country: "South Africa", aliases: ["cape town"] },
+    { name: "Chicago, IL", code: "Chicago, IL", flag: "🇺🇸", country: "United States (America)", aliases: ["chicago", "il", "illinois", "usa"] },
+    { name: "Cologne", code: "Cologne", flag: "🇩🇪", country: "Germany", aliases: ["cologne", "koln"] },
+    { name: "Copenhagen", code: "Copenhagen", flag: "🇩🇰", country: "Denmark", aliases: ["copenhagen"] },
+    { name: "Dallas, TX", code: "Dallas, TX", flag: "🇺🇸", country: "United States (America)", aliases: ["dallas", "texas", "tx", "usa"] },
+    { name: "Denver, CO", code: "Denver, CO", flag: "🇺🇸", country: "United States (America)", aliases: ["denver", "colorado", "co", "usa"] },
+    { name: "Detroit, MI", code: "Detroit, MI", flag: "🇺🇸", country: "United States (America)", aliases: ["detroit", "mi", "michigan", "usa"] },
+    { name: "Doha", code: "Doha", flag: "🇶🇦", country: "Qatar", aliases: ["doha"] },
+    { name: "Dubai", code: "Dubai", flag: "🇦🇪", country: "UAE", aliases: ["dubai"] },
+    { name: "Dublin", code: "Dublin", flag: "🇮🇪", country: "Ireland", aliases: ["dublin"] },
+    { name: "Dusseldorf", code: "Dusseldorf", flag: "🇩🇪", country: "Germany", aliases: ["dusseldorf"] },
+    { name: "Edinburgh", code: "Edinburgh", flag: "🇬🇧", country: "United Kingdom", aliases: ["edinburgh", "scotland"] },
+    { name: "Eindhoven", code: "Eindhoven", flag: "🇳🇱", country: "Netherlands", aliases: ["eindhoven"] },
+    { name: "Florence", code: "Florence", flag: "🇮🇹", country: "Italy", aliases: ["florence", "firenze"] },
+    { name: "Frankfurt", code: "Frankfurt", flag: "🇩🇪", country: "Germany", aliases: ["frankfurt"] },
+    { name: "Fremont, CA", code: "Fremont, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["fremont", "silicon valley", "bay area", "california", "usa"] },
+    { name: "Geneva", code: "Geneva", flag: "🇨🇭", country: "Switzerland", aliases: ["geneva"] },
+    { name: "Glasgow", code: "Glasgow", flag: "🇬🇧", country: "United Kingdom", aliases: ["glasgow", "scotland"] },
+    { name: "Gothenburg", code: "Gothenburg", flag: "🇸🇪", country: "Sweden", aliases: ["gothenburg", "goteborg"] },
+    { name: "Hague", code: "Hague", flag: "🇳🇱", country: "Netherlands", aliases: ["hague", "den haag"] },
+    { name: "Hamburg", code: "Hamburg", flag: "🇩🇪", country: "Germany", aliases: ["hamburg"] },
+    { name: "Helsinki", code: "Helsinki", flag: "🇫🇮", country: "Finland", aliases: ["helsinki"] },
+    { name: "Houston, TX", code: "Houston, TX", flag: "🇺🇸", country: "United States (America)", aliases: ["houston", "texas", "tx", "usa"] },
+    { name: "Indianapolis, IN", code: "Indianapolis, IN", flag: "🇺🇸", country: "United States (America)", aliases: ["indianapolis", "indiana", "in", "usa"] },
+    { name: "Kyiv", code: "Kyiv", flag: "🇺🇦", country: "Ukraine", aliases: ["kyiv", "kiev"] },
+    { name: "Krakow", code: "Krakow", flag: "🇵🇱", country: "Poland", aliases: ["krakow", "cracow"] },
+    { name: "Kuala Lumpur", code: "Kuala Lumpur", flag: "🇲🇾", country: "Malaysia", aliases: ["kuala lumpur", "kl"] },
+    { name: "Kyoto", code: "Kyoto", flag: "🇯🇵", country: "Japan", aliases: ["kyoto"] },
+    { name: "Leeds", code: "Leeds", flag: "🇬🇧", country: "United Kingdom", aliases: ["leeds"] },
+    { name: "Lisbon", code: "Lisbon", flag: "🇵🇹", country: "Portugal", aliases: ["lisbon", "lisboa"] },
+    { name: "Liverpool", code: "Liverpool", flag: "🇬🇧", country: "United Kingdom", aliases: ["liverpool"] },
+    { name: "London", code: "London", flag: "🇬🇧", country: "United Kingdom", aliases: ["london", "uk", "england"] },
+    { name: "Los Angeles, CA", code: "Los Angeles, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["los angeles", "la", "california", "ca", "usa"] },
+    { name: "Luxembourg City", code: "Luxembourg City", flag: "🇱🇺", country: "Luxembourg", aliases: ["luxembourg"] },
+    { name: "Lyon", code: "Lyon", flag: "🇫🇷", country: "France", aliases: ["lyon"] },
+    { name: "Madrid", code: "Madrid", flag: "🇪🇸", country: "Spain", aliases: ["madrid"] },
+    { name: "Malmo", code: "Malmo", flag: "🇸🇪", country: "Sweden", aliases: ["malmo"] },
+    { name: "Manchester", code: "Manchester", flag: "🇬🇧", country: "United Kingdom", aliases: ["manchester"] },
+    { name: "Manila", code: "Manila", flag: "🇵🇭", country: "Philippines", aliases: ["manila"] },
+    { name: "Melbourne", code: "Melbourne", flag: "🇦🇺", country: "Australia", aliases: ["melbourne"] },
+    { name: "Mexico City", code: "Mexico City", flag: "🇲🇽", country: "Mexico", aliases: ["mexico city", "cdmx"] },
+    { name: "Miami, FL", code: "Miami, FL", flag: "🇺🇸", country: "United States (America)", aliases: ["miami", "florida", "fl", "usa"] },
+    { name: "Milan", code: "Milan", flag: "🇮🇹", country: "Italy", aliases: ["milan", "milano"] },
+    { name: "Minneapolis, MN", code: "Minneapolis, MN", flag: "🇺🇸", country: "United States (America)", aliases: ["minneapolis", "minnesota", "mn", "usa"] },
+    { name: "Montreal", code: "Montreal", flag: "🇨🇦", country: "Canada", aliases: ["montreal", "quebec"] },
+    { name: "Munich", code: "Munich", flag: "🇩🇪", country: "Germany", aliases: ["munich", "munchen"] },
+    { name: "Nashville, TN", code: "Nashville, TN", flag: "🇺🇸", country: "United States (America)", aliases: ["nashville", "tennessee", "tn", "usa"] },
+    { name: "New York, NY", code: "New York, NY", flag: "🇺🇸", country: "United States (America)", aliases: ["new york", "nyc", "ny", "manhattan", "usa"] },
+    { name: "Orlando, FL", code: "Orlando, FL", flag: "🇺🇸", country: "United States (America)", aliases: ["orlando", "florida", "fl", "usa"] },
+    { name: "Osaka", code: "Osaka", flag: "🇯🇵", country: "Japan", aliases: ["osaka"] },
+    { name: "Oslo", code: "Oslo", flag: "🇳🇴", country: "Norway", aliases: ["oslo"] },
+    { name: "Ottawa", code: "Ottawa", flag: "🇨🇦", country: "Canada", aliases: ["ottawa", "ontario"] },
+    { name: "Oxford", code: "Oxford", flag: "🇬🇧", country: "United Kingdom", aliases: ["oxford"] },
+    { name: "Paris", code: "Paris", flag: "🇫🇷", country: "France", aliases: ["paris"] },
+    { name: "Perth", code: "Perth", flag: "🇦🇺", country: "Australia", aliases: ["perth"] },
+    { name: "Philadelphia, PA", code: "Philadelphia, PA", flag: "🇺🇸", country: "United States (America)", aliases: ["philadelphia", "philly", "pa", "pennsylvania", "usa"] },
+    { name: "Phoenix, AZ", code: "Phoenix, AZ", flag: "🇺🇸", country: "United States (America)", aliases: ["phoenix", "arizona", "az", "usa"] },
+    { name: "Pittsburgh, PA", code: "Pittsburgh, PA", flag: "🇺🇸", country: "United States (America)", aliases: ["pittsburgh", "pa", "pennsylvania", "usa"] },
+    { name: "Porto", code: "Porto", flag: "🇵🇹", country: "Portugal", aliases: ["porto"] },
+    { name: "Prague", code: "Prague", flag: "🇨🇿", country: "Czech Republic", aliases: ["prague", "praha"] },
+    { name: "Raleigh, NC", code: "Raleigh, NC", flag: "🇺🇸", country: "United States (America)", aliases: ["raleigh", "north carolina", "nc", "research triangle", "usa"] },
+    { name: "Reykjavik", code: "Reykjavik", flag: "🇮🇸", country: "Iceland", aliases: ["reykjavik"] },
+    { name: "Riga", code: "Riga", flag: "🇱🇻", country: "Latvia", aliases: ["riga"] },
+    { name: "Rome", code: "Rome", flag: "🇮🇹", country: "Italy", aliases: ["rome", "roma"] },
+    { name: "Rotterdam", code: "Rotterdam", flag: "🇳🇱", country: "Netherlands", aliases: ["rotterdam"] },
+    { name: "Salt Lake City, UT", code: "Salt Lake City, UT", flag: "🇺🇸", country: "United States (America)", aliases: ["salt lake city", "slc", "utah", "ut", "usa"] },
+    { name: "San Diego, CA", code: "San Diego, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["san diego", "california", "ca", "usa"] },
+    { name: "San Francisco / Silicon Valley", code: "San Francisco, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["san francisco", "sf", "bay area", "silicon valley", "california", "ca", "usa"] },
+    { name: "San Jose, CA", code: "San Jose, CA", flag: "🇺🇸", country: "United States (America)", aliases: ["san jose", "silicon valley", "bay area", "california", "ca", "usa"] },
+    { name: "Santiago", code: "Santiago", flag: "🇨🇱", country: "Chile", aliases: ["santiago"] },
+    { name: "Sao Paulo", code: "Sao Paulo", flag: "🇧🇷", country: "Brazil", aliases: ["sao paulo"] },
+    { name: "Seattle, WA", code: "Seattle, WA", flag: "🇺🇸", country: "United States (America)", aliases: ["seattle", "washington", "wa", "usa"] },
+    { name: "Seoul", code: "Seoul", flag: "🇰🇷", country: "South Korea", aliases: ["seoul"] },
+    { name: "Seville", code: "Seville", flag: "🇪🇸", country: "Spain", aliases: ["seville", "sevilla"] },
     { name: "Singapore", code: "Singapore", flag: "🇸🇬", country: "Singapore", aliases: ["singapore", "sg"] },
-    { name: "Stockholm", code: "Stockholm", flag: "🇸🇪", country: "Sweden", aliases: ["stockholm", "sweden", "europe"] },
-    { name: "Sydney", code: "Sydney", flag: "🇦🇺", country: "Australia", aliases: ["sydney", "australia"] },
-    { name: "Tokyo", code: "Tokyo", flag: "🇯🇵", country: "Japan", aliases: ["tokyo", "japan"] },
-    { name: "Toronto", code: "Toronto", flag: "🇨🇦", country: "Canada", aliases: ["toronto", "canada"] },
-    { name: "Vancouver", code: "Vancouver", flag: "🇨🇦", country: "Canada", aliases: ["vancouver", "canada"] },
-    { name: "Warsaw", code: "Warsaw", flag: "🇵🇱", country: "Poland", aliases: ["warsaw", "poland", "europe"] },
-    { name: "Washington, DC", code: "Washington, DC", flag: "🇺🇸", country: "United States (America)", aliases: ["washington", "dc", "america", "usa"] },
-    { name: "Zurich", code: "Zurich", flag: "🇨🇭", country: "Switzerland", aliases: ["zurich", "switzerland", "europe"] }
+    { name: "Stockholm", code: "Stockholm", flag: "🇸🇪", country: "Sweden", aliases: ["stockholm"] },
+    { name: "Stuttgart", code: "Stuttgart", flag: "🇩🇪", country: "Germany", aliases: ["stuttgart"] },
+    { name: "Sydney", code: "Sydney", flag: "🇦🇺", country: "Australia", aliases: ["sydney", "nsw"] },
+    { name: "Taipei", code: "Taipei", flag: "🇹🇼", country: "Taiwan", aliases: ["taipei"] },
+    { name: "Tallinn", code: "Tallinn", flag: "🇪🇪", country: "Estonia", aliases: ["tallinn"] },
+    { name: "Tampa, FL", code: "Tampa, FL", flag: "🇺🇸", country: "United States (America)", aliases: ["tampa", "florida", "fl", "usa"] },
+    { name: "Tel Aviv", code: "Tel Aviv", flag: "🇮🇱", country: "Israel", aliases: ["tel aviv"] },
+    { name: "Tokyo", code: "Tokyo", flag: "🇯🇵", country: "Japan", aliases: ["tokyo"] },
+    { name: "Toronto", code: "Toronto", flag: "🇨🇦", country: "Canada", aliases: ["toronto", "ontario"] },
+    { name: "Toulouse", code: "Toulouse", flag: "🇫🇷", country: "France", aliases: ["toulouse"] },
+    { name: "Turin", code: "Turin", flag: "🇮🇹", country: "Italy", aliases: ["turin", "torino"] },
+    { name: "Utrecht", code: "Utrecht", flag: "🇳🇱", country: "Netherlands", aliases: ["utrecht"] },
+    { name: "Valencia", code: "Valencia", flag: "🇪🇸", country: "Spain", aliases: ["valencia"] },
+    { name: "Vancouver", code: "Vancouver", flag: "🇨🇦", country: "Canada", aliases: ["vancouver", "bc", "british columbia"] },
+    { name: "Venice", code: "Venice", flag: "🇮🇹", country: "Italy", aliases: ["venice", "venezia"] },
+    { name: "Victoria", code: "Victoria", flag: "🇨🇦", country: "Canada", aliases: ["victoria", "bc"] },
+    { name: "Vienna", code: "Vienna", flag: "🇦🇹", country: "Austria", aliases: ["vienna", "wien"] },
+    { name: "Vilnius", code: "Vilnius", flag: "🇱🇹", country: "Lithuania", aliases: ["vilnius"] },
+    { name: "Warsaw", code: "Warsaw", flag: "🇵🇱", country: "Poland", aliases: ["warsaw", "warszawa"] },
+    { name: "Washington, DC", code: "Washington, DC", flag: "🇺🇸", country: "United States (America)", aliases: ["washington", "dc", "district of columbia", "usa"] },
+    { name: "Waterloo", code: "Waterloo", flag: "🇨🇦", country: "Canada", aliases: ["waterloo", "ontario"] },
+    { name: "Wellington", code: "Wellington", flag: "🇳🇿", country: "New Zealand", aliases: ["wellington"] },
+    { name: "Wroclaw", code: "Wroclaw", flag: "🇵🇱", country: "Poland", aliases: ["wroclaw"] },
+    { name: "Zagreb", code: "Zagreb", flag: "🇭🇷", country: "Croatia", aliases: ["zagreb"] },
+    { name: "Zurich", code: "Zurich", flag: "🇨🇭", country: "Switzerland", aliases: ["zurich"] }
 ];
 
 // Comprehensive Designation Catalog (A-Z Corporate & Tech Titles)
@@ -10028,7 +10266,7 @@ window.onboardState = {
     step: 0,
     packageLpa: 18,
     locations: ["bangalore", "hyderabad"],
-    role: "Software Engineer",
+    role: "",
     employmentStatus: "employed",
     workArrangement: "Full-Time"
 };
@@ -10117,27 +10355,40 @@ window.updateOnboardPackageSlider = function(val) {
     if (display) display.textContent = `₹ ${lpa} LPA Minimum`;
 };
 
-// --- LEVEL 2: LOCATION CONTROLLERS (WITH LIVE GLOBAL AUTOCOMPLETE A-Z) ---
+// --- LEVEL 2: LOCATION CONTROLLERS (A-Z WORLDWIDE AUTOCOMPLETE) ---
 window.handleOnboardLocationInput = function(rawVal) {
     const dropdown = document.getElementById("onboardLocationDropdown");
     if (!dropdown) return;
     const q = String(rawVal || "").trim().toLowerCase();
 
-    const matches = window.ONBOARD_GLOBAL_LOCATIONS.filter(item => {
-        if (!q) return true;
-        const nameMatch = item.name.toLowerCase().includes(q);
-        const codeMatch = item.code.toLowerCase().includes(q);
-        const countryMatch = item.country.toLowerCase().includes(q);
-        const aliasMatch = item.aliases && item.aliases.some(a => a.toLowerCase().includes(q));
-        return nameMatch || codeMatch || countryMatch || aliasMatch;
-    }).slice(0, 15);
+    // Prioritize startsWith, then includes
+    let startsList = [];
+    let containsList = [];
 
+    if (q) {
+        window.ONBOARD_GLOBAL_LOCATIONS.forEach(item => {
+            const n = item.name.toLowerCase();
+            const c = item.code.toLowerCase();
+            const cntry = item.country.toLowerCase();
+            const aliases = item.aliases || [];
+
+            if (n.startsWith(q) || c.startsWith(q) || aliases.some(a => a.startsWith(q))) {
+                startsList.push(item);
+            } else if (n.includes(q) || c.includes(q) || cntry.includes(q) || aliases.some(a => a.includes(q))) {
+                containsList.push(item);
+            }
+        });
+    } else {
+        startsList = window.ONBOARD_GLOBAL_LOCATIONS.slice(0, 20);
+    }
+
+    const matches = startsList.concat(containsList).slice(0, 25);
     dropdown.innerHTML = "";
 
-    // If query typed and not exact match, offer "+ Add custom: 'q'"
-    if (q && !matches.some(m => m.code.toLowerCase() === q || m.name.toLowerCase() === q)) {
+    // Always offer clean "+ Add custom" at top if user typed something
+    if (q) {
         const customItem = document.createElement("div");
-        customItem.className = "px-4 py-3 text-xs font-bold text-violet-800 bg-violet-50/70 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition";
+        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-b border-violet-100";
         customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Add custom: <strong>${q.toUpperCase()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
         customItem.onclick = () => {
             window.addOnboardLocation(q);
@@ -10260,23 +10511,37 @@ window.validateAndGoToStep3 = function() {
     window.goToOnboardStep(3);
 };
 
-// --- LEVEL 3: EMPLOYMENT STATUS, ROLE AUTOCOMPLETE (A-Z) & WORK ARRANGEMENT ---
+// --- LEVEL 3: EMPLOYMENT STATUS, MANDATORY ROLE AUTOCOMPLETE (A-Z) & WORK ARRANGEMENT ---
 window.handleOnboardRoleInput = function(rawVal) {
     const dropdown = document.getElementById("onboardRoleDropdown");
+    const warn = document.getElementById("onboardRoleWarning");
+    if (warn) warn.classList.add("hidden");
     if (!dropdown) return;
     const q = String(rawVal || "").trim().toLowerCase();
 
-    const matches = window.ONBOARD_DESIGNATIONS.filter(role => {
-        if (!q) return true;
-        return role.toLowerCase().includes(q);
-    }).slice(0, 15);
+    let startsList = [];
+    let containsList = [];
 
+    if (q) {
+        window.ONBOARD_DESIGNATIONS.forEach(role => {
+            const r = role.toLowerCase();
+            if (r.startsWith(q)) {
+                startsList.push(role);
+            } else if (r.includes(q)) {
+                containsList.push(role);
+            }
+        });
+    } else {
+        startsList = window.ONBOARD_DESIGNATIONS.slice(0, 15);
+    }
+
+    const matches = startsList.concat(containsList).slice(0, 20);
     dropdown.innerHTML = "";
 
     // Custom option if typed something
-    if (q && !matches.some(m => m.toLowerCase() === q)) {
+    if (q) {
         const customItem = document.createElement("div");
-        customItem.className = "px-4 py-3 text-xs font-bold text-violet-800 bg-violet-50/70 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition";
+        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-b border-violet-100";
         customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Use custom: <strong>${rawVal.trim()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
         customItem.onclick = () => {
             window.setOnboardRoleQuick(rawVal.trim());
@@ -10313,6 +10578,8 @@ window.setOnboardRoleQuick = function(role) {
     const input = document.getElementById("onboardRoleInput");
     if (input) input.value = role;
     window.onboardState.role = role;
+    const warn = document.getElementById("onboardRoleWarning");
+    if (warn) warn.classList.add("hidden");
     window.closeOnboardRoleDropdown();
 };
 
@@ -10361,16 +10628,28 @@ document.addEventListener("click", (e) => {
     }
 });
 
-// --- LEVEL 4: ALMOND NEURAL MATCH ENGINE & HANDOFF ---
+// --- LEVEL 4: ALMOND NEURAL MATCH ENGINE & HANDOFF (3.5 SECONDS MINIMUM) ---
 window.launchAlmondNeuralEngine = function() {
     const roleInput = document.getElementById("onboardRoleInput");
-    if (roleInput && roleInput.value.trim()) {
-        window.onboardState.role = roleInput.value.trim();
-    } else if (!window.onboardState.role) {
-        window.onboardState.role = "Software Engineer";
-    }
+    const roleVal = (roleInput ? roleInput.value : "").trim() || window.onboardState.role;
+    const warnEl = document.getElementById("onboardRoleWarning");
 
-    // Advance to step 4 (Engine simulation screen)
+    // MANDATORY ROLE CHECK: User CANNOT proceed without entering or selecting a role!
+    if (!roleVal) {
+        if (warnEl) {
+            warnEl.classList.remove("hidden");
+            warnEl.textContent = "Please enter or select a target role to continue.";
+        }
+        if (roleInput) {
+            roleInput.focus();
+            roleInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        return;
+    }
+    if (warnEl) warnEl.classList.add("hidden");
+    window.onboardState.role = roleVal;
+
+    // Advance to step 4 (Brain Engine simulation screen)
     window.goToOnboardStep(4);
 
     const l1 = document.getElementById("jarvisLogLine1");
@@ -10382,15 +10661,16 @@ window.launchAlmondNeuralEngine = function() {
     if (l2) l2.classList.add("hidden");
     if (l3) l3.classList.add("hidden");
 
-    if (pct) pct.textContent = "12%";
+    if (pct) pct.textContent = "10%";
 
+    // Keep Brain UI displayed for a full 3.5 seconds
     setTimeout(() => {
         if (l1) {
             l1.classList.remove("hidden");
             l1.textContent = "> [PORTAL_STREAM] Ingesting 3.3M+ direct corporate listings...";
         }
-        if (pct) pct.textContent = "42%";
-    }, 450);
+        if (pct) pct.textContent = "35%";
+    }, 700);
 
     setTimeout(() => {
         if (l2) {
@@ -10398,21 +10678,21 @@ window.launchAlmondNeuralEngine = function() {
             const locStr = window.onboardState.locations.join(", ");
             l2.textContent = `> [AI_ALIGN] Matching "${window.onboardState.role}" in [${locStr}] (${window.onboardState.workArrangement})...`;
         }
-        if (pct) pct.textContent = "78%";
-    }, 950);
+        if (pct) pct.textContent = "70%";
+    }, 1600);
 
     setTimeout(() => {
         if (l3) {
             l3.classList.remove("hidden");
-            l3.textContent = `> [VERIFIED] 10 verified direct corporate roles matched (>= ₹${window.onboardState.packageLpa} LPA) • Zero brokers • No expired posts!`;
+            l3.textContent = `> [VERIFIED] Verified matching roles found (>= ₹${window.onboardState.packageLpa} LPA) • Zero brokers • No expired posts!`;
         }
         if (pct) pct.textContent = "100%";
-    }, 1500);
+    }, 2600);
 
-    // Handoff to main platform feed
+    // Handoff to main platform feed at 3.5 seconds
     setTimeout(() => {
         window.completeOnboardingHandoff();
-    }, 2200);
+    }, 3500);
 };
 
 // Backward-compatible alias
@@ -10430,7 +10710,7 @@ window.completeOnboardingHandoff = function() {
 
     // 3. Apply criteria to main feed
     const role = window.onboardState.role || "Software Engineer";
-    const primaryLoc = window.onboardState.locations[0] || "all";
+    const primaryLoc = (window.onboardState.locations && window.onboardState.locations.length > 0) ? window.onboardState.locations[0] : "all";
     const minLpa = window.onboardState.packageLpa || 0;
 
     const searchInput = document.getElementById("omniSearchInput");
@@ -10501,4 +10781,5 @@ document.addEventListener("DOMContentLoaded", () => {
         }
     } catch (_) {}
 });
+
 
