@@ -3103,6 +3103,7 @@ function _getAiCacheKey(job) {
     return `${uid}::${uniqueKey}`;
 }
 
+window.openPitchModal = openPitchModal;
 async function openPitchModal(job) {
     if (!isUserLoggedIn()) {
         if (typeof window.openSignupToUnlockLinksModal === "function") window.openSignupToUnlockLinksModal();
@@ -3268,6 +3269,7 @@ function initCoverLetterModal() {
 
 }
 
+window.openCoverLetterModal = openCoverLetterModal;
 async function openCoverLetterModal(job) {
     if (!isUserLoggedIn()) {
         if (typeof window.openSignupToUnlockLinksModal === "function") window.openSignupToUnlockLinksModal();
@@ -5978,6 +5980,25 @@ window.handleAuthSubmit = async function(e) {
             return;
         }
 
+        const pendingAiAction = sessionStorage.getItem("almond_pending_ai_action");
+        const pendingAiJobStr = sessionStorage.getItem("almond_pending_ai_job");
+        if (pendingAiAction && pendingAiJobStr) {
+            sessionStorage.removeItem("almond_pending_ai_action");
+            sessionStorage.removeItem("almond_pending_ai_job");
+            try {
+                const pendingJob = JSON.parse(pendingAiJobStr);
+                window.closeProfileModal();
+                setTimeout(() => {
+                    if (pendingAiAction === "pitch" && typeof window.openPitchModal === "function") {
+                        window.openPitchModal(pendingJob);
+                    } else if (pendingAiAction === "cover_letter" && typeof window.openCoverLetterModal === "function") {
+                        window.openCoverLetterModal(pendingJob);
+                    }
+                }, 400);
+                return;
+            } catch (_) {}
+        }
+
         // If user was intercepted when clicking search, immediately resume and execute!
         if (window._pendingJobSearch) {
             window._pendingJobSearch = false;
@@ -6240,6 +6261,25 @@ window.executeDirectSignupFallback = async function(email, password, fullName) {
                 }
             }, 350);
             return data;
+        }
+
+        const pendingAiAction = sessionStorage.getItem("almond_pending_ai_action");
+        const pendingAiJobStr = sessionStorage.getItem("almond_pending_ai_job");
+        if (pendingAiAction && pendingAiJobStr) {
+            sessionStorage.removeItem("almond_pending_ai_action");
+            sessionStorage.removeItem("almond_pending_ai_job");
+            try {
+                const pendingJob = JSON.parse(pendingAiJobStr);
+                window.closeProfileModal();
+                setTimeout(() => {
+                    if (pendingAiAction === "pitch" && typeof window.openPitchModal === "function") {
+                        window.openPitchModal(pendingJob);
+                    } else if (pendingAiAction === "cover_letter" && typeof window.openCoverLetterModal === "function") {
+                        window.openCoverLetterModal(pendingJob);
+                    }
+                }, 400);
+                return data;
+            } catch (_) {}
         }
 
         // Show celebratory in-app Welcome View
@@ -8386,6 +8426,61 @@ window.toggleJobSaveInKanban = function(jobObj) {
     }
 };
 
+window._omniJobRegistry = window._omniJobRegistry || {};
+
+window.toggleOmniSaveJob = function(btn, jobId) {
+    let jobObj = (window._omniJobRegistry && window._omniJobRegistry[jobId])
+        || (window.omniCurrentItems || []).find(j => j.id === jobId)
+        || null;
+    if (!jobObj) {
+        jobObj = { id: jobId, title: "Corporate Role", company: "Direct Corporate", url: "#" };
+    }
+    const isSaved = window.toggleJobSaveInKanban(jobObj);
+    if (btn) {
+        if (isSaved) {
+            btn.className = "omni-save-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap";
+            btn.innerHTML = `<span>✓</span><span>Saved</span>`;
+        } else {
+            btn.className = "omni-save-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-white border border-transparent hover:border-slate-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap";
+            btn.innerHTML = `<span>🔖</span><span>Save</span>`;
+        }
+    }
+    if (typeof updateKanbanBadges === "function") updateKanbanBadges();
+    if (typeof renderKanbanBoard === "function") renderKanbanBoard();
+};
+
+window.openOmniPitchModal = function(jobId, compName, roleName) {
+    let jobObj = (window._omniJobRegistry && window._omniJobRegistry[jobId])
+        || (window.omniCurrentItems || []).find(j => j.id === jobId)
+        || { id: jobId, company: compName || "Direct Corporate", title: roleName || "Career Role", role: roleName || "Career Role" };
+
+    if (!isUserLoggedIn()) {
+        sessionStorage.setItem("almond_pending_ai_job", JSON.stringify(jobObj));
+        sessionStorage.setItem("almond_pending_ai_action", "pitch");
+        window.openAuthModal("signup", "ai_tools");
+        return;
+    }
+    if (typeof window.openPitchModal === "function") {
+        window.openPitchModal(jobObj);
+    }
+};
+
+window.openOmniCoverLetterModal = function(jobId, compName, roleName) {
+    let jobObj = (window._omniJobRegistry && window._omniJobRegistry[jobId])
+        || (window.omniCurrentItems || []).find(j => j.id === jobId)
+        || { id: jobId, company: compName || "Direct Corporate", title: roleName || "Career Role", role: roleName || "Career Role" };
+
+    if (!isUserLoggedIn()) {
+        sessionStorage.setItem("almond_pending_ai_job", JSON.stringify(jobObj));
+        sessionStorage.setItem("almond_pending_ai_action", "cover_letter");
+        window.openAuthModal("signup", "ai_tools");
+        return;
+    }
+    if (typeof window.openCoverLetterModal === "function") {
+        window.openCoverLetterModal(jobObj);
+    }
+};
+
 window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
     const ejComp = window.escapeClean(ej.company || "External Employer");
     const ejRole = window.escapeClean(ej.role || ej.title || "Role Opening");
@@ -8790,6 +8885,7 @@ window.renderOmniResults = function(result, query, append) {
             is_locked: isLocked
         };
 
+        window._omniJobRegistry[jobObj.id] = jobObj;
         const alreadySaved = window.isJobSavedInKanban(jobObj);
 
         let applyActionHtml = "";
@@ -8930,17 +9026,17 @@ window.renderOmniResults = function(result, query, append) {
 
             <!-- Right Zone: Actions (Direct Apply, AI Pitch, Save) -->
             <div class="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
-                <button type="button" onclick="openOmniPitchModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored STAR application pitch">
+                <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored STAR application pitch">
                     <span>✨</span>
                     <span>AI Pitch</span>
                 </button>
 
-                <button type="button" onclick="openOmniCoverLetterModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored Cover Letter">
+                <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored Cover Letter">
                     <span>✍️</span>
                     <span>Cover Letter</span>
                 </button>
 
-                <button type="button" onclick="toggleOmniSaveJob(this, ${JSON.stringify(jobObj).replace(/"/g, '&quot;')})" class="${saveBtnClass}" title="Save job to Kanban tracker">
+                <button type="button" onclick="window.toggleOmniSaveJob(this, '${window.escapeClean(jobObj.id)}')" class="${saveBtnClass}" title="Save job to Kanban tracker">
                     ${saveBtnHtml}
                 </button>
 
@@ -9001,14 +9097,19 @@ window.renderOmniResults = function(result, query, append) {
             const cardsHtml = extJobs.map((ej, idx) => window.buildExternalLinkedinCardHtml(ej, !userLoggedIn && idx >= 5)).join("");
 
             extSection.innerHTML = `
-                <div class="p-4 rounded-2xl bg-amber-50/80 border border-amber-200/90 flex items-start gap-3">
-                    <span class="text-lg shrink-0">⚠️</span>
-                    <div class="space-y-0.5">
-                        <h4 class="text-xs font-black uppercase tracking-wider text-amber-950">External Platforms &amp; LinkedIn Listings (Unofficial)</h4>
-                        <p class="text-xs text-amber-900/90 leading-relaxed">
-                            <strong>Disclaimer:</strong> These postings are sourced from third-party public platforms like LinkedIn rather than official company career portals. Some third-party links may occasionally be expired, closed, or have high applicant volume.
+                <div class="px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-100/90 border border-slate-200/90 flex items-center justify-between gap-2.5 text-slate-700 shadow-2xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
+                            <span>in</span>
+                            <span>LinkedIn</span>
+                        </span>
+                        <p class="text-[11px] sm:text-xs text-slate-700 truncate sm:whitespace-normal font-semibold">
+                            <strong class="text-slate-950 font-black">Public Openings Below:</strong> Sourced directly from public LinkedIn posts (third-party external feeds).
                         </p>
                     </div>
+                    <span class="hidden md:inline-flex items-center text-[10px] font-bold text-slate-500 shrink-0">
+                        External Portal Links
+                    </span>
                 </div>
                 <div id="omniExternalJobsList" class="flex flex-col gap-3">
                     ${cardsHtml}
