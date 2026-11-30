@@ -5180,15 +5180,40 @@ window.proceedFromGateToPricing = function() {
     if (typeof window.openVipPassModal === "function") window.openVipPassModal();
 };
 
-window.openUpgradeModal = function() {
-    if (!isUserLoggedIn()) {
-        sessionStorage.setItem("almond_post_auth_action", "upgrade");
-        if (typeof openAuthModal === "function") {
-            openAuthModal("signup");
-        }
-        return;
+window.openAuthModal = function(mode = "signup", reason = "signup_links", postAuthAction = "") {
+    if (postAuthAction) {
+        sessionStorage.setItem("almond_post_auth_action", postAuthAction);
+        window._pendingVipUpgrade = (postAuthAction === "upgrade");
+    } else {
+        sessionStorage.removeItem("almond_post_auth_action");
+        window._pendingVipUpgrade = false;
     }
-    window.openVipPassModal();
+    if (typeof window.openProfileModal === "function") {
+        window.openProfileModal(reason);
+    }
+    if (typeof window.switchAuthTab === "function") {
+        window.switchAuthTab(mode === "login" ? "login" : "signup");
+    }
+};
+
+window.openVipUpgradeAuth = function() {
+    if (typeof isUserLoggedIn === "function" && isUserLoggedIn()) {
+        if (typeof window.openVipPassModal === "function") window.openVipPassModal();
+    } else {
+        sessionStorage.setItem("almond_post_auth_action", "upgrade");
+        window._pendingVipUpgrade = true;
+        window.openAuthModal("signup", "vip_upgrade", "upgrade");
+    }
+};
+
+window.openUpgradeModal = function() {
+    if (typeof isUserLoggedIn === "function" && isUserLoggedIn()) {
+        if (typeof window.openVipPassModal === "function") window.openVipPassModal();
+    } else {
+        sessionStorage.setItem("almond_post_auth_action", "upgrade");
+        window._pendingVipUpgrade = true;
+        window.openAuthModal("signup", "vip_upgrade", "upgrade");
+    }
 };
 
 window.closeUpgradeModal = function() {
@@ -5941,6 +5966,18 @@ window.handleAuthSubmit = async function(e) {
         if (typeof window.refreshUnlockedFeedsAfterAuth === "function") window.refreshUnlockedFeedsAfterAuth();
         window.closeProfileModal();
 
+        const postAuthAction = sessionStorage.getItem("almond_post_auth_action") || (window._pendingVipUpgrade ? "upgrade" : "");
+        if (postAuthAction === "upgrade") {
+            sessionStorage.removeItem("almond_post_auth_action");
+            window._pendingVipUpgrade = false;
+            setTimeout(() => {
+                if (typeof window.openVipPassModal === "function") {
+                    window.openVipPassModal();
+                }
+            }, 350);
+            return;
+        }
+
         // If user was intercepted when clicking search, immediately resume and execute!
         if (window._pendingJobSearch) {
             window._pendingJobSearch = false;
@@ -6191,6 +6228,19 @@ window.executeDirectSignupFallback = async function(email, password, fullName) {
         // Update brand bar indicators immediately
         window.updateTopProfileBar();
         if (typeof window.refreshUnlockedFeedsAfterAuth === "function") window.refreshUnlockedFeedsAfterAuth();
+
+        const postAuthAction = sessionStorage.getItem("almond_post_auth_action") || (window._pendingVipUpgrade ? "upgrade" : "");
+        if (postAuthAction === "upgrade") {
+            sessionStorage.removeItem("almond_post_auth_action");
+            window._pendingVipUpgrade = false;
+            window.closeProfileModal();
+            setTimeout(() => {
+                if (typeof window.openVipPassModal === "function") {
+                    window.openVipPassModal();
+                }
+            }, 350);
+            return data;
+        }
 
         // Show celebratory in-app Welcome View
         const authFormView = document.getElementById("authFormView");
@@ -8345,7 +8395,7 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
 
     if (isBlurredVip) {
         return `
-            <div onclick="openAuthModal('signup')" class="w-full p-4 rounded-2xl bg-white/95 border border-slate-200/90 hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer group shadow-2xs">
+            <div onclick="window.openVipUpgradeAuth()" class="w-full p-4 rounded-2xl bg-white/95 border border-slate-200/90 hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer group shadow-2xs">
                 <div class="min-w-0 space-y-1.5 flex-1">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition">🏢 ${ejComp}</span>
@@ -8357,7 +8407,7 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
                     </div>
                 </div>
                 <div class="shrink-0">
-                    <button type="button" onclick="event.stopPropagation();openAuthModal('signup');" class="px-4 py-2 rounded-xl bg-slate-950 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shadow-xs cursor-pointer">
+                    <button type="button" onclick="event.stopPropagation(); window.openVipUpgradeAuth();" class="px-4 py-2 rounded-xl bg-slate-950 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shadow-xs cursor-pointer">
                         <span>🔒</span>
                         <span>Sign Up to View</span>
                     </button>
@@ -8675,10 +8725,10 @@ window.renderOmniResults = function(result, query, append) {
                     You are enjoying the ${freeLimit} free direct jobs. All latest company career portal links below (Just Now, 1d, 2d ago) are reserved exclusively for VIP members for direct access.
                 </p>
                 <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
-                    <button type="button" onclick="openAuthModal('signup')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer flex items-center justify-center gap-2">
+                    <button type="button" onclick="window.openAuthModal('signup', 'signup_links', '')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer flex items-center justify-center gap-2">
                         <span>Sign Up Free &rarr;</span>
                     </button>
-                    <button type="button" onclick="openUpgradeModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5">
+                    <button type="button" onclick="window.openUpgradeModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5">
                         <span>👑 Upgrade to VIP</span>
                     </button>
                 </div>
@@ -8690,9 +8740,7 @@ window.renderOmniResults = function(result, query, append) {
         if (isBlurredVip) {
             card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-2xs hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group cursor-pointer relative overflow-hidden";
             card.onclick = () => {
-                if (typeof openAuthModal === "function") {
-                    openAuthModal("signup");
-                }
+                window.openVipUpgradeAuth();
             };
         } else {
             card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group";
@@ -8770,7 +8818,7 @@ window.renderOmniResults = function(result, query, append) {
             // Blurred VIP slot: prompts VIP sign up / upgrade
             applyActionHtml = `
                 <div class="flex flex-col items-end gap-1">
-                    <button type="button" onclick="event.stopPropagation();openAuthModal('signup');" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" onclick="event.stopPropagation(); window.openVipUpgradeAuth();" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <span>🔒</span>
                         <span>VIP Members Only</span>
                     </button>
