@@ -1848,14 +1848,22 @@ def _resolve_ai_caller(request: Request, user_id: str = "") -> tuple:
 
 
 def _authorize_ai_tool_usage(request: Request, payload: dict, tool_type: str) -> dict:
-    """Enforce Free tier 10-per-account limit for AI Pitch & Cover Letter; Unlimited for Pro."""
+    """Enforce Free tier 10-per-account limit for AI Pitch & Cover Letter; Unlimited for Pro. Fresh guests can sample free."""
     user_id = str(payload.get("user_id", "") or "")
     logged_in, paid, acct_key = _resolve_ai_caller(request, user_id)
     if not logged_in:
-        raise HTTPException(
-            status_code=401,
-            detail="Please sign up free to generate up to 10 AI STAR Pitches & 10 Cover Letters per account."
-        )
+        client_ip = request.client.host if request.client else "guest_anon"
+        forwarded = request.headers.get("x-forwarded-for")
+        if forwarded:
+            client_ip = forwarded.split(",")[0].strip()
+        guest_key = f"guest_{client_ip}"
+        q = consume_ai_generation_quota(guest_key, tool_type, limit=FREE_AI_GENERATION_LIMIT)
+        if not q.get("allowed"):
+            raise HTTPException(
+                status_code=403,
+                detail="You have used your free sample AI generations. Please create a free account to unlock 10 full AI Pitches & Cover Letters."
+            )
+        return {"is_paid": False, "is_guest": True, "quota": q}
     if paid:
         return {"is_paid": True, "quota": {"limit": None, "remaining": None, "unlimited": True}}
 

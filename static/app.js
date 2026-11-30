@@ -3105,11 +3105,6 @@ function _getAiCacheKey(job) {
 
 window.openPitchModal = openPitchModal;
 async function openPitchModal(job) {
-    if (!isUserLoggedIn()) {
-        if (typeof window.openSignupToUnlockLinksModal === "function") window.openSignupToUnlockLinksModal();
-        return;
-    }
-
     const modal = document.getElementById("pitchModal");
 
     const pitchSub = document.getElementById("pitchJobSub");
@@ -3271,11 +3266,6 @@ function initCoverLetterModal() {
 
 window.openCoverLetterModal = openCoverLetterModal;
 async function openCoverLetterModal(job) {
-    if (!isUserLoggedIn()) {
-        if (typeof window.openSignupToUnlockLinksModal === "function") window.openSignupToUnlockLinksModal();
-        return;
-    }
-
     const modal = document.getElementById("coverLetterModal");
 
     const sub = document.getElementById("coverLetterSub");
@@ -5670,11 +5660,15 @@ window.openProfileModal = function(contextReason = "") {
     const contextNotice = document.getElementById("authContextNotice");
     const contextText = document.getElementById("authContextNoticeText");
     if (contextNotice) {
-        if (contextReason === "search_intercept" || contextReason === "signup_links") {
+        if (contextReason === "search_intercept" || contextReason === "signup_links" || contextReason === "save_job") {
             if (contextText) {
-                contextText.textContent = contextReason === "signup_links"
-                    ? "Sign up free in seconds to unblur direct company apply links & save jobs."
-                    : "Sign in or create a free candidate account to search and apply directly.";
+                if (contextReason === "save_job") {
+                    contextText.textContent = "Create a free account to save jobs to your personal Kanban tracker and access them anytime.";
+                } else if (contextReason === "signup_links") {
+                    contextText.textContent = "Sign up free in seconds to unblur direct company apply links & save jobs.";
+                } else {
+                    contextText.textContent = "Sign in or create a free candidate account to search and apply directly.";
+                }
             }
             contextNotice.classList.remove("hidden");
         } else {
@@ -5978,6 +5972,15 @@ window.handleAuthSubmit = async function(e) {
                 }
             }, 350);
             return;
+        }
+
+        const pendingSaveJobStr = sessionStorage.getItem("almond_pending_save_job");
+        if (pendingSaveJobStr) {
+            sessionStorage.removeItem("almond_pending_save_job");
+            try {
+                const pendingJob = JSON.parse(pendingSaveJobStr);
+                window.toggleJobSaveInKanban(pendingJob);
+            } catch (_) {}
         }
 
         const pendingAiAction = sessionStorage.getItem("almond_pending_ai_action");
@@ -8435,6 +8438,14 @@ window.toggleOmniSaveJob = function(btn, jobId) {
     if (!jobObj) {
         jobObj = { id: jobId, title: "Corporate Role", company: "Direct Corporate", url: "#" };
     }
+
+    if (!isUserLoggedIn()) {
+        // Save requires creating an account so the candidate has a profile to store into
+        sessionStorage.setItem("almond_pending_save_job", JSON.stringify(jobObj));
+        window.openAuthModal("signup", "save_job");
+        return;
+    }
+
     const isSaved = window.toggleJobSaveInKanban(jobObj);
     if (btn) {
         if (isSaved) {
@@ -8454,12 +8465,7 @@ window.openOmniPitchModal = function(jobId, compName, roleName) {
         || (window.omniCurrentItems || []).find(j => j.id === jobId)
         || { id: jobId, company: compName || "Direct Corporate", title: roleName || "Career Role", role: roleName || "Career Role" };
 
-    if (!isUserLoggedIn()) {
-        sessionStorage.setItem("almond_pending_ai_job", JSON.stringify(jobObj));
-        sessionStorage.setItem("almond_pending_ai_action", "pitch");
-        window.openAuthModal("signup", "ai_tools");
-        return;
-    }
+    // Fresh guests can taste our fruit for free unblurred links without signup!
     if (typeof window.openPitchModal === "function") {
         window.openPitchModal(jobObj);
     }
@@ -8470,12 +8476,7 @@ window.openOmniCoverLetterModal = function(jobId, compName, roleName) {
         || (window.omniCurrentItems || []).find(j => j.id === jobId)
         || { id: jobId, company: compName || "Direct Corporate", title: roleName || "Career Role", role: roleName || "Career Role" };
 
-    if (!isUserLoggedIn()) {
-        sessionStorage.setItem("almond_pending_ai_job", JSON.stringify(jobObj));
-        sessionStorage.setItem("almond_pending_ai_action", "cover_letter");
-        window.openAuthModal("signup", "ai_tools");
-        return;
-    }
+    // Fresh guests can taste our fruit for free unblurred links without signup!
     if (typeof window.openCoverLetterModal === "function") {
         window.openCoverLetterModal(jobObj);
     }
@@ -8511,6 +8512,27 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
         `;
     }
 
+    const userLoggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
+    const ejJobId = ej.id || `li_${ejComp}_${ejRole}`.replace(/[^a-zA-Z0-9_]/g, '_');
+    const ejJobObj = {
+        id: ejJobId,
+        title: ejRole,
+        role: ejRole,
+        company: ejComp,
+        location: ejLoc,
+        url: ejUrl,
+        source: "LinkedIn",
+        is_linkedin: true
+    };
+    window._omniJobRegistry[ejJobId] = ejJobObj;
+    const alreadySaved = userLoggedIn ? window.isJobSavedInKanban(ejJobObj) : false;
+    const saveBtnClass = alreadySaved
+        ? "omni-save-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
+        : "omni-save-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-white border border-transparent hover:border-slate-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap";
+    const saveBtnHtml = alreadySaved
+        ? `<span>✓</span><span>Saved</span>`
+        : `<span>🔖</span><span>Save</span>`;
+
     const isAuthLocked = Boolean(ej.is_auth_locked);
     const actionEl = isAuthLocked
         ? window.renderDirectApplyActionHtml({ isAuthLocked: true, isVipLocked: false, safeUrl: "#", compact: true })
@@ -8519,7 +8541,7 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
            </a>`;
     return `
-        <div class="w-full p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="w-full p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 hover:border-blue-300 transition flex flex-col md:flex-row md:items-center justify-between gap-3">
             <div class="min-w-0 space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-extrabold text-slate-900">${ejComp}</span>
@@ -8529,7 +8551,23 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
                 <h4 class="text-sm font-black text-slate-900">${ejRole}</h4>
                 <div class="text-xs text-slate-600">📍 ${ejLoc}</div>
             </div>
-            ${actionEl}
+            <div class="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-200/80 flex-wrap">
+                <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored STAR application pitch">
+                    <span>✨</span>
+                    <span>AI Pitch</span>
+                </button>
+
+                <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored Cover Letter">
+                    <span>✍️</span>
+                    <span>Cover Letter</span>
+                </button>
+
+                <button type="button" onclick="window.toggleOmniSaveJob(this, '${window.escapeClean(ejJobId)}')" class="${saveBtnClass}" title="Save job to Kanban tracker">
+                    ${saveBtnHtml}
+                </button>
+
+                ${actionEl}
+            </div>
         </div>
     `;
 };
@@ -8886,7 +8924,7 @@ window.renderOmniResults = function(result, query, append) {
         };
 
         window._omniJobRegistry[jobObj.id] = jobObj;
-        const alreadySaved = window.isJobSavedInKanban(jobObj);
+        const alreadySaved = userLoggedIn ? window.isJobSavedInKanban(jobObj) : false;
 
         let applyActionHtml = "";
         if (isFreeJob) {
