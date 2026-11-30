@@ -1784,26 +1784,34 @@ def omni_search_all_feeds(
         item_copy["days_ago"] = diff_days
         raw_m = float(item_copy.get("_match_score") or 0)
         item_copy["match_score"] = min(98, max(58, int(60 + raw_m * 0.6))) if (match_resume or raw_m > 0) else 75
-        if not user_is_logged_in and offset == 0:
+        if not user_is_paid and offset == 0:
             item_copy["_orig_url_sample"] = item_copy.get("url", "")
 
         processed_items.append(item_copy)
 
     apply_vip_latest_feed_lock(processed_items, user_is_paid=user_is_paid, user_is_logged_in=user_is_logged_in)
 
-    # Unlock all free direct jobs for guest visitors (first 9 for standard feed, first 5 for resume)
-    free_limit = 5 if match_resume else 9
-    if not user_is_logged_in and offset == 0:
-        for i, item_copy in enumerate(processed_items):
-            orig_sample_url = str(item_copy.pop("_orig_url_sample", "") or "")
-            if i < free_limit and orig_sample_url.startswith(("http://", "https://")):
-                item_copy["url"] = orig_sample_url
-                item_copy["is_auth_locked"] = False
-                item_copy["is_locked"] = False
-                item_copy["is_free_sample"] = True
-            elif i >= free_limit:
-                item_copy["url"] = "#signup-required"
-                item_copy["is_auth_locked"] = True
+    # Free tier limit: exactly 10 direct corporate jobs unlocked per query/resume match.
+    # Jobs 11+ (and all offset > 0 pages) are blurred and locked behind Pro/VIP for non-paid users.
+    free_limit = 10
+    if not user_is_paid:
+        if offset == 0:
+            for i, item_copy in enumerate(processed_items):
+                orig_sample_url = str(item_copy.pop("_orig_url_sample", "") or "")
+                if i < free_limit and orig_sample_url.startswith(("http://", "https://")):
+                    item_copy["url"] = orig_sample_url
+                    item_copy["is_auth_locked"] = False
+                    item_copy["is_locked"] = False
+                    item_copy["is_free_sample"] = True
+                else:
+                    item_copy["url"] = "#unlock-vip" if user_is_logged_in else "#signup-required"
+                    item_copy["is_auth_locked"] = not user_is_logged_in
+                    item_copy["is_locked"] = True
+        else:
+            for item_copy in processed_items:
+                item_copy.pop("_orig_url_sample", None)
+                item_copy["url"] = "#unlock-vip" if user_is_logged_in else "#signup-required"
+                item_copy["is_auth_locked"] = not user_is_logged_in
                 item_copy["is_locked"] = True
     else:
         for item_copy in processed_items:
@@ -1820,10 +1828,10 @@ def omni_search_all_feeds(
             if not li_query:
                 li_query = (query or "").strip() or "Software Engineer"
             li_loc = loc_list[0] if has_specific_loc else "India"
-            raw_li = query_linkedin_jobs(li_query, location=li_loc, limit=8, start=0)
-            if len(raw_li) < 4:
+            raw_li = query_linkedin_jobs(li_query, location=li_loc, limit=16, start=0)
+            if len(raw_li) < 10:
                 broad_q = clean_skills[0] if clean_skills else "Engineer"
-                more_li = query_linkedin_jobs(broad_q, location="India", limit=8, start=0)
+                more_li = query_linkedin_jobs(broad_q, location="India", limit=16, start=0)
                 seen_li = {x.get("url") for x in raw_li}
                 for ml in more_li:
                     if ml.get("url") not in seen_li:
@@ -1834,12 +1842,13 @@ def omni_search_all_feeds(
                 lj_copy["role"] = lj_copy.get("title") or "External Opening"
                 lj_copy["portal_provider"] = "LinkedIn (Unofficial)"
                 lj_copy["date_posted_str"] = lj_copy.get("posted_at") or "Recent"
-                lj_copy["is_locked"] = False
-                if not user_is_logged_in and li_idx >= 5:
-                    lj_copy["url"] = "#signup-required"
-                    lj_copy["is_auth_locked"] = True
+                if not user_is_paid and li_idx >= 10:
+                    lj_copy["url"] = "#unlock-vip" if user_is_logged_in else "#signup-required"
+                    lj_copy["is_auth_locked"] = not user_is_logged_in
+                    lj_copy["is_locked"] = True
                 else:
                     lj_copy["is_auth_locked"] = False
+                    lj_copy["is_locked"] = False
                 external_jobs.append(lj_copy)
         except Exception as li_err:
             print(f"[OMNI] LinkedIn external fetch note: {li_err}")

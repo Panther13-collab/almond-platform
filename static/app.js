@@ -1043,6 +1043,10 @@ function initResumeUpload() {
         const formData = new FormData();
 
         formData.append("file", file);
+        const candUid1 = localStorage.getItem("almond_user_id") || "";
+        if (candUid1) {
+            formData.append("user_id", candUid1);
+        }
 
         try {
 
@@ -1057,6 +1061,16 @@ function initResumeUpload() {
             if (!resp.ok) {
 
                 const errData = await resp.json().catch(() => ({}));
+                if (resp.status === 403) {
+                    if (typeof window.openProFeatureGateModal === "function") {
+                        window.openProFeatureGateModal(
+                            "Resume Upload Limit Reached",
+                            errData.detail || "You have reached the Free plan limit of 5 resume uploads. Upgrade to Pro for unlimited resume matching and deep ATS access."
+                        );
+                    } else if (typeof window.openVipPassModal === "function") {
+                        window.openVipPassModal();
+                    }
+                }
 
                 throw new Error(errData.detail || "Failed to parse resume.");
 
@@ -8615,7 +8629,8 @@ window.loadMoreLinkedinResults = async function() {
         const moreJobs = data.external_jobs || [];
         moreJobs.forEach(ej => {
             const wrapper = document.createElement("div");
-            wrapper.innerHTML = window.buildExternalLinkedinCardHtml(ej, !isUserLoggedIn());
+            const isLiBlurred = !isUserPaid();
+            wrapper.innerHTML = window.buildExternalLinkedinCardHtml(ej, isLiBlurred);
             if (wrapper.firstElementChild) listEl.appendChild(wrapper.firstElementChild);
         });
         window.omniLinkedinOffset = data.next_offset || (window.omniLinkedinOffset + moreJobs.length);
@@ -8783,64 +8798,28 @@ window.renderOmniResults = function(result, query, append) {
     }
 
         const userLoggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
+    const userPaid = (typeof isUserPaid === "function" && isUserPaid());
+    const freeLimit = 10;
     let displayItems = items;
-    let freeLimit = 9;
-    if (window.omniMatchResumeMode) {
-        freeLimit = 5;
-    } else if (items.length <= 10) {
-        freeLimit = 6;
-    } else {
-        freeLimit = 9;
-    }
 
-    if (!userLoggedIn) {
-        // GUEST / UNAUTHENTICATED RULE:
-        // 1. On initial load (!append): First freeLimit jobs are free and unblocked (4 latest + 5 benchmark, or 6 if total <= 10, or 5 for resume).
-        // 2. On "Show 5 more" (append === true): ALL newly appended jobs are ALWAYS BLURRED VIP JOBS!
+    if (!userPaid) {
+        // FREE / GUEST USER RULE:
+        // 1. Exactly the first 10 corporate jobs on initial search (!append) are free and unblocked.
+        // 2. Index >= 10 or append === true ("Show 5 More Direct Jobs") are ALWAYS BLURRED VIP JOBS!
         if (append) {
             displayItems.forEach(j => {
                 j._isFreeUnrestricted = false;
                 j._isBlurredVip = true;
-                j.is_auth_locked = true;
+                j.is_auth_locked = !userLoggedIn;
                 j.is_locked = true;
             });
         } else {
-            const isLatestJob = (j) => {
-                if (j.days_ago !== undefined && j.days_ago <= 5) return true;
-                if (j.is_latest_vip || j.is_fresh || j.is_just_now) return true;
-                const str = String(j.date_posted_str || "").toLowerCase();
-                return str.includes("now") || str.includes("today") || str.includes("1d") || str.includes("2d") || str.includes("3d") || str.includes("4d") || str.includes("5d");
-            };
-
-            let freePool = [];
-            let lockedPool = [];
-
-            if (window.omniMatchResumeMode) {
-                freePool = items.slice(0, 5);
-                lockedPool = items.slice(5);
-            } else if (items.length <= 10) {
-                freePool = items.slice(0, 6);
-                lockedPool = items.slice(6);
-            } else {
-                const latestPool = items.filter(isLatestJob);
-                const standardPool = items.filter(j => !isLatestJob(j));
-
-                const freeLatest = latestPool.slice(0, 4);
-                const remainingLatest = latestPool.slice(4);
-
-                const freeStandard = standardPool.slice(0, 5);
-                const remainingStandard = standardPool.slice(5);
-
-                freePool = freeLatest.concat(freeStandard);
-                if (freePool.length < 9 && remainingLatest.length > 0) {
-                    const needed = 9 - freePool.length;
-                    freePool = freePool.concat(remainingLatest.splice(0, needed));
-                }
-                lockedPool = remainingLatest.concat(remainingStandard);
-            }
+            const freePool = items.slice(0, freeLimit);
+            const lockedPool = items.slice(freeLimit);
 
             freePool.forEach(j => {
                 j._isFreeUnrestricted = true;
+                j._isBlurredVip = false;
                 j.is_auth_locked = false;
                 j.is_locked = false;
             });
@@ -8848,20 +8827,28 @@ window.renderOmniResults = function(result, query, append) {
             lockedPool.forEach(j => {
                 j._isFreeUnrestricted = false;
                 j._isBlurredVip = true;
-                j.is_auth_locked = true;
+                j.is_auth_locked = !userLoggedIn;
                 j.is_locked = true;
             });
 
             displayItems = freePool.concat(lockedPool);
         }
+    } else {
+        // PRO USER: 100% UNBLURRED WITH FULL DIRECT APPLY
+        displayItems.forEach(j => {
+            j._isFreeUnrestricted = true;
+            j._isBlurredVip = false;
+            j.is_auth_locked = false;
+            j.is_locked = false;
+        });
     }
 
     displayItems.forEach((job, jobIdx) => {
-        const isFreeJob = !userLoggedIn && !append && (jobIdx < freeLimit);
-        const isBlurredVip = !userLoggedIn && (append || jobIdx >= freeLimit);
+        const isFreeJob = !userPaid && !append && (jobIdx < freeLimit);
+        const isBlurredVip = !userPaid && (append || jobIdx >= freeLimit);
 
-        // Insert VIP Members Only divider before the 10th job (index 9) for unauthenticated visitors
-        if (!userLoggedIn && !append && jobIdx === freeLimit) {
+        // Insert VIP Members Only divider before the 11th job (index 10) for Free / non-paid visitors
+        if (!userPaid && !append && jobIdx === freeLimit) {
             const vipCard = document.createElement("div");
             vipCard.className = "w-full p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white text-center space-y-4 my-4 shadow-xl border border-slate-800";
             vipCard.innerHTML = `
@@ -9147,7 +9134,7 @@ window.renderOmniResults = function(result, query, append) {
             extSection.id = "omniExternalJobsSection";
             extSection.className = "mt-8 pt-6 border-t border-slate-200/90 space-y-3.5";
 
-            const cardsHtml = extJobs.map((ej, idx) => window.buildExternalLinkedinCardHtml(ej, !userLoggedIn && idx >= 5)).join("");
+            const cardsHtml = extJobs.map((ej, idx) => window.buildExternalLinkedinCardHtml(ej, !userPaid && idx >= 10)).join("");
 
             extSection.innerHTML = `
                 <div class="px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-100/90 border border-slate-200/90 flex items-center justify-between gap-2.5 text-slate-700 shadow-2xs">
@@ -9685,6 +9672,10 @@ window.handleOmniResumeSelected = async function(event) {
 
     const formData = new FormData();
     formData.append("file", file);
+    const candUid2 = localStorage.getItem("almond_user_id") || "";
+    if (candUid2) {
+        formData.append("user_id", candUid2);
+    }
 
     try {
         const resp = await fetch("/api/upload-resume", {
@@ -9693,6 +9684,16 @@ window.handleOmniResumeSelected = async function(event) {
         });
         if (!resp.ok) {
             const errData = await resp.json().catch(() => ({}));
+            if (resp.status === 403) {
+                if (typeof window.openProFeatureGateModal === "function") {
+                    window.openProFeatureGateModal(
+                        "Resume Upload Limit Reached",
+                        errData.detail || "You have reached the Free plan limit of 5 resume uploads. Upgrade to Pro for unlimited resume matching and deep ATS access."
+                    );
+                } else if (typeof window.openVipPassModal === "function") {
+                    window.openVipPassModal();
+                }
+            }
             throw new Error(errData.detail || "Failed to parse resume.");
         }
         const data = await resp.json();

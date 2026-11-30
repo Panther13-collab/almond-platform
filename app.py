@@ -42,7 +42,7 @@ from core.auth_db import (
     save_candidate_feedback, get_all_candidate_feedback, reply_to_candidate_feedback, get_revenue_analytics, purge_dummy_candidates_admin,
     get_meta_pixel_id, set_meta_pixel_id, record_funnel_event,
     set_recovery_offer, get_recovery_offer, dismiss_recovery_offer,
-    FREE_AI_GENERATION_LIMIT, get_ai_quota_status, consume_ai_generation_quota,
+    FREE_AI_GENERATION_LIMIT, get_ai_quota_status, consume_ai_generation_quota, FREE_RESUME_UPLOAD_LIMIT, consume_resume_upload_quota, get_resume_upload_quota_status,
     get_live_session_journeys, classify_location
 )
 from core.email_sender import send_recovery_offer_email
@@ -977,7 +977,30 @@ async def api_admin_get_revenue_analytics(request: Request, key: Optional[str] =
 
 
 @app.post("/api/upload-resume")
-async def upload_resume(file: UploadFile = File(...)):
+async def upload_resume(
+    request: Request,
+    file: UploadFile = File(...),
+    user_id: Optional[str] = Form(None)
+):
+    # Free tier limit: max 5 resume uploads per account/device; Unlimited for Pro members
+    logged_in, paid, acct_key = _resolve_ai_caller(request, user_id or "")
+    if not paid:
+        if not logged_in:
+            client_ip = request.client.host if request.client else "guest_anon"
+            forwarded = request.headers.get("x-forwarded-for")
+            if forwarded:
+                client_ip = forwarded.split(",")[0].strip()
+            guest_key = f"guest_resume_{client_ip}"
+            q = consume_resume_upload_quota(guest_key, limit=FREE_RESUME_UPLOAD_LIMIT)
+        else:
+            q = consume_resume_upload_quota(acct_key, limit=FREE_RESUME_UPLOAD_LIMIT)
+
+        if not q.get("allowed"):
+            raise HTTPException(
+                status_code=403,
+                detail=f"You have reached the Free plan limit of {FREE_RESUME_UPLOAD_LIMIT} resume uploads. Upgrade to Pro for unlimited resume matching and deep ATS access."
+            )
+
     raw_bytes = await file.read()
     safe_filename = validate_uploaded_file(file, raw_bytes)
 
@@ -1936,16 +1959,20 @@ async def api_omni_linkedin_more(
             if fp.get("url") not in seen_u:
                 pool.append(fp)
                 seen_u.add(fp.get("url"))
+    user_paid = is_user_paid(user_id) if (user_logged_in and user_id) else False
     external_jobs = []
     for lj in pool[:limit]:
         lj_copy = dict(lj)
         lj_copy["role"] = lj_copy.get("title") or "External Opening"
         lj_copy["portal_provider"] = "LinkedIn (Unofficial)"
         lj_copy["date_posted_str"] = lj_copy.get("posted_at") or "Recent"
-        lj_copy["is_locked"] = False
-        lj_copy["is_auth_locked"] = not user_logged_in
-        if not user_logged_in:
-            lj_copy["url"] = "#signup-required"
+        if not user_paid:
+            lj_copy["is_locked"] = True
+            lj_copy["is_auth_locked"] = not user_logged_in
+            lj_copy["url"] = "#unlock-vip" if user_logged_in else "#signup-required"
+        else:
+            lj_copy["is_locked"] = False
+            lj_copy["is_auth_locked"] = False
         external_jobs.append(lj_copy)
     return JSONResponse(content={
         "status": "success",

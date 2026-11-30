@@ -281,6 +281,15 @@ def init_db():
             );
         """)
 
+        # Per-Account Free Resume Upload Quotas (5 uploads for Free tier, Unlimited for Pro)
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS resume_upload_quotas (
+                account_key TEXT PRIMARY KEY,
+                upload_count INTEGER DEFAULT 0,
+                updated_at REAL NOT NULL
+            );
+        """)
+
         # Retroactively classify historical vulnerability scanner and bot probes
         try:
             cursor.execute("""
@@ -5134,6 +5143,74 @@ def get_live_session_journeys(date_str: str = "", limit: int = 100, filter_mode:
 
 
 FREE_AI_GENERATION_LIMIT = 10
+FREE_RESUME_UPLOAD_LIMIT = 5
+
+
+def get_resume_upload_quota_status(account_key: str, limit: int = FREE_RESUME_UPLOAD_LIMIT) -> dict:
+    """Return used and remaining free counts for resume uploads."""
+    key = (account_key or "").strip().lower()
+    used = 0
+    if key:
+        try:
+            with get_db() as conn:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT upload_count FROM resume_upload_quotas WHERE account_key = ? LIMIT 1;",
+                    (key,)
+                )
+                row = cursor.fetchone()
+                if row:
+                    used = int(row["upload_count"] or 0)
+        except Exception as e:
+            print(f"[RESUME_QUOTA] Status check note: {e}")
+
+    return {
+        "limit": limit,
+        "used": used,
+        "remaining": max(0, limit - used)
+    }
+
+
+def consume_resume_upload_quota(account_key: str, limit: int = FREE_RESUME_UPLOAD_LIMIT) -> dict:
+    """
+    Atomically increment per-account or per-device resume upload count up to `limit` for Free tier accounts.
+    Returns {allowed, used, remaining, limit}.
+    """
+    key = (account_key or "").strip().lower()
+    if not key:
+        return {"allowed": False, "used": 0, "remaining": 0, "limit": limit}
+
+    now = time.time()
+    try:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT INTO resume_upload_quotas (account_key, upload_count, updated_at)
+                VALUES (?, 0, ?)
+                ON CONFLICT(account_key) DO NOTHING;
+                """,
+                (key, now)
+            )
+            cursor.execute(
+                "UPDATE resume_upload_quotas SET upload_count = upload_count + 1, updated_at = ? WHERE account_key = ? AND upload_count < ?;",
+                (now, key, limit)
+            )
+            allowed = cursor.rowcount > 0
+            cursor.execute("SELECT upload_count FROM resume_upload_quotas WHERE account_key = ? LIMIT 1;", (key,))
+            row = cursor.fetchone()
+            used = int(row["upload_count"] or 0) if row else limit
+            conn.commit()
+            return {
+                "allowed": allowed,
+                "used": used,
+                "remaining": max(0, limit - used),
+                "limit": limit
+            }
+    except Exception as e:
+        print(f"[RESUME_QUOTA] consume_resume_upload_quota note: {e}")
+        return {"allowed": True, "used": 1, "remaining": max(0, limit - 1), "limit": limit}
+
 
 
 def get_ai_quota_status(account_key: str, limit: int = FREE_AI_GENERATION_LIMIT) -> dict:
