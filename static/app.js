@@ -8501,17 +8501,31 @@ window.renderOmniResults = function(result, query, append) {
         if (emptyEl) emptyEl.classList.add("hidden");
     }
 
-    items.forEach(job => {
-        const card = document.createElement("div");
-        card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group";
+    items.forEach((job, jobIdx) => {
+        // If guest: first 10 jobs (0..9) are visible and unlocked! For 10+, ask to sign up.
+        const userLoggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
+        const isAuthLocked = userLoggedIn ? Boolean(job.is_auth_locked) : (jobIdx >= 10);
 
-        const compName = window.escapeClean(job.company || "Direct Corporate");
-        const roleName = window.escapeClean(job.role || job.title || "Corporate Career Opening");
-        const locName = window.escapeClean(window.formatCompactLocationClient(job.location || "Remote / Hybrid"));
-        let rawPkg = job.package_display || (job.package_inr_lpa ? `${job.package_inr_lpa} LPA Benchmark` : "Disclosed Corporate Band");
-        rawPkg = String(rawPkg).replace(/[₹\u20b9]/g, "").trim();
-        const pkgDisplay = window.escapeClean(rawPkg);
-        const isAuthLocked = (typeof job.is_auth_locked === "boolean") ? job.is_auth_locked : !isUserLoggedIn();
+        // Insert signup card before 11th job for guests
+        if (!userLoggedIn && jobIdx === 10) {
+            const signupCard = document.createElement("div");
+            signupCard.className = "w-full p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white text-center space-y-3.5 my-3 shadow-lg border border-slate-800";
+            signupCard.innerHTML = `
+                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold">
+                    <span>🔒 First 10 Roles Displayed</span>
+                </div>
+                <h3 class="text-xl sm:text-2xl font-black tracking-tight">Sign up free to unlock all ${total} matching roles</h3>
+                <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">Create your free account in 5 seconds to view direct ATS application links, salary insights, and daily job drops.</p>
+                <div class="pt-1">
+                    <button type="button" onclick="openAuthModal('signup')" class="px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer inline-flex items-center gap-2">
+                        <span>Create Free Account &rarr;</span>
+                    </button>
+                </div>
+            `;
+            gridEl.appendChild(signupCard);
+        }
+
+        const card = document.createElement("div");
         const isLocked = Boolean(job.is_locked);
         let rawProvider = job.portal_provider || job.source || (job.url && job.url.includes("greenhouse") ? "Greenhouse" : (job.url && job.url.includes("lever") ? "Lever" : (job.url && job.url.includes("ashby") ? "Ashby" : (job.url && job.url.includes("workday") ? "Workday" : "Direct Portal"))));
         rawProvider = String(rawProvider).replace(/\bATS\b/gi, "Portal").trim();
@@ -9892,16 +9906,15 @@ window.showAlmondRecoveryOfferPopup = function(offer) {
 
 
 // =========================================================================
-// SUPER GLOWING FLOATING ONBOARDING & JARVIS NEURAL MATCH ENGINE
+// APPLE CERAMIC MINIMALIST ONBOARDING & JARVIS NEURAL MATCH CONTROLLER
 // =========================================================================
 
 window.onboardState = {
     step: 0,
     packageLpa: 18,
-    locations: ["bengaluru"],
+    locations: ["bangalore", "hyderabad"],
     role: "Software Engineer",
-    employmentStatus: "employed",
-    experienceYears: "1-3"
+    employmentStatus: "employed"
 };
 
 window.openSuperOnboarding = function() {
@@ -9909,8 +9922,9 @@ window.openSuperOnboarding = function() {
     if (!modal) return;
     modal.classList.remove("hidden");
     window.renderOnboardLocationTags();
+    window.goToOnboardStep(0);
     if (typeof window.almondTrackFunnel === "function") {
-        window.almondTrackFunnel("onboarding_open", { meta: { trigger: "auto_or_hero" } });
+        window.almondTrackFunnel("onboarding_open", { meta: { trigger: "apple_ceramic_minimal" } });
     }
     if (window.lucide) lucide.createIcons();
 };
@@ -9918,7 +9932,6 @@ window.openSuperOnboarding = function() {
 window.closeSuperOnboarding = function() {
     const modal = document.getElementById("superOnboardingModal");
     if (modal) modal.classList.add("hidden");
-    sessionStorage.setItem("almond_onboard_skipped", "true");
     if (typeof window.almondTrackFunnel === "function") {
         window.almondTrackFunnel("onboarding_dismissed");
     }
@@ -9929,54 +9942,29 @@ window.goToOnboardStep = function(targetStep) {
 
     // 1. Hide all step cards & reveal target
     document.querySelectorAll(".onboard-step-card").forEach(el => el.classList.add("hidden"));
-    const targetCard = document.getElementById("onboardStep" + targetStep);
-    if (targetCard) targetCard.classList.remove("hidden");
-
-    // 2. Animate stickman walking along track
-    const stickman = document.getElementById("onboardStickmanWrapper");
-    const stickmanSvg = document.getElementById("onboardStickmanSvg");
-    const progressFill = document.getElementById("onboardProgressFill");
-    const levelBadge = document.getElementById("onboardLevelBadge");
-
-    const positions = {
-        0: { left: "0%", width: "5%", name: "Level 0: Dream Portal" },
-        1: { left: "30%", width: "35%", name: "Level 1: Expected Package" },
-        2: { left: "63%", width: "70%", name: "Level 2: Preferred Locations" },
-        3: { left: "92%", width: "100%", name: "Level 3: Career Details" },
-        4: { left: "92%", width: "100%", name: "Level 4: Jarvis Neural Match" }
-    };
-
-    const targetPos = positions[targetStep] || positions[0];
-
-    if (stickman && stickmanSvg) {
-        // Trigger walking animation
-        stickmanSvg.classList.remove("stickman-idle", "stickman-victory");
-        stickmanSvg.classList.add("stickman-walking");
-        stickman.style.left = targetPos.left;
-
-        setTimeout(() => {
-            stickmanSvg.classList.remove("stickman-walking");
-            if (targetStep === 4) {
-                stickmanSvg.classList.add("stickman-victory");
-            } else {
-                stickmanSvg.classList.add("stickman-idle");
-            }
-        }, 550);
+    
+    if (targetStep === 4) {
+        const jCard = document.getElementById("onboardStepJarvis");
+        if (jCard) jCard.classList.remove("hidden");
+    } else {
+        const targetCard = document.getElementById("onboardStep" + targetStep);
+        if (targetCard) targetCard.classList.remove("hidden");
     }
 
-    if (progressFill) progressFill.style.width = targetPos.width;
-    if (levelBadge) levelBadge.textContent = targetPos.name;
-
-    // 3. Highlight milestone nodes
+    // 2. Update Minimalist Top Indicator Dots
     for (let i = 0; i <= 3; i++) {
-        const node = document.getElementById("onboardNode" + i);
-        if (node) {
+        const dot = document.getElementById("onboardStepDot" + i);
+        if (dot) {
             if (i <= targetStep) {
-                node.className = "w-3.5 h-3.5 rounded-full bg-cyan-400 border-2 border-slate-950 shadow-[0_0_8px_rgba(6,182,212,0.8)] transition-all duration-300";
+                dot.className = "w-7 h-1 rounded-full bg-slate-950 transition-all duration-300";
             } else {
-                node.className = "w-3.5 h-3.5 rounded-full bg-slate-700 border-2 border-slate-950 transition-all duration-300";
+                dot.className = "w-7 h-1 rounded-full bg-slate-200 transition-all duration-300";
             }
         }
+    }
+
+    if (targetStep === 2) {
+        window.renderOnboardLocationTags();
     }
 
     if (window.lucide) lucide.createIcons();
@@ -9991,14 +9979,18 @@ window.setOnboardPackage = function(lpa, clickedBtn) {
     if (display) display.textContent = `₹ ${lpa} LPA Minimum`;
 
     document.querySelectorAll(".onboard-pkg-card").forEach(c => {
-        c.className = "onboard-pkg-card p-3 rounded-2xl bg-white/5 hover:bg-violet-600/20 border-2 border-white/10 hover:border-violet-400 text-left transition cursor-pointer group";
-        const t = c.querySelector("span.text-xs");
-        if (t) t.className = "text-xs font-black text-white block group-hover:text-cyan-300";
+        c.className = "onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs";
+        const t1 = c.querySelector("span:first-child");
+        const t2 = c.querySelector("span:last-child");
+        if (t1) t1.className = "text-base font-black text-slate-950 block";
+        if (t2) t2.className = "text-xs text-slate-500 font-medium block mt-0.5";
     });
     if (clickedBtn) {
-        clickedBtn.className = "onboard-pkg-card p-3 rounded-2xl bg-violet-600/30 border-2 border-violet-400 text-left transition cursor-pointer group";
-        const t = clickedBtn.querySelector("span.text-xs");
-        if (t) t.className = "text-xs font-black text-cyan-300 block";
+        clickedBtn.className = "onboard-pkg-card p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs";
+        const t1 = clickedBtn.querySelector("span:first-child");
+        const t2 = clickedBtn.querySelector("span:last-child");
+        if (t1) t1.className = "text-base font-black text-white block";
+        if (t2) t2.className = "text-xs text-slate-300 font-medium block mt-0.5";
     }
 };
 
@@ -10009,21 +10001,20 @@ window.updateOnboardPackageSlider = function(val) {
     if (display) display.textContent = `₹ ${lpa} LPA Minimum`;
 };
 
-// --- LEVEL 2: LOCATION CONTROLLERS ---
+// --- LEVEL 2: LOCATION CONTROLLERS (MINIMUM 2 LOCATIONS) ---
 window.addOnboardLocation = function(rawLoc) {
     const loc = String(rawLoc || "").trim().toLowerCase();
     if (!loc) return;
     if (!window.onboardState.locations.includes(loc)) {
         window.onboardState.locations.push(loc);
     }
+    const warn = document.getElementById("onboardLocMinWarning");
+    if (warn && window.onboardState.locations.length >= 2) warn.classList.add("hidden");
     window.renderOnboardLocationTags();
 };
 
 window.removeOnboardLocation = function(loc) {
     window.onboardState.locations = window.onboardState.locations.filter(l => l !== loc);
-    if (window.onboardState.locations.length === 0) {
-        window.onboardState.locations = ["bengaluru"];
-    }
     window.renderOnboardLocationTags();
 };
 
@@ -10051,55 +10042,68 @@ window.renderOnboardLocationTags = function() {
     if (!container) return;
     container.innerHTML = "";
 
-    const locs = window.onboardState.locations;
+    const locs = window.onboardState.locations || [];
     if (countEl) {
         countEl.textContent = `${locs.length} location${locs.length === 1 ? '' : 's'} selected`;
     }
 
+    if (locs.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-400 italic py-1 px-2">Select at least 2 locations below...</span>`;
+    }
+
     locs.forEach(loc => {
         const tag = document.createElement("span");
-        tag.className = "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gradient-to-r from-cyan-500/20 to-violet-500/20 border border-cyan-400/40 text-cyan-300 font-bold text-xs select-none shadow-xs";
+        tag.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white font-bold text-xs select-none shadow-2xs";
         const cap = loc.charAt(0).toUpperCase() + loc.slice(1);
-        tag.innerHTML = `<span>📍 ${cap}</span><button type="button" onclick="removeOnboardLocation('${loc}')" class="text-slate-400 hover:text-rose-400 transition cursor-pointer font-black text-xs ml-0.5">&times;</button>`;
+        tag.innerHTML = `<span>📍 ${cap}</span><button type="button" onclick="removeOnboardLocation('${loc}')" class="text-slate-400 hover:text-white transition cursor-pointer font-bold text-xs ml-0.5" aria-label="Remove location">&times;</button>`;
         container.appendChild(tag);
     });
 
-    // Update quick pill styling
+    // Update 7 city pills styling
     document.querySelectorAll(".onboard-loc-pill").forEach(pill => {
         const ql = pill.getAttribute("data-loc-quick");
         if (locs.includes(ql)) {
-            pill.className = "onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-cyan-500/30 border-2 border-cyan-400 text-cyan-200 transition cursor-pointer shadow-xs";
+            pill.className = "onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-950 bg-slate-950 text-white transition cursor-pointer shadow-2xs";
         } else {
-            pill.className = "onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer";
+            pill.className = "onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer";
         }
     });
 };
 
-// --- LEVEL 3: CAREER DETAILS CONTROLLERS ---
+window.validateAndGoToStep3 = function() {
+    const warn = document.getElementById("onboardLocMinWarning");
+    if (!window.onboardState.locations || window.onboardState.locations.length < 2) {
+        if (warn) {
+            warn.classList.remove("hidden");
+            warn.textContent = "Please select at least 2 locations to continue.";
+        }
+        return;
+    }
+    if (warn) warn.classList.add("hidden");
+    window.goToOnboardStep(3);
+};
+
+// --- LEVEL 3: EMPLOYMENT STATUS CONTROLLERS ---
+window.setOnboardStatus = function(status, clickedBtn) {
+    window.onboardState.employmentStatus = status;
+    document.querySelectorAll(".onboard-status-btn").forEach(b => {
+        b.className = "onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs";
+        const spans = b.querySelectorAll("span");
+        if (spans[1]) spans[1].className = "text-sm font-extrabold text-slate-900 block";
+        if (spans[2]) spans[2].className = "text-xs text-slate-500 font-medium block mt-0.5";
+    });
+    if (clickedBtn) {
+        clickedBtn.className = "onboard-status-btn p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs";
+        const spans = clickedBtn.querySelectorAll("span");
+        if (spans[1]) spans[1].className = "text-sm font-extrabold text-white block";
+        if (spans[2]) spans[2].className = "text-xs text-slate-300 font-medium block mt-0.5";
+    }
+};
+
 window.setOnboardRoleQuick = function(role) {
     const input = document.getElementById("onboardRoleInput");
     if (input) input.value = role;
     window.onboardState.role = role;
-};
-
-window.setOnboardStatus = function(status, clickedBtn) {
-    window.onboardState.employmentStatus = status;
-    document.querySelectorAll(".onboard-status-btn").forEach(b => {
-        b.className = "onboard-status-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:border-cyan-400 text-left transition cursor-pointer";
-    });
-    if (clickedBtn) {
-        clickedBtn.className = "onboard-status-btn p-2 rounded-xl bg-violet-600/30 border-2 border-violet-400 text-left transition cursor-pointer";
-    }
-};
-
-window.setOnboardExp = function(exp, clickedBtn) {
-    window.onboardState.experienceYears = exp;
-    document.querySelectorAll(".onboard-exp-btn").forEach(b => {
-        b.className = "onboard-exp-btn py-1.5 px-2 rounded-lg bg-white/5 border border-white/10 hover:border-cyan-400 text-center text-xs font-bold text-slate-200 transition cursor-pointer";
-    });
-    if (clickedBtn) {
-        clickedBtn.className = "onboard-exp-btn py-1.5 px-2 rounded-lg bg-violet-600/30 border-2 border-violet-400 text-center text-xs font-bold text-cyan-300 transition cursor-pointer";
-    }
 };
 
 // --- LEVEL 4: JARVIS NEURAL MATCH ENGINE & HANDOFF ---
@@ -10126,7 +10130,7 @@ window.launchJarvisNeuralEngine = function() {
     setTimeout(() => {
         if (l1) {
             l1.classList.remove("hidden");
-            l1.textContent = `> [ATS_STREAM] Scanning 3,315,000+ corporate career portals...`;
+            l1.textContent = "> [ATS_MATRIX] Ingesting 3.3M+ direct corporate listings...";
         }
         if (pct) pct.textContent = "42%";
     }, 450);
@@ -10143,7 +10147,7 @@ window.launchJarvisNeuralEngine = function() {
     setTimeout(() => {
         if (l3) {
             l3.classList.remove("hidden");
-            l3.textContent = `> [SYNAPSE_LOCK] Verified bands >= ₹${window.onboardState.packageLpa} LPA &bull; 0% Recruiter Spread verified!`;
+            l3.textContent = `> [VERIFIED] 10 verified roles matching your criteria found (>= ₹${window.onboardState.packageLpa} LPA) • Zero brokers • Zero expired posts!`;
         }
         if (pct) pct.textContent = "100%";
     }, 1500);
@@ -10159,8 +10163,9 @@ window.completeOnboardingHandoff = function() {
     const modal = document.getElementById("superOnboardingModal");
     if (modal) modal.classList.add("hidden");
 
-    // 2. Persist onboarding completion in localStorage
+    // 2. Persist onboarding preferences
     localStorage.setItem("almond_onboarding_completed", "true");
+    sessionStorage.setItem("almond_session_onboarded", "true");
     localStorage.setItem("almond_candidate_preferences", JSON.stringify(window.onboardState));
 
     // 3. Apply criteria to main feed
@@ -10205,7 +10210,7 @@ window.completeOnboardingHandoff = function() {
                 role: role,
                 locations: window.onboardState.locations,
                 package: minLpa,
-                exp: window.onboardState.experienceYears
+                status: window.onboardState.employmentStatus
             }
         });
     }
@@ -10219,20 +10224,19 @@ window.completeOnboardingHandoff = function() {
     }
 };
 
-// Automatically trigger for first-time visitors or cold query
+// AUTO-TRIGGER ONBOARDING:
+// If the user is NOT logged in, no matter how many times they refresh, ALWAYS start from onboarding!
+// If the user IS logged in, refresh stays on the dashboard.
 document.addEventListener("DOMContentLoaded", () => {
     try {
-        const completed = localStorage.getItem("almond_onboarding_completed");
-        const skipped = sessionStorage.getItem("almond_onboard_skipped");
-        const urlParams = new URLSearchParams(window.location.search);
-        const forceOnboard = urlParams.get("onboarding") === "1" || urlParams.get("start") === "1";
+        const loggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn()) ||
+                         (window.__ALMOND_INITIAL_FEED__ && window.__ALMOND_INITIAL_FEED__.logged_in);
 
-        if (forceOnboard || (!completed && !skipped)) {
-            setTimeout(() => {
-                if (typeof window.openSuperOnboarding === "function") {
-                    window.openSuperOnboarding();
-                }
-            }, 1200);
+        if (!loggedIn) {
+            // Unconditionally show onboarding on load / refresh for unauthenticated users
+            if (typeof window.openSuperOnboarding === "function") {
+                window.openSuperOnboarding();
+            }
         }
     } catch (_) {}
 });

@@ -643,76 +643,6 @@
             scrollbar-width: thin; 
         }
 
-        /* --- SUPER ONBOARDING & STICKMAN WALKING ANIMATIONS --- */
-        #onboardStickmanWrapper {
-            transition: left 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
-        }
-        .stickman-idle .sm-arm-l {
-            transform-origin: 30px 26px;
-            animation: smIdleWave 2.5s ease-in-out infinite;
-        }
-        .stickman-idle .sm-arm-r {
-            transform-origin: 30px 26px;
-            animation: smIdleWave 2.5s ease-in-out infinite reverse;
-        }
-        .stickman-walking {
-            animation: smWalkBob 0.3s ease-in-out infinite alternate;
-        }
-        .stickman-walking .sm-leg-l {
-            transform-origin: 30px 40px;
-            animation: smWalkLeg 0.35s ease-in-out infinite alternate;
-        }
-        .stickman-walking .sm-leg-r {
-            transform-origin: 30px 40px;
-            animation: smWalkLeg 0.35s ease-in-out infinite alternate-reverse;
-        }
-        .stickman-walking .sm-arm-l {
-            transform-origin: 30px 26px;
-            animation: smWalkArm 0.35s ease-in-out infinite alternate;
-        }
-        .stickman-walking .sm-arm-r {
-            transform-origin: 30px 26px;
-            animation: smWalkArm 0.35s ease-in-out infinite alternate-reverse;
-        }
-        .stickman-victory {
-            animation: smVictoryJump 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) infinite alternate;
-        }
-        .stickman-victory .sm-arm-l {
-            transform-origin: 30px 26px;
-            transform: rotate(-130deg);
-            stroke: #38bdf8;
-        }
-        .stickman-victory .sm-arm-r {
-            transform-origin: 30px 26px;
-            transform: rotate(130deg);
-            stroke: #38bdf8;
-        }
-        .stickman-victory .sm-head {
-            fill: #38bdf8;
-            stroke: #ffffff;
-        }
-
-        @keyframes smIdleWave {
-            0%, 100% { transform: rotate(0deg); }
-            50% { transform: rotate(8deg); }
-        }
-        @keyframes smWalkBob {
-            from { transform: translateY(0); }
-            to { transform: translateY(-3.5px); }
-        }
-        @keyframes smWalkLeg {
-            from { transform: rotate(-26deg); }
-            to { transform: rotate(26deg); }
-        }
-        @keyframes smWalkArm {
-            from { transform: rotate(22deg); }
-            to { transform: rotate(-22deg); }
-        }
-        @keyframes smVictoryJump {
-            0% { transform: translateY(0) scale(1); }
-            100% { transform: translateY(-12px) scale(1.1); }
-        }
-
         /* --- JARVIS DIFFUSION & LASER SCANNER --- */
         .jarvis-scanner-laser {
             animation: jarvisLaserScan 2s ease-in-out infinite alternate;
@@ -824,7 +754,7 @@
                     </div>
                     <div class="flex-1 min-w-0">
                         <span class="block font-black text-slate-950">Home</span>
-                        <span class="block text-[11px] text-slate-500 truncate">Move first. Apply unseen.</span>
+                        <span class="block text-[11px] text-slate-500 truncate">Direct corporate portal leads.</span>
                     </div>
                 </button>
                 <button type="button" onclick="navigateFromSidePanel('resume')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-xs sm:text-[13px] font-bold text-slate-800 hover:text-violet-900 hover:bg-violet-50/80 transition text-left cursor-pointer group">
@@ -962,30 +892,26 @@
                         No recruiters. No consultancy fees. Direct openings from Greenhouse, Ashby &amp; Lever the second they open.
                     </p>
 
-                    <!-- UNIFIED OMNI-SEARCH & RESUME BAR -->
-                    <div id="omniSearchBarContainer" class="w-full max-w-4xl mx-auto mb-8">
-                        <div class="rounded-3xl p-2 sm:p-2.5 bg-white/95 border-2 border-slate-200/90 shadow-xl shadow-slate-200/50 backdrop-blur-md flex flex-col sm:flex-row items-stretch sm:items-center gap-2 transition-all duration-200 focus-within:border-violet-500 focus-within:ring-4 focus-within:ring-violet-500/10">
+                    <!-- UNIFIED OMNI-SEARCH & RESUME BAR (APPLE MINIMALIST) -->
+                    <div id="omniSearchBarContainer" class="w-full max-w-3xl mx-auto mb-8">
+                        <div class="rounded-2xl p-1.5 sm:p-2 bg-white border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2 transition-all duration-200 focus-within:border-slate-900 focus-within:ring-2 focus-within:ring-slate-900/5">
                             <!-- Left: Search input for letters, skills, roles, packages -->
-                            <div class="flex items-center flex-1 min-w-0 px-2">
-                                <i data-lucide="search" class="w-5 h-5 text-slate-400 shrink-0"></i>
-                                <input type="text" id="omniSearchInput" oninput="handleOmniSearchInput(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();submitOmniManualSearch();}" placeholder="Search role, skill, or LPA..." class="w-full bg-transparent px-3 py-2.5 text-base text-slate-900 placeholder-slate-400 font-medium focus:outline-hidden" autocomplete="off" spellcheck="false">
-                                <button type="button" id="omniClearBtn" onclick="clearOmniSearch()" class="hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition cursor-pointer" aria-label="Clear search">
-                                    <i data-lucide="x" class="w-4 h-4"></i>
+                            <div class="flex items-center flex-1 min-w-0 px-3 py-1">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                <input type="text" id="omniSearchInput" oninput="handleOmniSearchInput(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();submitOmniManualSearch();}" placeholder="Search role, tech stack, or city..." class="w-full bg-transparent px-3 py-2 text-sm sm:text-base text-slate-900 placeholder-slate-400 font-medium focus:outline-none" autocomplete="off" spellcheck="false">
+                                <button type="button" id="omniClearBtn" onclick="clearOmniSearch()" class="hidden p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition cursor-pointer" aria-label="Clear search">
+                                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <button type="button" id="omniSearchSubmitBtn" onclick="submitOmniManualSearch()" class="ml-1.5 p-2 sm:px-3 sm:py-2 rounded-xl bg-slate-900 hover:bg-violet-700 text-white font-bold transition cursor-pointer shrink-0 flex items-center justify-center shadow-xs" title="Search Direct Jobs" aria-label="Search Direct Jobs">
-                                    <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                                <button type="button" id="omniSearchSubmitBtn" onclick="submitOmniManualSearch()" class="ml-1 p-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold transition cursor-pointer shrink-0 flex items-center justify-center shadow-2xs" title="Search Direct Jobs" aria-label="Search Direct Jobs">
+                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
                                 </button>
                             </div>
 
-                            <!-- Right: Instant Discovery Action Button + Optional CV chip -->
-                            <div class="shrink-0 flex flex-col sm:flex-row items-center gap-2">
-                                <button type="button" id="omniResumeUploadBtn" onclick="if(window.openSuperOnboarding){window.openSuperOnboarding();}else if(window.triggerOmniResumeUpload){window.triggerOmniResumeUpload();}else{document.getElementById('omniResumeFileInput')?.click();}" class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-2xl bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-violet-500/20 hover:scale-[1.02] active:scale-98 transition cursor-pointer whitespace-nowrap">
-                                    <i data-lucide="sparkles" class="w-4 h-4 text-amber-300"></i>
-                                    <span id="omniResumeUploadLabel">Show my jobs (30 seconds, no resume needed)</span>
-                                </button>
-                                <button type="button" onclick="document.getElementById('omniResumeFileInput')?.click()" class="text-[11px] font-bold text-slate-500 hover:text-violet-700 underline flex items-center gap-1 cursor-pointer py-1 px-2 whitespace-nowrap">
-                                    <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
-                                    <span>Optional: Match CV</span>
+                            <!-- Right: Single 'Check With Your Resume' Action -->
+                            <div class="shrink-0 flex items-center justify-end px-1 pb-1 sm:pb-0">
+                                <button type="button" id="omniResumeUploadBtn" onclick="if(window.triggerOmniResumeUpload){window.triggerOmniResumeUpload();}else{document.getElementById('omniResumeFileInput')?.click();}" class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer whitespace-nowrap">
+                                    <i data-lucide="file-text" class="w-4 h-4 text-slate-300"></i>
+                                    <span id="omniResumeUploadLabel">Check With Your Resume</span>
                                 </button>
                                 <input type="file" id="omniResumeFileInput" accept=".pdf,.docx,.txt" class="hidden" onchange="handleOmniResumeSelected(event)">
                             </div>
@@ -1638,358 +1564,310 @@
         </div>
     </div>
 
-    <!-- 0. MODAL: SUPER GLOWING FLOATING ONBOARDING & JARVIS NEURAL MATCH -->
-    <div id="superOnboardingModal" class="hidden fixed inset-0 z-[1200] flex items-center justify-center p-3 sm:p-5 bg-slate-950/85 backdrop-blur-xl transition-all duration-300">
-        <div class="relative w-full max-w-xl p-[1.5px] rounded-[32px] bg-gradient-to-br from-violet-500 via-cyan-400 to-indigo-600 shadow-[0_0_80px_-10px_rgba(124,58,237,0.45)] animate-in fade-in zoom-in-95 duration-200">
-            <div class="bg-slate-950/95 text-white rounded-[30.5px] p-5 sm:p-7 relative overflow-hidden backdrop-blur-2xl border border-white/10">
-                <!-- Ambient Glow Orbs -->
-                <div class="absolute -top-24 -left-24 w-60 h-60 bg-violet-600/25 rounded-full blur-3xl pointer-events-none"></div>
-                <div class="absolute -bottom-24 -right-24 w-60 h-60 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+    <!-- 0. BEZEL-LESS APPLE CERAMIC MINIMALIST ONBOARDING & JARVIS NEURAL MATCH -->
+    <div id="superOnboardingModal" class="hidden fixed inset-0 z-[1200] bg-[#faf9f6] text-slate-900 flex flex-col justify-between overflow-y-auto p-5 sm:p-10 transition-opacity duration-300">
+        <!-- Top Minimalist Bar -->
+        <header class="w-full max-w-3xl mx-auto flex items-center justify-between py-2 shrink-0 select-none">
+            <div class="flex items-center gap-2.5">
+                <img src="/static/logo.png" alt="Almond Logo" class="w-6 h-6 object-contain">
+                <span class="font-extrabold text-slate-950 text-sm tracking-tight">Almond Jobs</span>
+            </div>
+            <!-- Minimalist Progress Indicators -->
+            <div class="flex items-center gap-2">
+                <span id="onboardStepDot0" class="w-7 h-1 rounded-full bg-slate-950 transition-all duration-300"></span>
+                <span id="onboardStepDot1" class="w-7 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
+                <span id="onboardStepDot2" class="w-7 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
+                <span id="onboardStepDot3" class="w-7 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
+            </div>
+            <button type="button" onclick="closeSuperOnboarding()" class="text-xs font-semibold text-slate-400 hover:text-slate-900 transition flex items-center gap-1 cursor-pointer">
+                <span>Exit to jobs</span>
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+        </header>
 
-                <!-- Top Track Header -->
-                <div class="flex items-center justify-between pb-2 mb-2 border-b border-white/10 relative z-10">
-                    <div class="flex items-center gap-2">
-                        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
-                        <span id="onboardLevelBadge" class="text-[11px] font-black uppercase tracking-wider text-cyan-400">Level 0: Dream Portal</span>
-                    </div>
-                    <button type="button" onclick="closeSuperOnboarding()" class="text-slate-400 hover:text-white text-xs font-bold px-2.5 py-1 rounded-full hover:bg-white/10 transition cursor-pointer flex items-center gap-1">
-                        <span>Skip to Feed</span>
-                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        <!-- Central Stage (Bezel-less & Expansive) -->
+        <main class="w-full max-w-2xl mx-auto flex-1 flex flex-col justify-center py-6 sm:py-10">
+
+            <!-- LEVEL 0: INTRO -->
+            <div id="onboardStep0" class="onboard-step-card space-y-6 text-center sm:text-left">
+                <div class="space-y-3">
+                    <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 tracking-wide">
+                        Direct Career Access
+                    </span>
+                    <h1 class="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight leading-[1.15]">
+                        Your direct pass to company career pages.
+                    </h1>
+                    <p class="text-base sm:text-lg font-medium text-slate-600">
+                        No brokers. No expired posts.
+                    </p>
+                </div>
+                <div class="pt-2">
+                    <button type="button" onclick="goToOnboardStep(1)" class="w-full sm:w-auto px-8 py-4 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Start Calibration</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- LEVEL 1: TARGET PACKAGE -->
+            <div id="onboardStep1" class="onboard-step-card hidden space-y-6">
+                <div class="space-y-2 text-center sm:text-left">
+                    <h2 class="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
+                        What is your target package?
+                    </h2>
+                    <p class="text-sm sm:text-base font-medium text-slate-600">
+                        We filter roles matching your salary expectation across the world.
+                    </p>
+                </div>
+
+                <!-- 4 Clean Apple Ceramic Cards -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                    <button type="button" onclick="setOnboardPackage(8, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">6 – 12 LPA</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">High-Growth Tech Startups</span>
+                    </button>
+                    <button type="button" onclick="setOnboardPackage(18, this)" class="onboard-pkg-card p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs">
+                        <span class="text-base font-black text-white block">12 – 25 LPA</span>
+                        <span class="text-xs text-slate-300 font-medium block mt-0.5">Mid-Senior Product Engineering</span>
+                    </button>
+                    <button type="button" onclick="setOnboardPackage(30, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">25 – 45 LPA</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Staff &amp; Technical Leads</span>
+                    </button>
+                    <button type="button" onclick="setOnboardPackage(50, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">45+ LPA / Global</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Principal &amp; Leadership Bands</span>
                     </button>
                 </div>
 
-                <!-- Walking Stickman Progress Pathway -->
-                <div id="onboardTrackContainer" class="relative w-full py-4 mb-3 select-none z-10">
-                    <!-- Glowing Path Track -->
-                    <div class="w-full h-1.5 bg-slate-800 rounded-full relative overflow-hidden">
-                        <div id="onboardProgressFill" class="h-full bg-gradient-to-r from-cyan-400 via-violet-500 to-indigo-500 rounded-full transition-all duration-500 ease-out" style="width: 5%;"></div>
+                <!-- Minimalist Range Slider -->
+                <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-500 font-semibold">Custom Minimum Threshold:</span>
+                        <span id="onboardPackageDisplay" class="font-extrabold text-slate-950 text-sm">₹ 18 LPA Minimum</span>
                     </div>
-                    <!-- Milestone Node Indicators -->
-                    <div class="absolute top-1/2 -translate-y-1/2 left-0 right-0 flex justify-between px-1 pointer-events-none">
-                        <div class="w-3.5 h-3.5 rounded-full bg-cyan-400 border-2 border-slate-950 shadow-[0_0_8px_rgba(6,182,212,0.8)]" id="onboardNode0"></div>
-                        <div class="w-3.5 h-3.5 rounded-full bg-slate-700 border-2 border-slate-950 transition-colors duration-300" id="onboardNode1"></div>
-                        <div class="w-3.5 h-3.5 rounded-full bg-slate-700 border-2 border-slate-950 transition-colors duration-300" id="onboardNode2"></div>
-                        <div class="w-3.5 h-3.5 rounded-full bg-slate-700 border-2 border-slate-950 transition-colors duration-300" id="onboardNode3"></div>
-                    </div>
-                    <!-- Animated Stickman Element -->
-                    <div id="onboardStickmanWrapper" class="absolute -top-7 transition-all duration-500 ease-out pointer-events-none" style="left: 0%;">
-                        <svg id="onboardStickmanSvg" viewBox="0 0 60 70" class="w-8 h-10 overflow-visible stickman-idle drop-shadow-[0_0_10px_rgba(167,139,250,0.9)]">
-                            <circle cx="30" cy="14" r="7.5" fill="#a78bfa" stroke="#f5f3ff" stroke-width="2.5" class="sm-head" />
-                            <rect x="26" y="12" width="7" height="3" rx="1.5" fill="#38bdf8" class="sm-visor" />
-                            <line x1="30" y1="21.5" x2="30" y2="40" stroke="#f5f3ff" stroke-width="3" stroke-linecap="round" class="sm-body" />
-                            <line x1="30" y1="26" x2="19" y2="36" stroke="#f5f3ff" stroke-width="2.6" stroke-linecap="round" class="sm-arm-l" />
-                            <line x1="30" y1="26" x2="41" y2="36" stroke="#f5f3ff" stroke-width="2.6" stroke-linecap="round" class="sm-arm-r" />
-                            <line x1="30" y1="40" x2="21" y2="58" stroke="#f5f3ff" stroke-width="3" stroke-linecap="round" class="sm-leg-l" />
-                            <line x1="30" y1="40" x2="39" y2="58" stroke="#f5f3ff" stroke-width="3" stroke-linecap="round" class="sm-leg-r" />
-                        </svg>
+                    <input type="range" id="onboardPackageSlider" min="3" max="80" value="18" step="1" oninput="updateOnboardPackageSlider(this.value)" class="w-full accent-slate-950 cursor-pointer">
+                    <div class="flex justify-between text-[11px] font-semibold text-slate-400">
+                        <span>₹ 3 LPA</span>
+                        <span>₹ 40 LPA</span>
+                        <span>₹ 80+ LPA / Global</span>
                     </div>
                 </div>
 
-                <!-- LEVEL 0: GLOWING WELCOME HERO -->
-                <div id="onboardStep0" class="onboard-step-card space-y-4 relative z-10 text-center sm:text-left">
-                    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-900/60 border border-violet-400/40 text-violet-200 text-xs font-black uppercase tracking-wider shadow-sm">
-                        <span>✨ Direct Intelligence</span>
-                    </div>
-                    <div class="space-y-1.5">
-                        <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight leading-snug">
-                            Welcome to your dream job <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-violet-400 to-fuchsia-400">acquisition portal</span>
-                        </h2>
-                        <p class="text-xs sm:text-sm font-medium text-slate-300 max-w-lg">
-                            Bypass middleman consultancies and dead board reposts. Connect straight to company career portals (Greenhouse, Lever, Ashby) the second jobs open.
-                        </p>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-left">
-                        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-2.5">
-                            <span class="text-lg">⚡</span>
-                            <div>
-                                <span class="block text-xs font-black text-white">0% Recruiter Spread</span>
-                                <span class="block text-[10.5px] text-slate-400">Direct employer pay bands</span>
-                            </div>
-                        </div>
-                        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-2.5">
-                            <span class="text-lg">🎯</span>
-                            <div>
-                                <span class="block text-xs font-black text-white">Direct ATS Portals</span>
-                                <span class="block text-[10.5px] text-slate-400">Skip consultancy queues</span>
-                            </div>
-                        </div>
-                        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 flex items-start gap-2.5">
-                            <span class="text-lg">🚀</span>
-                            <div>
-                                <span class="block text-xs font-black text-white">Neural Calibration</span>
-                                <span class="block text-[10.5px] text-slate-400">30-second custom match</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex flex-col sm:flex-row items-center gap-3">
-                        <button type="button" onclick="goToOnboardStep(1)" class="w-full sm:flex-1 py-3 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 via-violet-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-black text-sm uppercase tracking-wider shadow-lg shadow-violet-500/30 hover:scale-[1.02] active:scale-98 transition cursor-pointer flex items-center justify-center gap-2">
-                            <span>Start 30-Sec Calibration &rarr;</span>
-                        </button>
-                    </div>
+                <div class="flex items-center justify-between gap-3 pt-2">
+                    <button type="button" onclick="goToOnboardStep(0)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
+                        &larr; Back
+                    </button>
+                    <button type="button" onclick="goToOnboardStep(2)" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-1.5">
+                        <span>Continue &rarr;</span>
+                    </button>
                 </div>
-
-                <!-- LEVEL 1: EXPECTED PACKAGE / CTC -->
-                <div id="onboardStep1" class="onboard-step-card hidden space-y-4 relative z-10">
-                    <div class="space-y-1">
-                        <h3 class="text-xl sm:text-2xl font-black text-white tracking-tight">What is your expected package / CTC?</h3>
-                        <p class="text-xs text-slate-400 font-medium">Disclosed directly by employers &mdash; zero consultancy deduction.</p>
-                    </div>
-
-                    <!-- Quick Preset Cards -->
-                    <div class="grid grid-cols-2 gap-2.5 pt-1">
-                        <button type="button" onclick="setOnboardPackage(8, this)" class="onboard-pkg-card p-3 rounded-2xl bg-white/5 hover:bg-violet-600/20 border-2 border-white/10 hover:border-violet-400 text-left transition cursor-pointer group">
-                            <span class="text-base block mb-1">💰</span>
-                            <span class="text-xs font-black text-white block group-hover:text-cyan-300">6 - 12 LPA</span>
-                            <span class="text-[10px] text-slate-400 block truncate">High-Growth Startups</span>
-                        </button>
-                        <button type="button" onclick="setOnboardPackage(18, this)" class="onboard-pkg-card p-3 rounded-2xl bg-violet-600/30 border-2 border-violet-400 text-left transition cursor-pointer group">
-                            <span class="text-base block mb-1">💎</span>
-                            <span class="text-xs font-black text-white block text-cyan-300">12 - 25 LPA</span>
-                            <span class="text-[10px] text-slate-300 block truncate">Mid-Senior Product Tech</span>
-                        </button>
-                        <button type="button" onclick="setOnboardPackage(30, this)" class="onboard-pkg-card p-3 rounded-2xl bg-white/5 hover:bg-violet-600/20 border-2 border-white/10 hover:border-violet-400 text-left transition cursor-pointer group">
-                            <span class="text-base block mb-1">🚀</span>
-                            <span class="text-xs font-black text-white block group-hover:text-cyan-300">25 - 45 LPA</span>
-                            <span class="text-[10px] text-slate-400 block truncate">Staff &amp; Tech Lead</span>
-                        </button>
-                        <button type="button" onclick="setOnboardPackage(50, this)" class="onboard-pkg-card p-3 rounded-2xl bg-white/5 hover:bg-violet-600/20 border-2 border-white/10 hover:border-violet-400 text-left transition cursor-pointer group">
-                            <span class="text-base block mb-1">👑</span>
-                            <span class="text-xs font-black text-white block group-hover:text-cyan-300">45+ LPA</span>
-                            <span class="text-[10px] text-slate-400 block truncate">Principal / Director</span>
-                        </button>
-                    </div>
-
-                    <!-- Interactive Range Slider -->
-                    <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 space-y-2">
-                        <div class="flex items-center justify-between text-xs">
-                            <span class="text-slate-400 font-bold">Custom Minimum Threshold:</span>
-                            <span id="onboardPackageDisplay" class="font-black text-cyan-300 text-sm">₹ 18 LPA Minimum</span>
-                        </div>
-                        <input type="range" id="onboardPackageSlider" min="3" max="80" value="18" step="1" oninput="updateOnboardPackageSlider(this.value)" class="w-full accent-cyan-400 cursor-pointer">
-                        <div class="flex justify-between text-[10px] font-bold text-slate-500">
-                            <span>₹ 3 LPA</span>
-                            <span>₹ 40 LPA</span>
-                            <span>₹ 80+ LPA</span>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex items-center justify-between gap-3">
-                        <button type="button" onclick="goToOnboardStep(0)" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-bold text-xs transition cursor-pointer">
-                            &larr; Back
-                        </button>
-                        <button type="button" onclick="goToOnboardStep(2)" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-violet-500 text-white font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.01] active:scale-98 transition cursor-pointer flex items-center justify-center gap-1.5">
-                            <span>Next: Preferred Locations &rarr;</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- LEVEL 2: PREFERRED LOCATION -->
-                <div id="onboardStep2" class="onboard-step-card hidden space-y-3.5 relative z-10">
-                    <div class="space-y-1">
-                        <h3 class="text-xl sm:text-2xl font-black text-white tracking-tight">What was your preferred location?</h3>
-                        <p class="text-xs text-slate-400 font-medium">Search and select as many locations as you want:</p>
-                    </div>
-
-                    <!-- Location Search & Add Input -->
-                    <div class="flex items-center gap-2">
-                        <div class="relative flex-1">
-                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-                            <input type="text" id="onboardLocationInput" placeholder="Type city or country (e.g. Bengaluru, Hyderabad, Pune, Remote)..." onkeydown="if(event.key==='Enter'){event.preventDefault();addOnboardLocationFromInput();}" class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-white/5 border border-white/20 focus:border-cyan-400 focus:bg-white/10 text-xs text-white placeholder-slate-500 focus:outline-none transition">
-                        </div>
-                        <button type="button" onclick="addOnboardLocationFromInput()" class="px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-black text-xs transition cursor-pointer shrink-0">
-                            + Add
-                        </button>
-                    </div>
-
-                    <!-- Selected Location Tags Area -->
-                    <div class="space-y-1.5">
-                        <div class="flex items-center justify-between text-[11px] font-bold text-slate-400">
-                            <span>Active Selection:</span>
-                            <span id="onboardSelectedCount" class="text-cyan-400 font-black">1 location selected</span>
-                        </div>
-                        <div id="onboardSelectedTags" class="flex flex-wrap gap-1.5 min-h-[38px] p-2 rounded-xl bg-white/5 border border-white/10">
-                            <!-- Populated with tags -->
-                        </div>
-                    </div>
-
-                    <!-- Quick 1-Tap Location Chips -->
-                    <div class="space-y-1.5 pt-0.5">
-                        <span class="text-[11px] font-bold text-slate-400 block">Popular Tech Hubs (Tap to add):</span>
-                        <div class="flex flex-wrap gap-1.5">
-                            <button type="button" onclick="toggleOnboardLocationQuick('bengaluru')" data-loc-quick="bengaluru" class="onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer">
-                                🏢 Bengaluru
-                            </button>
-                            <button type="button" onclick="toggleOnboardLocationQuick('remote')" data-loc-quick="remote" class="onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer">
-                                🌐 Remote
-                            </button>
-                            <button type="button" onclick="toggleOnboardLocationQuick('hyderabad')" data-loc-quick="hyderabad" class="onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer">
-                                🏢 Hyderabad
-                            </button>
-                            <button type="button" onclick="toggleOnboardLocationQuick('pune')" data-loc-quick="pune" class="onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer">
-                                🏢 Pune
-                            </button>
-                            <button type="button" onclick="toggleOnboardLocationQuick('delhi')" data-loc-quick="delhi" class="onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer">
-                                🏢 Delhi NCR
-                            </button>
-                            <button type="button" onclick="toggleOnboardLocationQuick('mumbai')" data-loc-quick="mumbai" class="onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer">
-                                🏢 Mumbai
-                            </button>
-                            <button type="button" onclick="toggleOnboardLocationQuick('chennai')" data-loc-quick="chennai" class="onboard-loc-pill px-2.5 py-1 rounded-lg text-xs font-bold bg-white/10 hover:bg-violet-500/30 border border-white/15 text-slate-200 transition cursor-pointer">
-                                🏢 Chennai
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex items-center justify-between gap-3">
-                        <button type="button" onclick="goToOnboardStep(1)" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-bold text-xs transition cursor-pointer">
-                            &larr; Back
-                        </button>
-                        <button type="button" onclick="goToOnboardStep(3)" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-cyan-500 to-violet-600 hover:from-cyan-400 hover:to-violet-500 text-white font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.01] active:scale-98 transition cursor-pointer flex items-center justify-center gap-1.5">
-                            <span>Next: Career Details &rarr;</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- LEVEL 3: CAREER DETAILS (3 QUESTIONS) -->
-                <div id="onboardStep3" class="onboard-step-card hidden space-y-3.5 relative z-10">
-                    <div class="space-y-0.5">
-                        <h3 class="text-xl sm:text-2xl font-black text-white tracking-tight">Your Career &amp; Role Profile</h3>
-                        <p class="text-xs text-slate-400 font-medium">3 quick questions to align the neural matching engine:</p>
-                    </div>
-
-                    <!-- Question 1: Desired Role / Designation -->
-                    <div class="space-y-1.5">
-                        <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300">1. What is your desired role / designation?</label>
-                        <div class="relative">
-                            <i data-lucide="briefcase" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
-                            <input type="text" id="onboardRoleInput" placeholder="e.g. Full Stack Developer, Python Backend, AI/ML..." value="Software Engineer" class="w-full pl-9 pr-3 py-2 rounded-xl bg-white/5 border border-white/20 focus:border-cyan-400 focus:bg-white/10 text-xs text-white placeholder-slate-500 focus:outline-none transition">
-                        </div>
-                        <div class="flex flex-wrap gap-1">
-                            <button type="button" onclick="setOnboardRoleQuick('Full Stack Engineer')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 hover:bg-violet-600/30 text-slate-300 border border-white/10">Full Stack</button>
-                            <button type="button" onclick="setOnboardRoleQuick('Backend Engineer (Python/Java)')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 hover:bg-violet-600/30 text-slate-300 border border-white/10">Backend</button>
-                            <button type="button" onclick="setOnboardRoleQuick('Frontend Engineer (React)')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 hover:bg-violet-600/30 text-slate-300 border border-white/10">Frontend</button>
-                            <button type="button" onclick="setOnboardRoleQuick('AI / Machine Learning Engineer')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 hover:bg-violet-600/30 text-slate-300 border border-white/10">AI &bull; ML</button>
-                            <button type="button" onclick="setOnboardRoleQuick('DevOps / Cloud Engineer')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 hover:bg-violet-600/30 text-slate-300 border border-white/10">DevOps</button>
-                            <button type="button" onclick="setOnboardRoleQuick('Fresher / Graduate Intern')" class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white/5 hover:bg-violet-600/30 text-slate-300 border border-white/10">Fresher</button>
-                        </div>
-                    </div>
-
-                    <!-- Question 2: Employment Status -->
-                    <div class="space-y-1.5">
-                        <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300">2. Are you currently employed?</label>
-                        <div class="grid grid-cols-3 gap-1.5">
-                            <button type="button" onclick="setOnboardStatus('employed', this)" class="onboard-status-btn p-2 rounded-xl bg-violet-600/30 border border-violet-400 text-left transition cursor-pointer">
-                                <span class="text-xs block font-bold text-white leading-tight">💼 Employed</span>
-                                <span class="text-[9.5px] text-slate-300 block truncate">Notice / Exploring</span>
-                            </button>
-                            <button type="button" onclick="setOnboardStatus('immediate', this)" class="onboard-status-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:border-cyan-400 text-left transition cursor-pointer">
-                                <span class="text-xs block font-bold text-white leading-tight">⚡ Immediate</span>
-                                <span class="text-[9.5px] text-slate-400 block truncate">0 - 15 Days</span>
-                            </button>
-                            <button type="button" onclick="setOnboardStatus('fresher', this)" class="onboard-status-btn p-2 rounded-xl bg-white/5 border border-white/10 hover:border-cyan-400 text-left transition cursor-pointer">
-                                <span class="text-xs block font-bold text-white leading-tight">🎓 Student</span>
-                                <span class="text-[9.5px] text-slate-400 block truncate">Fresher / Intern</span>
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Question 3: Total Experience -->
-                    <div class="space-y-1.5">
-                        <label class="block text-[11px] font-black uppercase tracking-wider text-slate-300">3. Years of experience?</label>
-                        <div class="grid grid-cols-4 gap-1.5">
-                            <button type="button" onclick="setOnboardExp('0-1', this)" class="onboard-exp-btn py-1.5 px-2 rounded-lg bg-white/5 border border-white/10 hover:border-cyan-400 text-center text-xs font-bold text-slate-200 transition cursor-pointer">
-                                0 - 1 Yr
-                            </button>
-                            <button type="button" onclick="setOnboardExp('1-3', this)" class="onboard-exp-btn py-1.5 px-2 rounded-lg bg-violet-600/30 border border-violet-400 text-center text-xs font-bold text-cyan-300 transition cursor-pointer">
-                                1 - 3 Yrs
-                            </button>
-                            <button type="button" onclick="setOnboardExp('3-5', this)" class="onboard-exp-btn py-1.5 px-2 rounded-lg bg-white/5 border border-white/10 hover:border-cyan-400 text-center text-xs font-bold text-slate-200 transition cursor-pointer">
-                                3 - 5 Yrs
-                            </button>
-                            <button type="button" onclick="setOnboardExp('5+', this)" class="onboard-exp-btn py-1.5 px-2 rounded-lg bg-white/5 border border-white/10 hover:border-cyan-400 text-center text-xs font-bold text-slate-200 transition cursor-pointer">
-                                5+ Yrs
-                            </button>
-                        </div>
-                    </div>
-
-                    <div class="pt-2 flex items-center justify-between gap-3">
-                        <button type="button" onclick="goToOnboardStep(2)" class="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 font-bold text-xs transition cursor-pointer">
-                            &larr; Back
-                        </button>
-                        <button type="button" onclick="launchJarvisNeuralEngine()" class="flex-1 py-3 px-5 rounded-xl bg-gradient-to-r from-cyan-400 via-violet-600 to-fuchsia-600 hover:from-cyan-300 hover:to-fuchsia-500 text-white font-black text-xs uppercase tracking-wider shadow-xl shadow-cyan-500/25 hover:scale-[1.02] active:scale-98 transition cursor-pointer flex items-center justify-center gap-2">
-                            <span>Launch Jarvis Neural Match 🚀</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- LEVEL 4: JARVIS NEURAL BRAIN (SUPER DIFFUSION UI MOMENT) -->
-                <div id="onboardStepJarvis" class="onboard-step-card hidden space-y-5 relative z-10 text-center py-2">
-                    <!-- Glowing Central Neural Brain & Orbital HUD Rings -->
-                    <div class="relative w-44 h-44 mx-auto flex items-center justify-center">
-                        <!-- Outer Rotating Dashed Ring -->
-                        <div class="absolute inset-0 rounded-full border border-dashed border-cyan-400/40 animate-spin" style="animation-duration: 18s;"></div>
-                        <!-- Middle Counter-Rotating Ring -->
-                        <div class="absolute inset-3 rounded-full border border-violet-400/30 animate-spin" style="animation-duration: 12s; animation-direction: reverse;"></div>
-                        <!-- Diffusion Glow Aura -->
-                        <div class="absolute inset-6 rounded-full bg-gradient-to-br from-cyan-500/30 via-violet-600/40 to-fuchsia-500/30 blur-xl animate-pulse"></div>
-                        
-                        <!-- Central Holographic Brain SVG -->
-                        <svg viewBox="0 0 100 100" class="w-24 h-24 relative z-10 drop-shadow-[0_0_15px_rgba(6,182,212,0.9)]">
-                            <!-- Brain Left Hemisphere -->
-                            <path d="M48 20 C36 20, 24 28, 24 42 C24 50, 28 56, 26 64 C24 72, 32 80, 42 80 C46 80, 48 76, 48 72 Z" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="jarvis-pulse-path" />
-                            <!-- Brain Right Hemisphere -->
-                            <path d="M52 20 C64 20, 76 28, 76 42 C76 50, 72 56, 74 64 C76 72, 68 80, 58 80 C54 80, 52 76, 52 72 Z" fill="none" stroke="#a78bfa" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="jarvis-pulse-path" />
-                            <!-- Synaptic Core Connections -->
-                            <line x1="35" y1="35" x2="48" y2="45" stroke="#f472b6" stroke-width="1.8" />
-                            <line x1="65" y1="35" x2="52" y2="45" stroke="#38bdf8" stroke-width="1.8" />
-                            <line x1="32" y1="55" x2="48" y2="55" stroke="#38bdf8" stroke-width="1.8" />
-                            <line x1="68" y1="55" x2="52" y2="55" stroke="#f472b6" stroke-width="1.8" />
-                            <line x1="48" y1="45" x2="52" y2="45" stroke="#ffffff" stroke-width="2" />
-                            <!-- Synaptic Nodes -->
-                            <circle cx="48" cy="28" r="2.5" fill="#38bdf8" />
-                            <circle cx="52" cy="28" r="2.5" fill="#a78bfa" />
-                            <circle cx="35" cy="35" r="3" fill="#38bdf8" />
-                            <circle cx="65" cy="35" r="3" fill="#a78bfa" />
-                            <circle cx="48" cy="45" r="3.5" fill="#ffffff" class="animate-ping" style="animation-duration: 1.5s;" />
-                            <circle cx="52" cy="45" r="3.5" fill="#38bdf8" />
-                            <circle cx="32" cy="55" r="2.5" fill="#a78bfa" />
-                            <circle cx="68" cy="55" r="2.5" fill="#f472b6" />
-                            <circle cx="42" cy="72" r="3" fill="#38bdf8" />
-                            <circle cx="58" cy="72" r="3" fill="#a78bfa" />
-                        </svg>
-
-                        <!-- Holographic Laser Scanner Sweep -->
-                        <div class="jarvis-scanner-laser absolute left-4 right-4 h-0.5 bg-gradient-to-r from-transparent via-cyan-300 to-transparent shadow-[0_0_8px_#38bdf8]"></div>
-                    </div>
-
-                    <!-- Diagnostic Matrix Log -->
-                    <div class="space-y-1">
-                        <h4 class="text-lg font-black text-white tracking-tight flex items-center justify-center gap-2">
-                            <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-ping"></span>
-                            <span>Jarvis Neural Engine Active</span>
-                        </h4>
-                        <div id="jarvisConsoleBox" class="max-w-md mx-auto p-3 rounded-xl bg-black/60 border border-cyan-400/30 text-left font-mono text-[11px] space-y-1 min-h-[95px] text-cyan-300">
-                            <div class="text-slate-400">> [CORE_INIT] Calibrating neural vector index...</div>
-                            <div id="jarvisLogLine1" class="hidden text-cyan-400">> [ATS_MATRIX] Ingesting 3.3M+ direct corporate nodes...</div>
-                            <div id="jarvisLogLine2" class="hidden text-violet-300">> [CLUSTER_ALIGN] Matching target roles &amp; locations...</div>
-                            <div id="jarvisLogLine3" class="hidden text-emerald-300 font-bold">> [SYNAPSE_LOCK] Direct application portals unlocked!</div>
-                        </div>
-                    </div>
-
-                    <!-- Progress Percentage Counter -->
-                    <div class="space-y-1">
-                        <div class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-violet-300 to-fuchsia-400 font-mono tracking-wider" id="jarvisProgressPercent">
-                            100%
-                        </div>
-                        <p class="text-xs text-slate-400 font-medium">Unlocking tailored direct company openings...</p>
-                    </div>
-                </div>
-
             </div>
-        </div>
+
+            <!-- LEVEL 2: PREFERRED LOCATION (SELECT 2 OR MORE) -->
+            <div id="onboardStep2" class="onboard-step-card hidden space-y-5">
+                <div class="space-y-2 text-center sm:text-left">
+                    <h2 class="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
+                        Where would you like to work?
+                    </h2>
+                    <p class="text-sm sm:text-base font-medium text-slate-600">
+                        Select two or more locations.
+                    </p>
+                </div>
+
+                <!-- Custom Search & Add -->
+                <div class="flex items-center gap-2">
+                    <div class="relative flex-1">
+                        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                        <input type="text" id="onboardLocationInput" placeholder="Type and add any city or country..." onkeydown="if(event.key==='Enter'){event.preventDefault();addOnboardLocationFromInput();}" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                    </div>
+                    <button type="button" onclick="addOnboardLocationFromInput()" class="px-5 py-3 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-bold text-xs transition cursor-pointer shrink-0">
+                        + Add
+                    </button>
+                </div>
+
+                <!-- 7 Featured World & India Cities + Remote -->
+                <div class="space-y-2">
+                    <span class="text-xs font-bold text-slate-500 block">Featured Cities (Tap to select):</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="toggleOnboardLocationQuick('bangalore')" data-loc-quick="bangalore" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🏢 Bangalore
+                        </button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('hyderabad')" data-loc-quick="hyderabad" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🏢 Hyderabad
+                        </button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('chennai')" data-loc-quick="chennai" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🏢 Chennai
+                        </button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('austin')" data-loc-quick="austin" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🏢 Austin
+                        </button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('sydney')" data-loc-quick="sydney" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🏢 Sydney
+                        </button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('dublin')" data-loc-quick="dublin" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🏢 Dublin
+                        </button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('germany')" data-loc-quick="germany" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🌍 Germany
+                        </button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('remote')" data-loc-quick="remote" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
+                            🌐 Remote
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Selected Locations Area -->
+                <div class="space-y-1.5 pt-1">
+                    <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                        <span>Selected Locations:</span>
+                        <span id="onboardSelectedCount" class="text-slate-900 font-extrabold">2 locations selected</span>
+                    </div>
+                    <div id="onboardSelectedTags" class="flex flex-wrap gap-1.5 min-h-[44px] p-2.5 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+                        <!-- Populated dynamically -->
+                    </div>
+                    <div id="onboardLocMinWarning" class="hidden text-xs font-semibold text-rose-600">
+                        Please select at least 2 locations to continue.
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 pt-2">
+                    <button type="button" onclick="goToOnboardStep(1)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
+                        &larr; Back
+                    </button>
+                    <button type="button" id="onboardLocationNextBtn" onclick="validateAndGoToStep3()" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-1.5">
+                        <span>Continue &rarr;</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- LEVEL 3: EMPLOYMENT STATUS (EMPLOYED, UNEMPLOYED, IMMEDIATE, FRESHER) -->
+            <div id="onboardStep3" class="onboard-step-card hidden space-y-6">
+                <div class="space-y-2 text-center sm:text-left">
+                    <h2 class="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
+                        What is your current status?
+                    </h2>
+                    <p class="text-sm sm:text-base font-medium text-slate-600">
+                        Select your employment situation and target role.
+                    </p>
+                </div>
+
+                <!-- 4 Options -->
+                <div class="grid grid-cols-2 gap-3 pt-1">
+                    <button type="button" onclick="setOnboardStatus('employed', this)" class="onboard-status-btn p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs">
+                        <span class="text-lg block mb-1">💼</span>
+                        <span class="text-sm font-extrabold block">Employed</span>
+                        <span class="text-xs text-slate-300 font-medium block mt-0.5">Notice period or exploring</span>
+                    </button>
+                    <button type="button" onclick="setOnboardStatus('unemployed', this)" class="onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-lg block mb-1">⏳</span>
+                        <span class="text-sm font-extrabold text-slate-900 block">Unemployed</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Seeking next opportunity</span>
+                    </button>
+                    <button type="button" onclick="setOnboardStatus('immediate', this)" class="onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-lg block mb-1">⚡</span>
+                        <span class="text-sm font-extrabold text-slate-900 block">Immediate Joiner</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Available in 0 – 15 days</span>
+                    </button>
+                    <button type="button" onclick="setOnboardStatus('fresher', this)" class="onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-lg block mb-1">🎓</span>
+                        <span class="text-sm font-extrabold text-slate-900 block">Fresher</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">College student / graduate</span>
+                    </button>
+                </div>
+
+                <!-- Desired Role Input -->
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-slate-700">What role are you targeting?</label>
+                    <div class="relative">
+                        <i data-lucide="briefcase" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                        <input type="text" id="onboardRoleInput" placeholder="e.g. Software Engineer, Backend, Frontend, AI/ML, Data..." value="Software Engineer" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                    </div>
+                    <div class="flex flex-wrap gap-1.5 pt-0.5">
+                        <button type="button" onclick="setOnboardRoleQuick('Software Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Software Engineer</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Backend Developer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Backend</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Frontend Developer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Frontend</button>
+                        <button type="button" onclick="setOnboardRoleQuick('AI / ML Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">AI &bull; ML</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Data Analyst')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Data Analyst</button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 pt-2">
+                    <button type="button" onclick="goToOnboardStep(2)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
+                        &larr; Back
+                    </button>
+                    <button type="button" onclick="launchJarvisNeuralEngine()" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-2">
+                        <span>Launch Jarvis Engine 🚀</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- LEVEL 4: JARVIS NEURAL MATCH (APPLE CERAMIC DIFFUSION) -->
+            <div id="onboardStepJarvis" class="onboard-step-card hidden space-y-6 text-center py-6">
+                <!-- Glowing Rotating Rings & Neural Brain -->
+                <div class="relative w-44 h-44 mx-auto flex items-center justify-center">
+                    <div class="absolute inset-0 rounded-full border border-dashed border-slate-400/40 animate-spin" style="animation-duration: 20s;"></div>
+                    <div class="absolute inset-3 rounded-full border border-slate-300/40 animate-spin" style="animation-duration: 14s; animation-direction: reverse;"></div>
+                    <div class="absolute inset-6 rounded-full bg-gradient-to-br from-violet-200/40 via-cyan-100/30 to-amber-100/30 blur-xl animate-pulse"></div>
+                    
+                    <!-- Clean Vector Brain -->
+                    <svg viewBox="0 0 100 100" class="w-24 h-24 relative z-10 drop-shadow-sm">
+                        <path d="M48 20 C36 20, 24 28, 24 42 C24 50, 28 56, 26 64 C24 72, 32 80, 42 80 C46 80, 48 76, 48 72 Z" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                        <path d="M52 20 C64 20, 76 28, 76 42 C76 50, 72 56, 74 64 C76 72, 68 80, 58 80 C54 80, 52 76, 52 72 Z" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                        <line x1="35" y1="35" x2="48" y2="45" stroke="#0f172a" stroke-width="1.8" />
+                        <line x1="65" y1="35" x2="52" y2="45" stroke="#7c3aed" stroke-width="1.8" />
+                        <line x1="32" y1="55" x2="48" y2="55" stroke="#0f172a" stroke-width="1.8" />
+                        <line x1="68" y1="55" x2="52" y2="55" stroke="#7c3aed" stroke-width="1.8" />
+                        <circle cx="48" cy="45" r="3" fill="#7c3aed" class="animate-ping" style="animation-duration: 1.5s;" />
+                        <circle cx="52" cy="45" r="3" fill="#0f172a" />
+                        <circle cx="35" cy="35" r="2.5" fill="#0f172a" />
+                        <circle cx="65" cy="35" r="2.5" fill="#7c3aed" />
+                        <circle cx="42" cy="72" r="2.5" fill="#0f172a" />
+                        <circle cx="58" cy="72" r="2.5" fill="#7c3aed" />
+                    </svg>
+                </div>
+
+                <!-- Live Diagnostic Log -->
+                <div class="space-y-2">
+                    <h3 class="text-xl font-black text-slate-950 tracking-tight">
+                        Jarvis Neural Matching Engine Active
+                    </h3>
+                    <div id="jarvisConsoleBox" class="max-w-md mx-auto p-4 rounded-2xl bg-white border border-slate-200 text-left font-mono text-xs space-y-1.5 shadow-2xs text-slate-700">
+                        <div class="text-slate-400">> [JARVIS] Connecting to live corporate portal nodes...</div>
+                        <div id="jarvisLogLine1" class="hidden text-slate-800">> [ATS_MATRIX] Ingesting 3.3M+ direct corporate listings...</div>
+                        <div id="jarvisLogLine2" class="hidden text-violet-700 font-semibold">> [CLUSTER_ALIGN] Matching target roles &amp; locations...</div>
+                        <div id="jarvisLogLine3" class="hidden text-emerald-700 font-bold">> [VERIFIED] Zero brokers • Zero expired posts confirmed!</div>
+                    </div>
+                </div>
+
+                <!-- Progress Meter -->
+                <div class="space-y-1">
+                    <div class="text-3xl font-black text-slate-950 font-mono tracking-wider" id="jarvisProgressPercent">
+                        100%
+                    </div>
+                    <p class="text-xs text-slate-500 font-medium">Unlocking direct company openings...</p>
+                </div>
+            </div>
+
+        </main>
+
+        <!-- Minimalist Bottom Footer -->
+        <footer class="w-full max-w-3xl mx-auto py-2 text-center text-xs text-slate-400 select-none">
+            &copy; 2026 Almond Jobs &bull; Direct Corporate ATS Ingestion &bull; No Brokers &bull; No Expired Posts
+        </footer>
     </div>
+
+        <script>
+    (function() {
+        try {
+            var isAuth = Boolean(localStorage.getItem("almond_user_id") && (localStorage.getItem("almond_session_token") || localStorage.getItem("almond_auth_token")));
+            var modal = document.getElementById("superOnboardingModal");
+            if (modal && !isAuth) {
+                modal.classList.remove("hidden");
+            }
+        } catch(e) {}
+    })();
+    </script>
 
     <!-- 5. MODAL: TAILORED STAR APPLICATION PITCH -->
     <div id="pitchModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
