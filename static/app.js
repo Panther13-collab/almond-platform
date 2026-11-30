@@ -8501,32 +8501,93 @@ window.renderOmniResults = function(result, query, append) {
         if (emptyEl) emptyEl.classList.add("hidden");
     }
 
-    items.forEach((job, jobIdx) => {
-        // If guest: first 10 jobs (0..9) are visible and unlocked! For 10+, ask to sign up.
         const userLoggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
-        const isAuthLocked = userLoggedIn ? Boolean(job.is_auth_locked) : (jobIdx >= 10);
+    let displayItems = items;
 
-        // Insert signup card before 11th job for guests
-        if (!userLoggedIn && jobIdx === 10) {
-            const signupCard = document.createElement("div");
-            signupCard.className = "w-full p-6 sm:p-8 rounded-2xl bg-gradient-to-br from-slate-900 to-indigo-950 text-white text-center space-y-3.5 my-3 shadow-lg border border-slate-800";
-            signupCard.innerHTML = `
-                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-white text-xs font-bold">
-                    <span>🔒 First 10 Roles Displayed</span>
+    if (!userLoggedIn) {
+        // GUEST / UNAUTHENTICATED RULE:
+        // 1. Display first 9 jobs completely free without ANY restriction (No Pro lock, no subscription lock).
+        // 2. Exactly 4 of these 9 jobs are latest jobs (<= 5 days / Just Now), and 5 are corporate benchmark jobs.
+        // 3. From job 10 onwards, completely blur everything and show all remaining latest jobs in the blurred VIP area.
+        const isLatestJob = (j) => {
+            if (j.days_ago !== undefined && j.days_ago <= 5) return true;
+            if (j.is_latest_vip || j.is_fresh || j.is_just_now) return true;
+            const str = String(j.date_posted_str || "").toLowerCase();
+            return str.includes("now") || str.includes("today") || str.includes("1d") || str.includes("2d") || str.includes("3d") || str.includes("4d") || str.includes("5d");
+        };
+
+        const latestPool = items.filter(isLatestJob);
+        const standardPool = items.filter(j => !isLatestJob(j));
+
+        const freeLatest = latestPool.slice(0, 4);
+        const remainingLatest = latestPool.slice(4);
+
+        const freeStandard = standardPool.slice(0, 5);
+        const remainingStandard = standardPool.slice(5);
+
+        let freeNine = freeLatest.concat(freeStandard);
+        if (freeNine.length < 9 && remainingLatest.length > 0) {
+            const needed = 9 - freeNine.length;
+            freeNine = freeNine.concat(remainingLatest.splice(0, needed));
+        }
+
+        freeNine.forEach(j => {
+            j._isFreeUnrestricted = true;
+            j.is_auth_locked = false;
+            j.is_locked = false;
+        });
+
+        // In the blurred area, show all remaining latest jobs first!
+        const vipBlurred = remainingLatest.concat(remainingStandard);
+        vipBlurred.forEach(j => {
+            j._isFreeUnrestricted = false;
+            j._isBlurredVip = true;
+            j.is_auth_locked = true;
+            j.is_locked = true;
+        });
+
+        displayItems = freeNine.concat(vipBlurred);
+    }
+
+    displayItems.forEach((job, jobIdx) => {
+        const isFreeJob = !userLoggedIn && jobIdx < 9;
+        const isBlurredVip = !userLoggedIn && jobIdx >= 9;
+
+        // Insert VIP Members Only divider before the 10th job (index 9) for unauthenticated visitors
+        if (!userLoggedIn && jobIdx === 9) {
+            const vipCard = document.createElement("div");
+            vipCard.className = "w-full p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white text-center space-y-4 my-4 shadow-xl border border-slate-800";
+            vipCard.innerHTML = `
+                <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold border border-violet-400/30">
+                    <span>👑 Only for Real Job Seekers &bull; VIP Members</span>
                 </div>
-                <h3 class="text-xl sm:text-2xl font-black tracking-tight">Sign up free to unlock all ${total} matching roles</h3>
-                <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">Create your free account in 5 seconds to view direct ATS application links, salary insights, and daily job drops.</p>
-                <div class="pt-1">
-                    <button type="button" onclick="openAuthModal('signup')" class="px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer inline-flex items-center gap-2">
-                        <span>Create Free Account &rarr;</span>
+                <h3 class="text-xl sm:text-2xl font-black tracking-tight">Reserved for Pro &amp; VIP Members</h3>
+                <p class="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
+                    You are enjoying the 9 free direct jobs. All latest company career portal links below (Just Now, 1d, 2d ago) are reserved exclusively for VIP members for direct access.
+                </p>
+                <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
+                    <button type="button" onclick="openAuthModal('signup')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer flex items-center justify-center gap-2">
+                        <span>Sign Up Free to View Links &rarr;</span>
+                    </button>
+                    <button type="button" onclick="openUpgradeModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5">
+                        <span>👑 Upgrade to VIP</span>
                     </button>
                 </div>
             `;
-            gridEl.appendChild(signupCard);
+            gridEl.appendChild(vipCard);
         }
 
         const card = document.createElement("div");
-        card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group";
+        if (isBlurredVip) {
+            card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white/70 border border-slate-200/80 shadow-2xs transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group filter blur-[3.5px] opacity-75 hover:opacity-90 cursor-pointer relative overflow-hidden select-none";
+            card.onclick = () => {
+                if (typeof openAuthModal === "function") {
+                    openAuthModal("signup");
+                }
+            };
+        } else {
+            card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group";
+        }
 
         const compName = window.escapeClean(job.company || "Direct Corporate");
         const roleName = window.escapeClean(job.role || job.title || "Corporate Career Opening");
@@ -8534,7 +8595,9 @@ window.renderOmniResults = function(result, query, append) {
         let rawPkg = job.package_display || (job.package_inr_lpa ? `${job.package_inr_lpa} LPA Benchmark` : "Disclosed Corporate Band");
         rawPkg = String(rawPkg).replace(/[₹\u20b9]/g, "").trim();
         const pkgDisplay = window.escapeClean(rawPkg);
-        const isLocked = Boolean(job.is_locked);
+        const isLocked = isFreeJob ? false : Boolean(job.is_locked);
+        const isAuthLocked = isFreeJob ? false : (userLoggedIn ? Boolean(job.is_auth_locked) : true);
+
         let rawProvider = job.portal_provider || job.source || (job.url && job.url.includes("greenhouse") ? "Greenhouse" : (job.url && job.url.includes("lever") ? "Lever" : (job.url && job.url.includes("ashby") ? "Ashby" : (job.url && job.url.includes("workday") ? "Workday" : "Direct Portal"))));
         rawProvider = String(rawProvider).replace(/\bATS\b/gi, "Portal").trim();
         const portalProvider = window.escapeClean(rawProvider);
@@ -8571,12 +8634,34 @@ window.renderOmniResults = function(result, query, append) {
 
         const alreadySaved = window.isJobSavedInKanban(jobObj);
 
-        const applyActionHtml = window.renderDirectApplyActionHtml({
-            isAuthLocked,
-            isVipLocked: isLocked,
-            safeUrl,
-            externalLabel: "Apply Direct ↗"
-        });
+        let applyActionHtml = "";
+        if (isFreeJob) {
+            // Free slot: direct unblocked apply!
+            const targetUrl = (safeUrl && safeUrl !== "#") ? safeUrl : `https://www.google.com/search?q=${encodeURIComponent(compName + " careers " + roleName)}`;
+            applyActionHtml = `
+                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                    <span>Apply Direct ↗</span>
+                </a>
+            `;
+        } else if (isBlurredVip) {
+            // Blurred VIP slot: prompts VIP sign up / upgrade
+            applyActionHtml = `
+                <div class="flex flex-col items-end gap-1">
+                    <button type="button" onclick="event.stopPropagation();openAuthModal('signup');" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                        <span>🔒</span>
+                        <span>VIP Members Only</span>
+                    </button>
+                </div>
+            `;
+        } else {
+            // Standard authenticated rendering
+            applyActionHtml = window.renderDirectApplyActionHtml({
+                isAuthLocked,
+                isVipLocked: isLocked,
+                safeUrl,
+                externalLabel: "Apply Direct ↗"
+            });
+        }
 
         const saveBtnClass = alreadySaved
             ? "omni-save-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
@@ -8617,73 +8702,36 @@ window.renderOmniResults = function(result, query, append) {
             <!-- Center Zone: Freshness, Blinking Just Now & Exact Date Badge -->
             <div class="flex flex-col items-center justify-center gap-0.5 px-3.5 py-2 rounded-xl ${dateBadge.isJustNow ? 'bg-emerald-50/90 border border-emerald-300 text-emerald-950' : (dateBadge.isFresh ? 'bg-amber-50/80 border border-amber-200/80 text-amber-950' : 'bg-slate-50 border border-slate-200/80 text-slate-700')} shrink-0 text-center md:min-w-[148px]">
                 ${dateBadge.isJustNow
-                    ? `<span class="inline-flex items-center gap-1.5 text-xs font-black tracking-tight text-emerald-700 just-now-blink"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Just Now</span></span><span class="text-[9.5px] font-extrabold text-amber-800 leading-tight whitespace-nowrap">${dateBadge.urgency}</span><span class="text-[10px] font-semibold opacity-70">${dateBadge.secondary}</span>`
-                    : `<span class="text-xs font-black tracking-tight">${dateBadge.primary}</span><span class="text-[10px] font-semibold opacity-75">${dateBadge.secondary}</span>`
-                }
+                    ? `<span class="inline-flex items-center gap-1.5 text-xs font-black tracking-tight text-emerald-700 just-now-blink"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Just Now</span></span><span class="text-[9.5px] font-extrabold text-amber-800 leading-tight whitespace-nowrap">${dateBadge.exactDateStr}</span>`
+                    : (dateBadge.isFresh
+                        ? `<span class="inline-flex items-center gap-1 text-xs font-black text-amber-800 tracking-tight"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>${dateBadge.primaryText}</span></span><span class="text-[9.5px] font-extrabold text-amber-700 leading-tight whitespace-nowrap">${dateBadge.exactDateStr}</span>`
+                        : `<span class="text-xs font-bold text-slate-800">${dateBadge.primaryText}</span><span class="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">${dateBadge.exactDateStr}</span>`
+                    )}
             </div>
 
-            <!-- Right Action Dock: Primary CTA + Sleek Secondary Pill Bar -->
-            <div class="flex flex-col items-stretch sm:items-end gap-2 shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-slate-100">
+            <!-- Right Zone: Actions (Direct Apply, AI Pitch, Save) -->
+            <div class="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
+                <button type="button" onclick="openOmniPitchModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored STAR application pitch">
+                    <span>✨</span>
+                    <span>AI Pitch</span>
+                </button>
+
+                <button type="button" onclick="openOmniCoverLetterModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored Cover Letter">
+                    <span>✍️</span>
+                    <span>Cover Letter</span>
+                </button>
+
+                <button type="button" onclick="toggleOmniSaveJob(this, ${JSON.stringify(jobObj).replace(/"/g, '&quot;')})" class="${saveBtnClass}" title="Save job to Kanban tracker">
+                    ${saveBtnHtml}
+                </button>
+
                 ${applyActionHtml}
-                <div class="inline-flex items-center justify-center sm:justify-end gap-1 p-1 rounded-xl bg-slate-50/90 border border-slate-200/80">
-                    <button type="button" class="omni-pitch-btn px-2.5 py-1.5 rounded-lg text-amber-900 hover:bg-amber-50 hover:text-amber-950 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap" title="Generate AI STAR Pitch">
-                        <span>✨</span><span>AI Pitch</span><span class="omni-pitch-count-pill hidden text-[10px] font-black text-violet-700"></span>
-                    </button>
-                    <span class="w-px h-3.5 bg-slate-200"></span>
-                    <button type="button" class="omni-cl-btn px-2.5 py-1.5 rounded-lg text-slate-700 hover:bg-white hover:text-violet-800 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap" title="Generate Tailored Cover Letter">
-                        <span>📝</span><span>Cover Letter</span><span class="omni-cl-count-pill hidden text-[10px] font-black text-violet-700"></span>
-                    </button>
-                    <span class="w-px h-3.5 bg-slate-200"></span>
-                    <button type="button" class="${saveBtnClass}" title="${alreadySaved ? 'Click to unsave from Job Tracker' : 'Save to Job Tracker'}">
-                        ${saveBtnHtml}
-                    </button>
-                </div>
             </div>
         `;
-        gridEl.appendChild(card);
 
-        const pitchBtn = card.querySelector(".omni-pitch-btn");
-        if (pitchBtn) {
-            pitchBtn.addEventListener("click", () => {
-                if (typeof openPitchModal === "function") openPitchModal(jobObj);
-            });
-        }
-        const clBtn = card.querySelector(".omni-cl-btn");
-        if (clBtn) {
-            clBtn.addEventListener("click", () => {
-                if (typeof openCoverLetterModal === "function") openCoverLetterModal(jobObj);
-            });
-        }
-        const saveBtn = card.querySelector(".omni-save-btn");
-        if (saveBtn) {
-            saveBtn.addEventListener("click", () => {
-                const nowSaved = window.toggleJobSaveInKanban(jobObj);
-                if (nowSaved) {
-                    saveBtn.innerHTML = "<span>✓</span><span>Saved</span>";
-                    saveBtn.title = "Click to unsave from Job Tracker";
-                    saveBtn.className = "omni-save-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap";
-                } else {
-                    saveBtn.innerHTML = "<span>🔖</span><span>Save</span>";
-                    saveBtn.title = "Save to Job Tracker";
-                    saveBtn.className = "omni-save-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-white border border-transparent hover:border-slate-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap";
-                }
-            });
-        }
-        const applyBtn = card.querySelector(".omni-apply-btn");
-        if (applyBtn) {
-            applyBtn.addEventListener("click", () => {
-                if (typeof window.trackJobApplication === "function") {
-                    window.trackJobApplication(jobObj);
-                }
-            });
-        }
+        gridEl.appendChild(card);
     });
 
-    const loadMoreBtn = document.getElementById("omniLoadMoreBtn");
-    if (loadMoreBtn) {
-        loadMoreBtn.disabled = false;
-        loadMoreBtn.innerHTML = "<span>Show More Direct Jobs (+5)</span>";
-    }
     if (loadMoreContainer) {
         if (total > (window.omniCurrentItems || []).length) {
             loadMoreContainer.classList.remove("hidden");
