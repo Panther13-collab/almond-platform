@@ -1675,6 +1675,25 @@ def omni_search_all_feeds(
             if len(filtered) >= 150:
                 break
 
+
+    # 5. Guarantee at least 15 jobs in the feed for standard onboarding / guest visitors
+    if len(filtered) < 15:
+        seen_urls_fb = {it.get("url") for it in filtered if it.get("url")}
+        supplemental = []
+        for item in combined_items:
+            u = item.get("url")
+            if not u or u in seen_urls_fb:
+                continue
+            it_copy = dict(item)
+            it_copy["_match_score"] = 5
+            supplemental.append(it_copy)
+        supplemental.sort(key=lambda x: x.get("date_posted_ts", 0), reverse=True)
+        for supp in supplemental:
+            if supp.get("url") not in seen_urls_fb:
+                filtered.append(supp)
+                seen_urls_fb.add(supp.get("url"))
+                if len(filtered) >= 20:
+                    break
     if not filtered:
         if has_specific_loc and not match_resume:
             # Fallback ONLY within the requested locations for manual location queries!

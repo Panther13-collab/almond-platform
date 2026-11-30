@@ -8503,12 +8503,12 @@ window.renderOmniResults = function(result, query, append) {
 
         const userLoggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
     let displayItems = items;
+    const freeLimit = window.omniMatchResumeMode ? 5 : 9;
 
     if (!userLoggedIn) {
         // GUEST / UNAUTHENTICATED RULE:
-        // 1. Display first 9 jobs completely free without ANY restriction (No Pro lock, no subscription lock).
-        // 2. Exactly 4 of these 9 jobs are latest jobs (<= 5 days / Just Now), and 5 are corporate benchmark jobs.
-        // 3. From job 10 onwards, completely blur everything and show all remaining latest jobs in the blurred VIP area.
+        // When resume is uploaded: display exactly 5 free direct jobs; remaining jobs locked behind VIP.
+        // Standard feed: display 9 free direct jobs (4 latest + 5 benchmark); remaining locked behind VIP.
         const isLatestJob = (j) => {
             if (j.days_ago !== undefined && j.days_ago <= 5) return true;
             if (j.is_latest_vip || j.is_fresh || j.is_just_now) return true;
@@ -8516,45 +8516,52 @@ window.renderOmniResults = function(result, query, append) {
             return str.includes("now") || str.includes("today") || str.includes("1d") || str.includes("2d") || str.includes("3d") || str.includes("4d") || str.includes("5d");
         };
 
-        const latestPool = items.filter(isLatestJob);
-        const standardPool = items.filter(j => !isLatestJob(j));
+        let freePool = [];
+        let lockedPool = [];
 
-        const freeLatest = latestPool.slice(0, 4);
-        const remainingLatest = latestPool.slice(4);
+        if (window.omniMatchResumeMode) {
+            freePool = items.slice(0, 5);
+            lockedPool = items.slice(5);
+        } else {
+            const latestPool = items.filter(isLatestJob);
+            const standardPool = items.filter(j => !isLatestJob(j));
 
-        const freeStandard = standardPool.slice(0, 5);
-        const remainingStandard = standardPool.slice(5);
+            const freeLatest = latestPool.slice(0, 4);
+            const remainingLatest = latestPool.slice(4);
 
-        let freeNine = freeLatest.concat(freeStandard);
-        if (freeNine.length < 9 && remainingLatest.length > 0) {
-            const needed = 9 - freeNine.length;
-            freeNine = freeNine.concat(remainingLatest.splice(0, needed));
+            const freeStandard = standardPool.slice(0, 5);
+            const remainingStandard = standardPool.slice(5);
+
+            freePool = freeLatest.concat(freeStandard);
+            if (freePool.length < 9 && remainingLatest.length > 0) {
+                const needed = 9 - freePool.length;
+                freePool = freePool.concat(remainingLatest.splice(0, needed));
+            }
+            lockedPool = remainingLatest.concat(remainingStandard);
         }
 
-        freeNine.forEach(j => {
+        freePool.forEach(j => {
             j._isFreeUnrestricted = true;
             j.is_auth_locked = false;
             j.is_locked = false;
         });
 
-        // In the blurred area, show all remaining latest jobs first!
-        const vipBlurred = remainingLatest.concat(remainingStandard);
-        vipBlurred.forEach(j => {
+        lockedPool.forEach(j => {
             j._isFreeUnrestricted = false;
             j._isBlurredVip = true;
             j.is_auth_locked = true;
             j.is_locked = true;
         });
 
-        displayItems = freeNine.concat(vipBlurred);
+        displayItems = freePool.concat(lockedPool);
     }
 
     displayItems.forEach((job, jobIdx) => {
-        const isFreeJob = !userLoggedIn && jobIdx < 9;
-        const isBlurredVip = !userLoggedIn && jobIdx >= 9;
+        const isFreeJob = !userLoggedIn && jobIdx < freeLimit;
+        const isBlurredVip = !userLoggedIn && jobIdx >= freeLimit;
 
         // Insert VIP Members Only divider before the 10th job (index 9) for unauthenticated visitors
-        if (!userLoggedIn && jobIdx === 9) {
+        if (!userLoggedIn && jobIdx === freeLimit) {
             const vipCard = document.createElement("div");
             vipCard.className = "w-full p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white text-center space-y-4 my-4 shadow-xl border border-slate-800";
             vipCard.innerHTML = `
@@ -8731,6 +8738,33 @@ window.renderOmniResults = function(result, query, append) {
 
         gridEl.appendChild(card);
     });
+
+    // Single-Digit Helper Notice: If matching jobs are < 10, prompt user to adjust filters
+    if (displayItems.length > 0 && displayItems.length < 10) {
+        const singleNotice = document.createElement("div");
+        singleNotice.className = "w-full my-6 p-6 rounded-2xl bg-gradient-to-r from-violet-50/90 via-slate-50 to-indigo-50/90 border border-violet-100 text-center space-y-2.5 shadow-2xs";
+        singleNotice.innerHTML = `
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 text-violet-900 text-xs font-bold">
+                <span>⚡</span>
+                <span>Specific Filter Matches (${displayItems.length} jobs found)</span>
+            </div>
+            <h4 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+                Showing specific matches for your current filter
+            </h4>
+            <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
+                Adjust or broaden your location and role filters to explore <strong>3,315,000+</strong> direct corporate jobs across all global hubs.
+            </p>
+            <div class="pt-1 flex items-center justify-center gap-2.5">
+                <button type="button" onclick="openSuperOnboarding(1)" class="px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs">
+                    <span>✏️ Edit Target Profile</span>
+                </button>
+                <button type="button" onclick="window.clearOmniSearch ? window.clearOmniSearch() : (window.location.href='/')" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
+                    Clear Filters
+                </button>
+            </div>
+        `;
+        gridEl.appendChild(singleNotice);
+    }
 
     if (loadMoreContainer) {
         if (total > (window.omniCurrentItems || []).length) {
@@ -10433,23 +10467,7 @@ window.handleOnboardLocationInput = function(rawVal) {
     const matches = startsList.concat(containsList).slice(0, 25);
     dropdown.innerHTML = "";
 
-    // Always offer clean "+ Add custom" at top if user typed something
-    if (q) {
-        const customItem = document.createElement("div");
-        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-b border-violet-100";
-        customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Add custom: <strong>${q.toUpperCase()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
-        customItem.onclick = () => {
-            window.addOnboardLocation(q);
-            window.closeOnboardLocationDropdown();
-        };
-        dropdown.appendChild(customItem);
-    }
-
-    if (matches.length === 0 && !q) {
-        dropdown.classList.add("hidden");
-        return;
-    }
-
+    // 1. Render all recognized matches FIRST so candidates immediately see their city/nation!
     matches.forEach(item => {
         const row = document.createElement("div");
         row.className = "px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer flex items-center justify-between transition group";
@@ -10466,6 +10484,23 @@ window.handleOnboardLocationInput = function(rawVal) {
         };
         dropdown.appendChild(row);
     });
+
+    // 2. Add custom option at the bottom if user typed custom keywords
+    if (q) {
+        const customItem = document.createElement("div");
+        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-t border-violet-100";
+        customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Add custom: <strong>${q.toUpperCase()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
+        customItem.onclick = () => {
+            window.addOnboardLocation(q);
+            window.closeOnboardLocationDropdown();
+        };
+        dropdown.appendChild(customItem);
+    }
+
+    if (matches.length === 0 && !q) {
+        dropdown.classList.add("hidden");
+        return;
+    }
 
     dropdown.classList.remove("hidden");
 };
@@ -10563,7 +10598,9 @@ window.validateAndGoToStep3 = function() {
 window.handleOnboardRoleInput = function(rawVal) {
     const dropdown = document.getElementById("onboardRoleDropdown");
     const warn = document.getElementById("onboardRoleWarning");
+    const roleInput = document.getElementById("onboardRoleInput");
     if (warn) warn.classList.add("hidden");
+    if (roleInput) roleInput.classList.remove("input-shake-error");
     if (!dropdown) return;
     const q = String(rawVal || "").trim().toLowerCase();
 
@@ -10586,14 +10623,27 @@ window.handleOnboardRoleInput = function(rawVal) {
     const matches = startsList.concat(containsList).slice(0, 20);
     dropdown.innerHTML = "";
 
-    // Custom option if typed something
+    // 1. Render matched designations FIRST
+    matches.forEach(role => {
+        const row = document.createElement("div");
+        row.className = "px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer flex items-center justify-between transition group";
+        row.innerHTML = `
+            <span class="font-bold text-slate-900 group-hover:text-violet-700">${role}</span>
+            <span class="text-[10px] text-slate-400 font-bold">Target Role</span>
+        `;
+        row.onclick = () => {
+            window.setOnboardRoleQuick(role);
+        };
+        dropdown.appendChild(row);
+    });
+
+    // 2. Custom role option at bottom
     if (q) {
         const customItem = document.createElement("div");
-        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-b border-violet-100";
-        customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Use custom: <strong>${rawVal.trim()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
+        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-t border-violet-100";
+        customItem.innerHTML = `<span class="flex items-center gap-2"><span>🎯</span><span>Use target role: <strong>${q}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
         customItem.onclick = () => {
-            window.setOnboardRoleQuick(rawVal.trim());
-            window.closeOnboardRoleDropdown();
+            window.setOnboardRoleQuick(q);
         };
         dropdown.appendChild(customItem);
     }
@@ -10602,17 +10652,6 @@ window.handleOnboardRoleInput = function(rawVal) {
         dropdown.classList.add("hidden");
         return;
     }
-
-    matches.forEach(role => {
-        const row = document.createElement("div");
-        row.className = "px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer flex items-center justify-between transition group";
-        row.innerHTML = `<span class="font-bold text-slate-900 group-hover:text-violet-700 truncate">${role}</span><span class="text-[10px] font-bold text-slate-400 group-hover:text-slate-600 shrink-0 ml-2">Select &rarr;</span>`;
-        row.onclick = () => {
-            window.setOnboardRoleQuick(role);
-            window.closeOnboardRoleDropdown();
-        };
-        dropdown.appendChild(row);
-    });
 
     dropdown.classList.remove("hidden");
 };
@@ -10624,7 +10663,10 @@ window.closeOnboardRoleDropdown = function() {
 
 window.setOnboardRoleQuick = function(role) {
     const input = document.getElementById("onboardRoleInput");
-    if (input) input.value = role;
+    if (input) {
+        input.value = role;
+        input.classList.remove("input-shake-error");
+    }
     window.onboardState.role = role;
     const warn = document.getElementById("onboardRoleWarning");
     if (warn) warn.classList.add("hidden");
@@ -10684,60 +10726,35 @@ window.launchAlmondNeuralEngine = function() {
 
     // MANDATORY ROLE CHECK: User CANNOT proceed without entering or selecting a role!
     if (!roleVal) {
-        if (warnEl) {
-            warnEl.classList.remove("hidden");
-            warnEl.textContent = "Please enter or select a target role to continue.";
-        }
         if (roleInput) {
+            roleInput.classList.remove("input-shake-error");
+            void roleInput.offsetWidth; // Trigger reflow for CSS animation restart
+            roleInput.classList.add("input-shake-error");
             roleInput.focus();
             roleInput.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
+        if (warnEl) {
+            warnEl.classList.remove("hidden");
         }
         return;
     }
     if (warnEl) warnEl.classList.add("hidden");
+    if (roleInput) roleInput.classList.remove("input-shake-error");
     window.onboardState.role = roleVal;
 
-    // Advance to step 4 (Brain Engine simulation screen)
+    // Advance to step 4 (Brain Engine calibration screen)
     window.goToOnboardStep(4);
 
-    const l1 = document.getElementById("jarvisLogLine1");
-    const l2 = document.getElementById("jarvisLogLine2");
-    const l3 = document.getElementById("jarvisLogLine3");
     const pct = document.getElementById("jarvisProgressPercent");
-
-    if (l1) l1.classList.add("hidden");
-    if (l2) l2.classList.add("hidden");
-    if (l3) l3.classList.add("hidden");
-
     if (pct) pct.textContent = "10%";
 
-    // Keep Brain UI displayed for a full 3.5 seconds
-    setTimeout(() => {
-        if (l1) {
-            l1.classList.remove("hidden");
-            l1.textContent = "> [PORTAL_STREAM] Ingesting 3.3M+ direct corporate listings...";
-        }
-        if (pct) pct.textContent = "35%";
-    }, 700);
+    // Smooth neural calibration sequence over 3.5 seconds
+    setTimeout(() => { if (pct) pct.textContent = "38%"; }, 700);
+    setTimeout(() => { if (pct) pct.textContent = "68%"; }, 1600);
+    setTimeout(() => { if (pct) pct.textContent = "92%"; }, 2600);
+    setTimeout(() => { if (pct) pct.textContent = "100%"; }, 3300);
 
-    setTimeout(() => {
-        if (l2) {
-            l2.classList.remove("hidden");
-            const locStr = window.onboardState.locations.join(", ");
-            l2.textContent = `> [AI_ALIGN] Matching "${window.onboardState.role}" in [${locStr}] (${window.onboardState.workArrangement})...`;
-        }
-        if (pct) pct.textContent = "70%";
-    }, 1600);
-
-    setTimeout(() => {
-        if (l3) {
-            l3.classList.remove("hidden");
-            l3.textContent = `> [VERIFIED] Verified matching roles found (>= ₹${window.onboardState.packageLpa} LPA) • Zero brokers • No expired posts!`;
-        }
-        if (pct) pct.textContent = "100%";
-    }, 2600);
-
-    // Handoff to main platform feed at 3.5 seconds
+    // Seamless handoff to main platform feed at 3.5 seconds
     setTimeout(() => {
         window.completeOnboardingHandoff();
     }, 3500);
