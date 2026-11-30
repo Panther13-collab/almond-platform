@@ -1805,15 +1805,6 @@ def omni_search_all_feeds(
                 item_copy["url"] = "#signup-required"
                 item_copy["is_auth_locked"] = True
                 item_copy["is_locked"] = True
-        if unlocked_samples < 2:
-            for i, item_copy in enumerate(processed_items):
-                orig_sample_url = str(item_copy.pop("_orig_url_sample", "") or "")
-                if i > 0 and unlocked_samples < 2 and orig_sample_url.startswith(("http://", "https://")) and not item_copy.get("is_free_sample"):
-                    item_copy["url"] = orig_sample_url
-                    item_copy["is_auth_locked"] = False
-                    item_copy["is_locked"] = False
-                    item_copy["is_free_sample"] = True
-                    unlocked_samples += 1
     else:
         for item_copy in processed_items:
             item_copy.pop("_orig_url_sample", None)

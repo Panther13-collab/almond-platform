@@ -154,7 +154,15 @@ window.almondTrackFunnel = function(eventName, extras = {}) {
 };
 
 // Delegated Interaction Listeners for Real-Time Clickstream & Drop-Off Diagnostics
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+    // Check if user just completed Google OAuth or signup with pending upgrade action
+    const pendingPostAuth = sessionStorage.getItem("almond_post_auth_action");
+    if (pendingPostAuth === "upgrade" && isUserLoggedIn() && !isUserPaid()) {
+        sessionStorage.removeItem("almond_post_auth_action");
+        setTimeout(() => {
+            if (typeof window.openUpgradeModal === "function") window.openUpgradeModal();
+        }, 800);
+    }
     // 1. Delegated click monitoring for jobs, direct links, and modals
     document.addEventListener("click", (e) => {
         try {
@@ -5173,6 +5181,13 @@ window.proceedFromGateToPricing = function() {
 };
 
 window.openUpgradeModal = function() {
+    if (!isUserLoggedIn()) {
+        sessionStorage.setItem("almond_post_auth_action", "upgrade");
+        if (typeof openAuthModal === "function") {
+            openAuthModal("signup");
+        }
+        return;
+    }
     window.openVipPassModal();
 };
 
@@ -6030,6 +6045,15 @@ window.handleVerifyOtpSubmit = async function() {
         if (welcomeUserName) welcomeUserName.textContent = data.full_name || "Candidate";
         if (authWelcomeView) authWelcomeView.classList.remove("hidden");
         const contribFtr = document.getElementById("profileBottomContributeSection");
+        const postAuthAction = sessionStorage.getItem("almond_post_auth_action");
+        if (postAuthAction === "upgrade") {
+            sessionStorage.removeItem("almond_post_auth_action");
+            setTimeout(() => {
+                if (typeof closeAuthModal === "function") closeAuthModal();
+                if (typeof window.openUpgradeModal === "function") window.openUpgradeModal();
+            }, 500);
+            return;
+        }
         if (contribFtr) contribFtr.classList.add("hidden");
         if (window.lucide) lucide.createIcons();
 
@@ -8953,7 +8977,10 @@ window.renderOmniResults = function(result, query, append) {
 
 window.exportOmniResults = async function(format = "csv") {
     if (!isUserLoggedIn()) {
-        if (typeof window.openSignupToUnlockLinksModal === "function") window.openSignupToUnlockLinksModal();
+        sessionStorage.setItem("almond_post_auth_action", "export_" + format);
+        if (typeof openAuthModal === "function") {
+            openAuthModal("signup");
+        }
         return;
     }
     if (!isUserPaid()) {
@@ -10907,6 +10934,9 @@ window.launchAlmondNeuralEngine = function() {
 
     // Advance to step 4 (Brain Engine calibration screen)
     window.goToOnboardStep(4);
+    const onboardModalEl = document.getElementById("superOnboardingModal");
+    if (onboardModalEl) onboardModalEl.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
 
     const pct = document.getElementById("jarvisProgressPercent");
     if (pct) pct.textContent = "10%";
