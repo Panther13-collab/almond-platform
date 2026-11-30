@@ -42,7 +42,7 @@ _SYNC_LOCK = threading.Lock()
 _REFRESH_LOCK = threading.Lock()
 _IS_SYNCING = False
 _SCHEDULER_STARTED = False
-_FEEDS_VERSION = 1
+_FEEDS_VERSION = 10
 _LAST_MANUAL_REFRESH_TS = 0.0
 
 # Curated verified direct corporate ATS boards spanning global IT + Non-IT professions
@@ -1791,17 +1791,20 @@ def omni_search_all_feeds(
 
     apply_vip_latest_feed_lock(processed_items, user_is_paid=user_is_paid, user_is_logged_in=user_is_logged_in)
 
-    # Unlock 2 genuine direct sample links for first-time guest visitors (slots 1 and 3) so they can verify real corporate portals before signing up
+    # Unlock all free direct jobs for guest visitors (first 9 for standard feed, first 5 for resume)
+    free_limit = 5 if match_resume else 9
     if not user_is_logged_in and offset == 0:
-        unlocked_samples = 0
         for i, item_copy in enumerate(processed_items):
             orig_sample_url = str(item_copy.pop("_orig_url_sample", "") or "")
-            if i in (1, 3) and unlocked_samples < 2 and orig_sample_url.startswith(("http://", "https://")):
+            if i < free_limit and orig_sample_url.startswith(("http://", "https://")):
                 item_copy["url"] = orig_sample_url
                 item_copy["is_auth_locked"] = False
                 item_copy["is_locked"] = False
                 item_copy["is_free_sample"] = True
-                unlocked_samples += 1
+            elif i >= free_limit:
+                item_copy["url"] = "#signup-required"
+                item_copy["is_auth_locked"] = True
+                item_copy["is_locked"] = True
         if unlocked_samples < 2:
             for i, item_copy in enumerate(processed_items):
                 orig_sample_url = str(item_copy.pop("_orig_url_sample", "") or "")

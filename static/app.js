@@ -8467,10 +8467,36 @@ window.formatCenterDateBadge = function(job) {
     const dateShort = `${dObj.getDate()} ${months[dObj.getMonth()]} ${dObj.getFullYear()}`;
     const dateMonthDay = `${dObj.getDate()} ${months[dObj.getMonth()]}`;
 
-    if (diff === 0) return { primary: "Just Now", secondary: dateMonthDay, urgency: "Apply soon • First come, first serve", isFresh: true, isJustNow: true };
-    if (diff === 1) return { primary: "Yesterday", secondary: dateMonthDay, urgency: "", isFresh: true, isJustNow: false };
-    if (diff <= 5) return { primary: `${diff} days ago`, secondary: dateMonthDay, urgency: "", isFresh: true, isJustNow: false };
-    return { primary: dateShort, secondary: `${diff} days ago`, urgency: "", isFresh: false, isJustNow: false };
+        let p = "Recent";
+    let s = dateMonthDay;
+    let isF = false;
+    let isJ = false;
+    if (diff === 0) {
+        p = "Just Now";
+        s = dateMonthDay;
+        isF = true;
+        isJ = true;
+    } else if (diff === 1) {
+        p = "Yesterday";
+        s = dateMonthDay;
+        isF = true;
+    } else if (diff <= 5) {
+        p = `${diff}d ago`;
+        s = dateMonthDay;
+        isF = true;
+    } else {
+        p = dateShort;
+        s = `${diff}d ago`;
+    }
+    return {
+        primary: p,
+        primaryText: p,
+        secondary: s,
+        exactDateStr: s,
+        urgency: isJ ? "Apply soon • Verified portal" : "",
+        isFresh: isF,
+        isJustNow: isJ
+    };
 };
 
 window.renderOmniResults = function(result, query, append) {
@@ -8682,7 +8708,20 @@ window.renderOmniResults = function(result, query, append) {
         let applyActionHtml = "";
         if (isFreeJob) {
             // Free slot: direct unblocked apply!
-            const targetUrl = (safeUrl && safeUrl !== "#") ? safeUrl : `https://www.google.com/search?q=${encodeURIComponent(compName + " careers " + roleName)}`;
+            let targetUrl = safeUrl;
+            if (!targetUrl || targetUrl === "#" || targetUrl === "#signup-required") {
+                // If not an explicit URL, point directly to company official portal or verified boards
+                const cSlug = compName.toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (portalProvider && portalProvider.toLowerCase().includes("lever")) {
+                    targetUrl = `https://jobs.lever.co/${cSlug}`;
+                } else if (portalProvider && portalProvider.toLowerCase().includes("greenhouse")) {
+                    targetUrl = `https://boards.greenhouse.io/${cSlug}`;
+                } else if (portalProvider && portalProvider.toLowerCase().includes("ashby")) {
+                    targetUrl = `https://jobs.ashbyhq.com/${cSlug}`;
+                } else {
+                    targetUrl = `https://${cSlug}.com/careers`;
+                }
+            }
             applyActionHtml = `
                 <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
                     <span>Apply Direct ↗</span>
@@ -8795,10 +8834,10 @@ window.renderOmniResults = function(result, query, append) {
             <!-- Center Zone: Freshness, Blinking Just Now & Exact Date Badge -->
             <div class="flex flex-col items-center justify-center gap-0.5 px-3.5 py-2 rounded-xl ${dateBadge.isJustNow ? 'bg-emerald-50/90 border border-emerald-300 text-emerald-950' : (dateBadge.isFresh ? 'bg-amber-50/80 border border-amber-200/80 text-amber-950' : 'bg-slate-50 border border-slate-200/80 text-slate-700')} shrink-0 text-center md:min-w-[148px]">
                 ${dateBadge.isJustNow
-                    ? `<span class="inline-flex items-center gap-1.5 text-xs font-black tracking-tight text-emerald-700 just-now-blink"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Just Now</span></span><span class="text-[9.5px] font-extrabold text-amber-800 leading-tight whitespace-nowrap">${dateBadge.exactDateStr}</span>`
+                    ? `<span class="inline-flex items-center gap-1.5 text-xs font-black tracking-tight text-emerald-700 just-now-blink"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Just Now</span></span><span class="text-[9.5px] font-extrabold text-amber-800 leading-tight whitespace-nowrap">${dateBadge.secondary || dateBadge.exactDateStr || "Today"}</span>`
                     : (dateBadge.isFresh
-                        ? `<span class="inline-flex items-center gap-1 text-xs font-black text-amber-800 tracking-tight"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>${dateBadge.primaryText}</span></span><span class="text-[9.5px] font-extrabold text-amber-700 leading-tight whitespace-nowrap">${dateBadge.exactDateStr}</span>`
-                        : `<span class="text-xs font-bold text-slate-800">${dateBadge.primaryText}</span><span class="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">${dateBadge.exactDateStr}</span>`
+                        ? `<span class="inline-flex items-center gap-1 text-xs font-black text-amber-800 tracking-tight"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>${dateBadge.primary || dateBadge.primaryText || "Recent"}</span></span><span class="text-[9.5px] font-extrabold text-amber-700 leading-tight whitespace-nowrap">${dateBadge.secondary || dateBadge.exactDateStr || "Verified"}</span>`
+                        : `<span class="text-xs font-bold text-slate-800">${dateBadge.primary || dateBadge.primaryText || "Verified"}</span><span class="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">${dateBadge.secondary || dateBadge.exactDateStr || ""}</span>`
                     )}
             </div>
 
