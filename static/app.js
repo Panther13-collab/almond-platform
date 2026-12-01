@@ -5689,16 +5689,12 @@ window.openProfileModal = function(contextReason = "") {
     const contextNotice = document.getElementById("authContextNotice");
     const contextText = document.getElementById("authContextNoticeText");
     if (contextNotice) {
-        if (contextReason === "search_intercept" || contextReason === "signup_links" || contextReason === "save_job") {
+        if (contextReason === "save_job" || contextReason === "download_cover_letter") {
             if (contextText) {
                 if (contextReason === "download_cover_letter") {
-                    contextText.textContent = "Create a free candidate account or sign in to download tailored cover letters as .txt files.";
-                } else if (contextReason === "save_job") {
-                    contextText.textContent = "Create a free account to save jobs to your personal Kanban tracker and access them anytime.";
-                } else if (contextReason === "signup_links") {
-                    contextText.textContent = "Sign up free in seconds to unblur direct company apply links & save jobs.";
+                    contextText.textContent = "Sign in or create a free account to download cover letters.";
                 } else {
-                    contextText.textContent = "Sign in or create a free candidate account to search and apply directly.";
+                    contextText.textContent = "Sign in or create a free account to save jobs to your tracker.";
                 }
             }
             contextNotice.classList.remove("hidden");
@@ -8776,6 +8772,11 @@ window.renderOmniResults = function(result, query, append) {
     }
     window.omniCurrentItems = (window.omniCurrentItems || []).concat(items);
 
+    const editPrefsBtn = document.getElementById("omniEditPrefsBtn");
+    if (editPrefsBtn) {
+        editPrefsBtn.classList.toggle("hidden", Boolean(window.omniMatchResumeMode));
+    }
+
     if (headerTitle) {
         if (window.omniMatchResumeMode) {
             headerTitle.textContent = "Matching Corporate Openings (Verified Direct Portals)";
@@ -10760,14 +10761,11 @@ window.openSuperOnboarding = function(startStep = 0) {
     if (!modal) return;
     modal.classList.remove("hidden");
 
-    const exitBtn = document.getElementById("onboardExitBtn");
-    if (exitBtn) {
-        if (window._isAdTrafficVisitor()) {
-            exitBtn.classList.add("hidden");
-        } else {
-            exitBtn.classList.remove("hidden");
-        }
-    }
+    const loginBtn = document.getElementById("onboardLoginBtn");
+    const closeAuthBtn = document.getElementById("onboardCloseAuthBtn");
+    const loggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
+    if (loginBtn) loginBtn.classList.toggle("hidden", loggedIn);
+    if (closeAuthBtn) closeAuthBtn.classList.toggle("hidden", !loggedIn);
 
     window.renderOnboardLocationTags();
     window.goToOnboardStep(typeof startStep === "number" ? startStep : 0);
@@ -10785,11 +10783,12 @@ window.closeSuperOnboarding = function() {
     }
 };
 
-window.skipOnboardingToResults = function() {
-    const roleInput = document.getElementById("onboardRoleInput");
-    const roleVal = (roleInput ? roleInput.value.trim() : "") || window.onboardState.role || "Software Engineer";
-    window.onboardState.role = roleVal;
-    window.completeOnboardingHandoff();
+window.openLoginFromOnboarding = function() {
+    const modal = document.getElementById("superOnboardingModal");
+    if (modal) modal.classList.add("hidden");
+    if (typeof window.openAuthModal === "function") {
+        window.openAuthModal("login", "onboarding_login", "");
+    }
 };
 
 window.goToOnboardStep = function(targetStep) {
@@ -10816,15 +10815,7 @@ window.goToOnboardStep = function(targetStep) {
         }
     }
 
-    // Show "Skip" link after step 1 (on steps 2, 3, 4)
-    const skipBtn = document.getElementById("onboardSkipBtn");
-    if (skipBtn) {
-        if (targetStep >= 2 && targetStep <= 4) {
-            skipBtn.classList.remove("hidden");
-        } else {
-            skipBtn.classList.add("hidden");
-        }
-    }
+
 
     if (targetStep === 4) {
         window.renderOnboardLocationTags();
