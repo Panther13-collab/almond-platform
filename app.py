@@ -1974,7 +1974,12 @@ async def api_omni_linkedin_more(
         if not user_paid:
             lj_copy["is_locked"] = True
             lj_copy["is_auth_locked"] = not user_logged_in
+            lbl = "Pro Members Only" if user_logged_in else "Sign up free to view"
             lj_copy["url"] = "#unlock-vip" if user_logged_in else "#signup-required"
+            lj_copy["role"] = "Locked Role Opening"
+            lj_copy["title"] = "Locked Role Opening"
+            lj_copy["location"] = lbl
+            lj_copy["skills"] = []
         else:
             lj_copy["is_locked"] = False
             lj_copy["is_auth_locked"] = False

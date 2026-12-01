@@ -1858,8 +1858,22 @@ def omni_search_all_feeds(
 
     apply_vip_latest_feed_lock(processed_items, user_is_paid=user_is_paid, user_is_logged_in=user_is_logged_in)
 
+    def _mask_locked_item(d: dict, logged_in: bool):
+        label = "Pro Members Only" if logged_in else "Sign up free to view"
+        d["url"] = "#unlock-vip" if logged_in else "#signup-required"
+        d["is_auth_locked"] = not logged_in
+        d["is_locked"] = True
+        d["role"] = "Locked Role Opening"
+        d["title"] = "Locked Role Opening"
+        d["package_display"] = label
+        d["package_inr_lpa"] = None
+        d["location"] = label
+        d["locations_list"] = []
+        d["description"] = ""
+        d["skills"] = []
+
     # Free tier limit: exactly 10 direct corporate jobs unlocked per query/resume match.
-    # Jobs 11+ (and all offset > 0 pages) are blurred and locked behind Pro/VIP for non-paid users.
+    # Jobs 11+ (and all offset > 0 pages) are masked on the server so titles/salaries/URLs are never leaked in JSON.
     free_limit = 10
     if not user_is_paid:
         if offset == 0:
@@ -1871,15 +1885,11 @@ def omni_search_all_feeds(
                     item_copy["is_locked"] = False
                     item_copy["is_free_sample"] = True
                 else:
-                    item_copy["url"] = "#unlock-vip" if user_is_logged_in else "#signup-required"
-                    item_copy["is_auth_locked"] = not user_is_logged_in
-                    item_copy["is_locked"] = True
+                    _mask_locked_item(item_copy, user_is_logged_in)
         else:
             for item_copy in processed_items:
                 item_copy.pop("_orig_url_sample", None)
-                item_copy["url"] = "#unlock-vip" if user_is_logged_in else "#signup-required"
-                item_copy["is_auth_locked"] = not user_is_logged_in
-                item_copy["is_locked"] = True
+                _mask_locked_item(item_copy, user_is_logged_in)
     else:
         for item_copy in processed_items:
             item_copy.pop("_orig_url_sample", None)
@@ -1910,9 +1920,7 @@ def omni_search_all_feeds(
                 lj_copy["portal_provider"] = "LinkedIn (Unofficial)"
                 lj_copy["date_posted_str"] = lj_copy.get("posted_at") or "Recent"
                 if not user_is_paid and li_idx >= 10:
-                    lj_copy["url"] = "#unlock-vip" if user_is_logged_in else "#signup-required"
-                    lj_copy["is_auth_locked"] = not user_is_logged_in
-                    lj_copy["is_locked"] = True
+                    _mask_locked_item(lj_copy, user_is_logged_in)
                 else:
                     lj_copy["is_auth_locked"] = False
                     lj_copy["is_locked"] = False

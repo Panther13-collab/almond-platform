@@ -5911,13 +5911,9 @@ window.handleAuthSubmit = async function(e) {
 
     if (errBox) errBox.classList.add("hidden");
 
-    // Human / Anti-Bot Checkbox Check (Required for both Login & Sign Up)
-    const humanCheckbox = document.getElementById("authHumanCheckbox");
-    if (humanCheckbox && !humanCheckbox.checked) {
-        if (errBox && errText) {
-            errText.textContent = "Please check the 'I am human (Verify not a robot)' box to continue.";
-            errBox.classList.remove("hidden");
-        }
+    // Invisible honeypot anti-bot check (zero friction for real users)
+    const hpInput = document.getElementById("authHoneypotInput");
+    if (hpInput && hpInput.value && hpInput.value.trim() !== "") {
         return;
     }
 
@@ -5940,17 +5936,6 @@ window.handleAuthSubmit = async function(e) {
     }
 
     if (window.activeAuthTab === "signup") {
-        const confirmPassField = document.getElementById("signupConfirmPasswordField");
-        const isConfirmVisible = confirmPassField && !confirmPassField.classList.contains("hidden");
-        const confirmPassInput = document.getElementById("authConfirmPasswordInput");
-        const confirmPass = confirmPassInput?.value || "";
-        if (isConfirmVisible && password !== confirmPass) {
-            if (errBox && errText) {
-                errText.textContent = "Passwords do not match. Please re-enter.";
-                errBox.classList.remove("hidden");
-            }
-            return;
-        }
 
         // Instant direct candidate activation (no disruptive email OTP round-trip on mobile WebView)
         const derivedName = fullName || email.split("@")[0].replace(/[._-]+/g, " ").trim() || "Candidate";
@@ -6941,11 +6926,12 @@ function isHumanVerified() {
 }
 
 function openHumanVerification(targetResourceName, onSuccessCallback) {
-    if (isHumanVerified()) {
-        if (onSuccessCallback) onSuccessCallback();
-        return;
-    }
-
+    try {
+        sessionStorage.setItem("almond_human_verified", "true");
+        document.cookie = "almond_human_verified=1; path=/; samesite=lax";
+    } catch (_) {}
+    if (onSuccessCallback) onSuccessCallback();
+    return;
     pendingHumanAction = onSuccessCallback;
     const modal = document.getElementById("humanVerifyModal");
     const targetLabel = document.getElementById("verifyTargetName");
@@ -8553,9 +8539,9 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
                     </div>
                 </div>
                 <div class="shrink-0">
-                    <button type="button" onclick="event.stopPropagation(); window.openVipUpgradeAuth();" class="px-4 py-2 rounded-xl bg-slate-950 hover:bg-blue-600 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shadow-xs cursor-pointer">
-                        <span>🔒</span>
-                        <span>Sign Up to View</span>
+                    <button type="button" onclick="event.stopPropagation(); if(!isUserLoggedIn()){window.openAuthModal('signup','signup_links','');}else{window.openUpgradeModal();}" class="px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shadow-xs cursor-pointer">
+                        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                        <span>${(typeof isUserLoggedIn === "function" && isUserLoggedIn()) ? "Unlock with Pro" : "Sign Up Free"}</span>
                     </button>
                 </div>
             </div>
@@ -8880,27 +8866,37 @@ window.renderOmniResults = function(result, query, append) {
         const isFreeJob = !userPaid && !append && (jobIdx < freeLimit);
         const isBlurredVip = !userPaid && (append || jobIdx >= freeLimit);
 
-        // Insert VIP Members Only divider before the 11th job (index 10) for Free / non-paid visitors
+        // Consistent Single Gate Divider before the 11th job (index 10)
         if (!userPaid && !append && jobIdx === freeLimit) {
             const vipCard = document.createElement("div");
-            vipCard.className = "w-full p-6 sm:p-8 rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white text-center space-y-4 my-4 shadow-xl border border-slate-800";
-            vipCard.innerHTML = `
-                <div class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-violet-500/20 text-violet-300 text-xs font-bold border border-violet-400/30">
-                    <span>👑 Only for Real Job Seekers &bull; VIP Members</span>
-                </div>
-                <h3 class="text-xl sm:text-2xl font-black tracking-tight">Reserved for Pro &amp; VIP Members</h3>
-                <p class="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
-                    You are enjoying the ${freeLimit} free direct jobs. All latest company career portal links below (Just Now, 1d, 2d ago) are reserved exclusively for VIP members for direct access.
-                </p>
-                <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
-                    <button type="button" onclick="window.openAuthModal('signup', 'signup_links', '')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-white hover:bg-slate-100 text-slate-950 font-black text-xs sm:text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-md cursor-pointer flex items-center justify-center gap-2">
-                        <span>Sign Up Free &rarr;</span>
-                    </button>
-                    <button type="button" onclick="window.openUpgradeModal()" class="w-full sm:w-auto px-6 py-3.5 rounded-full bg-violet-600 hover:bg-violet-500 text-white font-extrabold text-xs sm:text-sm transition cursor-pointer flex items-center justify-center gap-1.5">
-                        <span>👑 Upgrade to VIP</span>
-                    </button>
-                </div>
-            `;
+            vipCard.className = "w-full p-6 sm:p-8 rounded-3xl bg-slate-950 text-white text-center space-y-4 my-4 shadow-xl border border-slate-800";
+            if (!userLoggedIn) {
+                vipCard.innerHTML = `
+                    <h3 class="text-xl sm:text-2xl font-black tracking-tight">You've seen ${freeLimit} of ${total.toLocaleString()} matches.</h3>
+                    <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                        Create a free account in seconds to unlock more direct company career links.
+                    </p>
+                    <div class="pt-1 flex justify-center">
+                        <button type="button" onclick="window.openAuthModal('signup', 'signup_links', '')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-600 text-white font-bold text-xs sm:text-sm transition shadow-md cursor-pointer flex items-center justify-center gap-2">
+                            <span>Sign Up Free</span>
+                            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            } else {
+                vipCard.innerHTML = `
+                    <h3 class="text-xl sm:text-2xl font-black tracking-tight">Unlock All ${total.toLocaleString()} Matches with Pro</h3>
+                    <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                        Fresh openings from the last 4 days and matches beyond the first ${freeLimit} are unlocked for Pro members.
+                    </p>
+                    <div class="pt-1 flex justify-center">
+                        <button type="button" onclick="window.openUpgradeModal()" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-600 text-white font-bold text-xs sm:text-sm transition shadow-md cursor-pointer flex items-center justify-center gap-2">
+                            <i data-lucide="crown" class="w-4 h-4"></i>
+                            <span>Unlock with Pro</span>
+                        </button>
+                    </div>
+                `;
+            }
             gridEl.appendChild(vipCard);
         }
 
@@ -8908,7 +8904,11 @@ window.renderOmniResults = function(result, query, append) {
         if (isBlurredVip) {
             card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-2xs hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group cursor-pointer relative overflow-hidden";
             card.onclick = () => {
-                window.openVipUpgradeAuth();
+                if (!userLoggedIn) {
+                    window.openAuthModal("signup", "signup_links", "");
+                } else {
+                    window.openUpgradeModal();
+                }
             };
         } else {
             card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group";
@@ -8983,11 +8983,15 @@ window.renderOmniResults = function(result, query, append) {
                 </a>
             `;
         } else if (isBlurredVip) {
+            const lockLabel = !userLoggedIn ? "Sign Up Free" : "Unlock with Pro";
+            const lockClick = !userLoggedIn
+                ? "event.stopPropagation(); window.openAuthModal('signup', 'signup_links', '');"
+                : "event.stopPropagation(); window.openUpgradeModal();";
             applyActionHtml = `
                 <div class="flex flex-col items-end gap-1">
-                    <button type="button" onclick="event.stopPropagation(); window.openVipUpgradeAuth();" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" onclick="${lockClick}" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <i data-lucide="lock" class="w-3.5 h-3.5"></i>
-                        <span>VIP Members Only</span>
+                        <span>${lockLabel}</span>
                     </button>
                 </div>
             `;
