@@ -135,13 +135,25 @@ window.almondTrackFunnel = function(eventName, extras = {}) {
 
         if (typeof window.fbq === "function") {
             const fbMap = {
+                results_viewed: ["ViewContent", { content_name: (extras.meta && extras.meta.query) || "Direct Job Results", content_type: "job_listing" }],
                 resume_upload: ["Lead", { content_name: "Resume Upload" }],
                 signup: ["CompleteRegistration", { content_name: "Candidate Account" }],
                 checkout_start: ["InitiateCheckout", { currency: extras.currency || "INR", value: extras.amount_inr || 0 }],
                 purchase: ["Purchase", { currency: extras.currency || "INR", value: extras.amount_inr || 0 }]
             };
             const spec = fbMap[eventName];
-            if (spec) window.fbq("track", spec[0], spec[1]);
+            if (spec) {
+                window.fbq("track", spec[0], spec[1]);
+            }
+            const fbCustomMap = {
+                onboarding_step: ["OnboardingStep", { step: (extras.meta && extras.meta.step) ?? 0, step_name: (extras.meta && extras.meta.step_name) || "" }],
+                signup_started: ["SignupStarted", { mode: (extras.meta && extras.meta.mode) || "signup", reason: (extras.meta && extras.meta.reason) || "" }],
+                paywall_seen: ["PaywallSeen", { trigger: (extras.meta && extras.meta.trigger) || "pro_modal" }]
+            };
+            const customSpec = fbCustomMap[eventName];
+            if (customSpec) {
+                window.fbq("trackCustom", customSpec[0], customSpec[1]);
+            }
         }
         if (typeof window.gtag === "function") {
             window.gtag("event", eventName, {
@@ -5173,6 +5185,9 @@ window.openProFeatureGateModal = function(featureLabel = "This feature", descrip
     }
     modal.classList.remove("hidden");
     modal.style.display = "flex";
+    if (typeof window.almondTrackFunnel === "function") {
+        window.almondTrackFunnel("paywall_seen", { meta: { trigger: "pro_feature_gate", feature: featureLabel } });
+    }
 };
 
 window.closeProFeatureGateModal = function() {
@@ -5188,6 +5203,9 @@ window.proceedFromGateToPricing = function() {
 };
 
 window.openAuthModal = function(mode = "signup", reason = "signup_links", postAuthAction = "") {
+    if (typeof window.almondTrackFunnel === "function") {
+        window.almondTrackFunnel("signup_started", { meta: { mode: mode, reason: reason, post_auth_action: postAuthAction || "" } });
+    }
     if (postAuthAction) {
         sessionStorage.setItem("almond_post_auth_action", postAuthAction);
         window._pendingVipUpgrade = (postAuthAction === "upgrade");
@@ -5414,6 +5432,9 @@ window.openVipPassModal = function() {
     const headerSub = document.getElementById("vipModalHeaderSubtitle");
 
     const paid = isUserPaid();
+    if (!paid && typeof window.almondTrackFunnel === "function") {
+        window.almondTrackFunnel("paywall_seen", { meta: { trigger: "vip_pass_modal" } });
+    }
 
     if (paid) {
         if (purchaseView) purchaseView.classList.add("hidden");
@@ -8789,6 +8810,9 @@ window.renderOmniResults = function(result, query, append) {
     } else {
         if (emptyEl) emptyEl.classList.add("hidden");
     }
+    if (!append && typeof window.almondTrackFunnel === "function") {
+        window.almondTrackFunnel("results_viewed", { meta: { total: total, shown: items.length, query: (query || "").trim() } });
+    }
 
         const userLoggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
     const userPaid = (typeof isUserPaid === "function" && isUserPaid());
@@ -10748,6 +10772,19 @@ window.goToOnboardStep = function(targetStep) {
 
     if (targetStep === 2) {
         window.renderOnboardLocationTags();
+    }
+
+    if (typeof window.almondTrackFunnel === "function") {
+        const stepNames = {
+            0: "step_0_intro",
+            1: "step_1_package",
+            2: "step_2_cities",
+            3: "step_3_role_status",
+            4: "step_4_matching"
+        };
+        window.almondTrackFunnel("onboarding_step", {
+            meta: { step: targetStep, step_name: stepNames[targetStep] || ("step_" + targetStep) }
+        });
     }
 
     if (window.lucide) lucide.createIcons();
