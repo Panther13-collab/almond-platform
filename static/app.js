@@ -5638,11 +5638,8 @@ window.renderDirectApplyActionHtml = function({ isAuthLocked, isVipLocked, safeU
         const pad = compact ? "px-3.5 py-2" : "w-full sm:w-auto px-4 py-2.5";
         return `
             <div class="flex flex-col items-end gap-1">
-                <div class="hidden sm:inline-flex items-center px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-mono text-slate-400 select-none" aria-hidden="true">
-                    <span class="blur-[4px]">https://careers.direct-portal.com/apply</span>
-                </div>
-                <button type="button" onclick="openSignupToUnlockLinksModal()" class="${pad} rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
-                    <span>🔒</span>
+                <button type="button" onclick="openSignupToUnlockLinksModal()" class="${pad} rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                    <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                     <span>Sign Up Free to View Link</span>
                 </button>
             </div>
@@ -5651,21 +5648,17 @@ window.renderDirectApplyActionHtml = function({ isAuthLocked, isVipLocked, safeU
     if (isVipLocked) {
         const pad = compact ? "px-4 py-2" : "w-full sm:w-auto px-5 py-2.5";
         return `<div class="flex flex-col items-stretch sm:items-end gap-1">
-            <span class="text-[10px] font-bold text-amber-800 tracking-tight whitespace-nowrap text-center sm:text-right">⚡ Apply fast &bull; Less competition</span>
-            <button type="button" onclick="openUpgradeModal()" class="${pad} rounded-xl bg-gradient-to-r from-amber-500 to-yellow-500 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
-                <span>👑</span>
+            <button type="button" onclick="openUpgradeModal()" class="${pad} rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                <i data-lucide="crown" class="w-3.5 h-3.5"></i>
                 <span>Unlock with Pro</span>
             </button>
         </div>`;
     }
     const pad = compact ? "px-4 py-2" : "w-full sm:w-auto px-5 py-2.5";
-    const sampleNote = (!isUserLoggedIn())
-        ? `<span class="text-[10px] font-bold text-emerald-700 tracking-tight whitespace-nowrap text-center sm:text-right">✓ Free sample direct link</span>`
-        : "";
-    return `<div class="flex flex-col items-stretch sm:items-end gap-1">${sampleNote}<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="omni-apply-btn ${pad} rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+    return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="omni-apply-btn ${pad} rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
         <span>${externalLabel}</span>
         <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-    </a></div>`;
+    </a>`;
 };
 
 window.openProfileModal = function(contextReason = "") {
@@ -8556,38 +8549,38 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
     window._omniJobRegistry[ejJobId] = ejJobObj;
     const alreadySaved = userLoggedIn ? window.isJobSavedInKanban(ejJobObj) : false;
     const saveBtnClass = alreadySaved
-        ? "omni-save-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-        : "omni-save-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-white border border-transparent hover:border-slate-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap";
+        ? "omni-save-btn px-3 py-1.5 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+        : "omni-save-btn px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
     const saveBtnHtml = alreadySaved
-        ? `<span>✓</span><span>Saved</span>`
-        : `<span>🔖</span><span>Save</span>`;
+        ? `<i data-lucide="check" class="w-3.5 h-3.5 text-violet-700"></i><span>Saved</span>`
+        : `<i data-lucide="bookmark" class="w-3.5 h-3.5 text-slate-500"></i><span>Save</span>`;
 
     const isAuthLocked = Boolean(ej.is_auth_locked);
     const actionEl = isAuthLocked
         ? window.renderDirectApplyActionHtml({ isAuthLocked: true, isVipLocked: false, safeUrl: "#", compact: true })
-        : `<a href="${ejUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-white hover:bg-blue-600 text-blue-700 hover:text-white border border-blue-200 font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0 whitespace-nowrap">
+        : `<a href="${ejUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0 whitespace-nowrap shadow-xs">
                 <span>View on LinkedIn ↗</span>
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
            </a>`;
     return `
-        <div class="w-full p-4 rounded-2xl bg-slate-50/90 border border-slate-200/90 hover:border-blue-300 transition flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="w-full p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 transition flex flex-col md:flex-row md:items-center justify-between gap-3.5">
             <div class="min-w-0 space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-extrabold text-slate-900">${ejComp}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">LinkedIn (Unofficial)</span>
-                    <span class="text-[11px] text-slate-500">${ejDate}</span>
+                    <span class="text-[11px] font-medium text-slate-500">&bull; LinkedIn (Unofficial)</span>
+                    <span class="text-[11px] font-medium text-slate-400">&bull; ${ejDate}</span>
                 </div>
-                <h4 class="text-sm font-black text-slate-900">${ejRole}</h4>
-                <div class="text-xs text-slate-600">📍 ${ejLoc}</div>
+                <h4 class="text-sm font-bold text-slate-900">${ejRole}</h4>
+                <div class="text-xs text-slate-500">${ejLoc}</div>
             </div>
-            <div class="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-200/80 flex-wrap">
-                <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored STAR application pitch">
-                    <span>✨</span>
+            <div class="flex items-center justify-end gap-2 shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
+                <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored STAR application pitch">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-slate-500"></i>
                     <span>AI Pitch</span>
                 </button>
 
-                <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-blue-700 hover:bg-blue-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored Cover Letter">
-                    <span>✍️</span>
+                <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored Cover Letter">
+                    <i data-lucide="file-pen-line" class="w-3.5 h-3.5 text-slate-500"></i>
                     <span>Cover Letter</span>
                 </button>
 
@@ -8907,7 +8900,7 @@ window.renderOmniResults = function(result, query, append) {
         const matchPct = (typeof job.match_score === "number" && job.match_score > 0) ? Math.min(99, Math.max(50, Math.round(job.match_score))) : 0;
         // User requested: No need to show match percentage on blurred cards!
         const matchBadgeHtml = (!isBlurredVip && matchPct > 0)
-            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-violet-100 text-violet-900 border border-violet-200">🎯 ${matchPct}% Match</span>`
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${matchPct}% Match</span>`
             : "";
         const letter = window.escapeClean(displayComp.charAt(0).toUpperCase());
         const safeUrl = (job.url && /^(https?:\/\/)/i.test(job.url)) ? encodeURI(job.url) : "#";
@@ -8930,10 +8923,8 @@ window.renderOmniResults = function(result, query, append) {
 
         let applyActionHtml = "";
         if (isFreeJob) {
-            // Free slot: direct unblocked apply!
             let targetUrl = safeUrl;
             if (!targetUrl || targetUrl === "#" || targetUrl === "#signup-required") {
-                // If not an explicit URL, point directly to company official portal or verified boards
                 const cSlug = compName.toLowerCase().replace(/[^a-z0-9]/g, '');
                 if (portalProvider && portalProvider.toLowerCase().includes("lever")) {
                     targetUrl = `https://jobs.lever.co/${cSlug}`;
@@ -8946,22 +8937,21 @@ window.renderOmniResults = function(result, query, append) {
                 }
             }
             applyActionHtml = `
-                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
-                    <span>Apply Direct ↗</span>
+                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                    <span>Apply Direct</span>
+                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
                 </a>
             `;
         } else if (isBlurredVip) {
-            // Blurred VIP slot: prompts VIP sign up / upgrade
             applyActionHtml = `
                 <div class="flex flex-col items-end gap-1">
-                    <button type="button" onclick="event.stopPropagation(); window.openVipUpgradeAuth();" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-black text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
-                        <span>🔒</span>
+                    <button type="button" onclick="event.stopPropagation(); window.openVipUpgradeAuth();" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                         <span>VIP Members Only</span>
                     </button>
                 </div>
             `;
         } else {
-            // Standard authenticated rendering
             applyActionHtml = window.renderDirectApplyActionHtml({
                 isAuthLocked,
                 isVipLocked: isLocked,
@@ -8971,51 +8961,48 @@ window.renderOmniResults = function(result, query, append) {
         }
 
         const saveBtnClass = alreadySaved
-            ? "omni-save-btn px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-300 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap"
-            : "omni-save-btn px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-950 hover:bg-white border border-transparent hover:border-slate-200 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer whitespace-nowrap";
+            ? "omni-save-btn px-3 py-1.5 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            : "omni-save-btn px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
 
         const saveBtnHtml = alreadySaved
-            ? `<span>✓</span><span>Saved</span>`
-            : `<span>🔖</span><span>Save</span>`;
+            ? `<i data-lucide="check" class="w-3.5 h-3.5 text-violet-700"></i><span>Saved</span>`
+            : `<i data-lucide="bookmark" class="w-3.5 h-3.5 text-slate-500"></i><span>Save</span>`;
+
+        const dateInlineHtml = dateBadge.isJustNow
+            ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 just-now-blink"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Just Now</span></span>`
+            : `<span class="text-xs font-medium text-slate-400 whitespace-nowrap">${dateBadge.primary || dateBadge.primaryText || "Verified"}${(dateBadge.secondary || dateBadge.exactDateStr) ? " &bull; " + (dateBadge.secondary || dateBadge.exactDateStr) : ""}</span>`;
 
         if (isBlurredVip) {
             // Blurred VIP Card: UNBLURRED Company Name zone, BLURRED details, NO match percentage badge
             card.innerHTML = `
-                <!-- Left Zone: Sharp Company Avatar + Company Name Alone -->
                 <div class="flex items-start gap-3.5 min-w-0 flex-1">
-                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-xs">
+                    <div class="w-11 h-11 rounded-xl bg-slate-900 text-white font-bold text-base flex items-center justify-center shrink-0">
                         ${letter}
                     </div>
                     <div class="min-w-0 flex-1 space-y-1.5">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <h4 class="text-base sm:text-lg font-black text-slate-950 tracking-tight leading-tight group-hover:text-violet-700 transition flex items-center gap-1.5">
-                                <span>🏢</span>
-                                <span>${displayComp}</span>
+                            <h4 class="text-base font-extrabold text-slate-950 tracking-tight leading-tight group-hover:text-violet-700 transition">
+                                ${displayComp}
                             </h4>
-                            <span class="inline-flex items-center gap-1 text-[11px] font-bold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-full border border-violet-200">
-                                <span>✓</span>
-                                <span>Verified Corporate</span>
-                            </span>
+                            <span class="text-[11px] font-medium text-slate-500">Verified Corporate</span>
                         </div>
 
                         <!-- BLURRED Details Zone (Role, Package, Location) -->
                         <div class="filter blur-[4.5px] opacity-60 select-none pointer-events-none space-y-1">
-                            <div class="text-xs sm:text-sm font-bold text-slate-800 leading-snug flex items-baseline gap-1.5">
-                                <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Role:</span>
-                                <span>${roleName}</span>
+                            <div class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
+                                ${roleName}
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 font-semibold pt-0.5">
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/90 text-emerald-800 font-bold border border-emerald-200/70">💰 ${pkgDisplay}</span>
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 font-medium">
+                                <span class="font-semibold text-slate-700">${pkgDisplay}</span>
                                 <span class="text-slate-300">&bull;</span>
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200/80">📍 ${locName}</span>
+                                <span>${locName}</span>
                                 <span class="text-slate-300">&bull;</span>
-                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50/80 text-violet-800 font-bold border border-violet-200/60">${empType}</span>
+                                <span>${empType}</span>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- Right Zone: BLURRED actions + Sharp VIP lock button -->
                 <div class="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
                     <div class="flex items-center gap-1.5 filter blur-[3.5px] opacity-40 select-none pointer-events-none hidden sm:flex">
                         <span class="text-xs text-slate-400">Save</span>
@@ -9025,66 +9012,56 @@ window.renderOmniResults = function(result, query, append) {
                 </div>
             `;
         } else {
-            // Standard Unrestricted Card
+            // Standard Unrestricted Card (Clean 60-30-10 Hierarchy)
             card.innerHTML = `
-            <!-- Left Zone: Highlighted Company Name + Visible Role + Compact Metadata -->
             <div class="flex items-start gap-3.5 min-w-0 flex-1">
-                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black text-lg flex items-center justify-center shrink-0 shadow-xs">
+                <div class="w-11 h-11 rounded-xl bg-slate-900 text-white font-bold text-base flex items-center justify-center shrink-0">
                     ${letter}
                 </div>
-                <div class="min-w-0 flex-1 space-y-1.5">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <h4 class="text-base sm:text-lg font-black text-slate-950 tracking-tight leading-tight group-hover:text-violet-700 transition flex items-center gap-1.5">
-                            <span>🏢</span>
-                            <span>${displayComp}</span>
-                        </h4>
-                        ${matchBadgeHtml}
+                <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <h4 class="text-base font-extrabold text-slate-950 tracking-tight leading-tight">
+                                ${displayComp}
+                            </h4>
+                            ${matchBadgeHtml}
+                        </div>
+                        ${dateInlineHtml}
                     </div>
-                    <div class="text-xs sm:text-sm font-bold text-slate-800 leading-snug flex items-baseline gap-1.5">
-                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 shrink-0">Role:</span>
-                        <span>${roleName}</span>
+                    <div class="text-sm font-bold text-slate-900 leading-snug">
+                        ${roleName}
                     </div>
-                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 font-semibold pt-0.5">
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50/90 text-emerald-800 font-bold border border-emerald-200/70">💰 ${pkgDisplay}</span>
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 font-medium pt-0.5">
+                        <span class="font-semibold text-slate-800">${pkgDisplay}</span>
                         <span class="text-slate-300">&bull;</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-50 text-slate-700 border border-slate-200/80" title="${window.escapeClean(job.location || '')}">📍 ${locName}</span>
+                        <span title="${window.escapeClean(job.location || '')}">${locName}</span>
                         <span class="text-slate-300">&bull;</span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50/80 text-violet-800 font-bold border border-violet-200/60">${empType}</span>
+                        <span>${empType}</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Center Zone: Freshness, Blinking Just Now & Exact Date Badge -->
-            <div class="flex flex-col items-center justify-center gap-0.5 px-3.5 py-2 rounded-xl ${dateBadge.isJustNow ? 'bg-emerald-50/90 border border-emerald-300 text-emerald-950' : (dateBadge.isFresh ? 'bg-amber-50/80 border border-amber-200/80 text-amber-950' : 'bg-slate-50 border border-slate-200/80 text-slate-700')} shrink-0 text-center md:min-w-[148px]">
-                ${dateBadge.isJustNow
-                    ? `<span class="inline-flex items-center gap-1.5 text-xs font-black tracking-tight text-emerald-700 just-now-blink"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Just Now</span></span><span class="text-[9.5px] font-extrabold text-amber-800 leading-tight whitespace-nowrap">${dateBadge.secondary || dateBadge.exactDateStr || "Today"}</span>`
-                    : (dateBadge.isFresh
-                        ? `<span class="inline-flex items-center gap-1 text-xs font-black text-amber-800 tracking-tight"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span><span>${dateBadge.primary || dateBadge.primaryText || "Recent"}</span></span><span class="text-[9.5px] font-extrabold text-amber-700 leading-tight whitespace-nowrap">${dateBadge.secondary || dateBadge.exactDateStr || "Verified"}</span>`
-                        : `<span class="text-xs font-bold text-slate-800">${dateBadge.primary || dateBadge.primaryText || "Verified"}</span><span class="text-[9.5px] font-semibold text-slate-400 whitespace-nowrap">${dateBadge.secondary || dateBadge.exactDateStr || ""}</span>`
-                    )}
-            </div>
+            <!-- Right / Bottom Zone: Uniform Secondary Tools + Single Royal Indigo Primary CTA -->
+            <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored STAR application pitch">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-slate-500"></i>
+                        <span>AI Pitch</span>
+                    </button>
 
-            <!-- Right Zone: Actions (Direct Apply, AI Pitch, Save) -->
-            <div class="flex items-center justify-end gap-2 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
-                <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored STAR application pitch">
-                    <span>✨</span>
-                    <span>AI Pitch</span>
-                </button>
+                    <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored Cover Letter">
+                        <i data-lucide="file-pen-line" class="w-3.5 h-3.5 text-slate-500"></i>
+                        <span>Cover Letter</span>
+                    </button>
 
-                <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-violet-700 hover:bg-violet-50 text-[11px] font-bold flex items-center gap-1 transition cursor-pointer" title="Generate tailored Cover Letter">
-                    <span>✍️</span>
-                    <span>Cover Letter</span>
-                </button>
-
-                <button type="button" onclick="window.toggleOmniSaveJob(this, '${window.escapeClean(jobObj.id)}')" class="${saveBtnClass}" title="Save job to Kanban tracker">
-                    ${saveBtnHtml}
-                </button>
+                    <button type="button" onclick="window.toggleOmniSaveJob(this, '${window.escapeClean(jobObj.id)}')" class="${saveBtnClass}" title="Save job to Kanban tracker">
+                        ${saveBtnHtml}
+                    </button>
+                </div>
 
                 ${applyActionHtml}
             </div>
         `;
-
-        
         }
         gridEl.appendChild(card);
     });
@@ -9936,11 +9913,9 @@ window.applyQuickJobFilter = function(preset, clickedBtn) {
     document.querySelectorAll(".omni-quick-chip").forEach(btn => {
         const isFreeBtn = btn.getAttribute("data-quick-filter") === "free";
         if (btn === clickedBtn) {
-            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-950 text-white border border-slate-950 shadow-xs transition cursor-pointer flex items-center gap-1.5";
-        } else if (isFreeBtn) {
-            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
+            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white border border-slate-900 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
         } else {
-            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
+            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
         }
     });
 

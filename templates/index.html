@@ -875,58 +875,59 @@
                         Zero brokers &bull; Zero recruiter fees &bull; 100% direct company applications
                     </p>
 
-                    <!-- UNIFIED OMNI-SEARCH & RESUME BAR (APPLE MINIMALIST) -->
-                    <div id="omniSearchBarContainer" class="w-full max-w-3xl mx-auto mb-8">
-                        <div class="rounded-2xl p-1.5 sm:p-2 bg-white border border-slate-200/90 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2 transition-all duration-200 focus-within:border-slate-900 focus-within:ring-2 focus-within:ring-slate-900/5">
-                            <!-- Left: Search input for letters, skills, roles, packages -->
-                            <div class="flex items-center flex-1 min-w-0 px-3 py-1">
+                    <!-- UNIFIED OMNI-SEARCH & RESUME BAR (CLEAN HIERARCHY) -->
+                    <div id="omniSearchBarContainer" class="w-full max-w-3xl mx-auto mb-7 space-y-2.5">
+                        <!-- Distinct Search Input Box -->
+                        <div class="rounded-2xl p-1.5 bg-white border border-slate-300 shadow-xs flex items-center gap-2 transition-all duration-200 focus-within:border-violet-700 focus-within:ring-2 focus-within:ring-violet-700/15">
+                            <div class="flex items-center flex-1 min-w-0 pl-3 pr-1">
                                 <i data-lucide="search" class="w-4 h-4 text-slate-400 shrink-0"></i>
                                 <input type="text" id="omniSearchInput" oninput="handleOmniSearchInput(event)" onkeydown="if(event.key==='Enter'){event.preventDefault();submitOmniManualSearch();}" placeholder="Search role, tech stack, or city..." class="w-full bg-transparent px-3 py-2 text-sm sm:text-base text-slate-900 placeholder-slate-400 font-medium focus:outline-none" autocomplete="off" spellcheck="false">
-                                <button type="button" id="omniClearBtn" onclick="clearOmniSearch()" class="hidden p-1 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition cursor-pointer" aria-label="Clear search">
+                                <button type="button" id="omniClearBtn" onclick="clearOmniSearch()" class="hidden p-1.5 text-slate-400 hover:text-slate-600 rounded-full hover:bg-slate-100 transition cursor-pointer" aria-label="Clear search">
                                     <i data-lucide="x" class="w-3.5 h-3.5"></i>
                                 </button>
-                                <button type="button" id="omniSearchSubmitBtn" onclick="submitOmniManualSearch()" class="ml-1 p-2 rounded-xl bg-slate-950 hover:bg-slate-800 text-white font-bold transition cursor-pointer shrink-0 flex items-center justify-center shadow-2xs" title="Search Direct Jobs" aria-label="Search Direct Jobs">
-                                    <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-                                </button>
                             </div>
+                            <button type="button" id="omniSearchSubmitBtn" onclick="submitOmniManualSearch()" class="px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs sm:text-sm transition cursor-pointer shrink-0 flex items-center justify-center gap-1.5 shadow-2xs" title="Search Direct Jobs" aria-label="Search Direct Jobs">
+                                <span>Search</span>
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
 
-                            <!-- Right: Single 'Check With Your Resume' Action -->
-                            <div class="shrink-0 flex items-center justify-end px-1 pb-1 sm:pb-0">
-                                <button type="button" id="omniResumeUploadBtn" onclick="if(window.triggerOmniResumeUpload){window.triggerOmniResumeUpload();}else{document.getElementById('omniResumeFileInput')?.click();}" class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 sm:py-3 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs sm:text-sm shadow-xs transition cursor-pointer whitespace-nowrap">
-                                    <i data-lucide="file-text" class="w-4 h-4 text-slate-300"></i>
-                                    <span id="omniResumeUploadLabel">Check With Your Resume</span>
-                                </button>
-                                <input type="file" id="omniResumeFileInput" accept=".pdf,.docx,.txt" class="hidden" onchange="handleOmniResumeSelected(event)">
-                            </div>
+                        <!-- Secondary Action: Check With Your Resume (Clearly separated from search input) -->
+                        <div class="flex items-center justify-center">
+                            <button type="button" id="omniResumeUploadBtn" onclick="if(window.triggerOmniResumeUpload){window.triggerOmniResumeUpload();}else{document.getElementById('omniResumeFileInput')?.click();}" class="w-full sm:w-auto flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 font-bold text-xs sm:text-sm shadow-2xs transition cursor-pointer whitespace-nowrap">
+                                <i data-lucide="file-text" class="w-4 h-4 text-slate-500"></i>
+                                <span id="omniResumeUploadLabel">Check With Your Resume (PDF / DOCX)</span>
+                            </button>
+                            <input type="file" id="omniResumeFileInput" accept=".pdf,.docx,.txt" class="hidden" onchange="handleOmniResumeSelected(event)">
                         </div>
                     </div>
 
-                    <!-- QUICK ROLE & REGION CHIPS (1-tap mobile discovery without needing a PDF resume) -->
-                    <div id="omniQuickFilterChips" class="w-full max-w-4xl mx-auto -mt-3 mb-7 flex flex-wrap items-center justify-center gap-2 px-1" role="group" aria-label="Quick job filters">
-                        <button type="button" data-quick-filter="all" onclick="applyQuickJobFilter('all', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-extrabold bg-slate-950 text-white border border-slate-950 shadow-xs transition cursor-pointer flex items-center gap-1.5">
+                    <!-- QUICK ROLE & REGION CHIPS (Neutral Discovery Controls) -->
+                    <div id="omniQuickFilterChips" class="w-full max-w-4xl mx-auto -mt-2 mb-7 flex flex-wrap items-center justify-center gap-2 px-1" role="group" aria-label="Quick job filters">
+                        <button type="button" data-quick-filter="all" onclick="applyQuickJobFilter('all', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white border border-slate-900 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
                             <span>All Roles</span>
                         </button>
-                        <button type="button" data-quick-filter="india" onclick="applyQuickJobFilter('india', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-rose-500"></i>
+                        <button type="button" data-quick-filter="india" onclick="applyQuickJobFilter('india', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400"></i>
                             <span>India Tech Hubs</span>
                         </button>
-                        <button type="button" data-quick-filter="software" onclick="applyQuickJobFilter('software', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                            <i data-lucide="code" class="w-3.5 h-3.5 text-blue-500"></i>
+                        <button type="button" data-quick-filter="software" onclick="applyQuickJobFilter('software', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="code" class="w-3.5 h-3.5 text-slate-400"></i>
                             <span>Software &amp; Tech</span>
                         </button>
-                        <button type="button" data-quick-filter="ai" onclick="applyQuickJobFilter('ai', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                            <i data-lucide="cpu" class="w-3.5 h-3.5 text-violet-500"></i>
+                        <button type="button" data-quick-filter="ai" onclick="applyQuickJobFilter('ai', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="cpu" class="w-3.5 h-3.5 text-slate-400"></i>
                             <span>AI &amp; Data</span>
                         </button>
-                        <button type="button" data-quick-filter="intern" onclick="applyQuickJobFilter('intern', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                            <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-amber-500"></i>
+                        <button type="button" data-quick-filter="intern" onclick="applyQuickJobFilter('intern', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="graduation-cap" class="w-3.5 h-3.5 text-slate-400"></i>
                             <span>Freshers &amp; Interns</span>
                         </button>
-                        <button type="button" data-quick-filter="remote" onclick="applyQuickJobFilter('remote', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-white/95 hover:bg-violet-50 text-slate-800 hover:text-violet-900 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
-                            <i data-lucide="globe" class="w-3.5 h-3.5 text-emerald-500"></i>
+                        <button type="button" data-quick-filter="remote" onclick="applyQuickJobFilter('remote', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="globe" class="w-3.5 h-3.5 text-slate-400"></i>
                             <span>Remote</span>
                         </button>
-                        </div>
+                    </div>
 
                     <!-- ACTIVE RESUME PROFILE BAR (Full-width compact horizontal strip aligned to results container) -->
                     <div id="omniActiveResumeCard" class="hidden w-full max-w-5xl mx-auto mb-5 rounded-2xl bg-white/95 border border-violet-200/90 shadow-md shadow-violet-500/5 px-4 py-3.5 sm:px-5 sm:py-4 text-left backdrop-blur-md">
@@ -974,41 +975,41 @@
                     <div id="omniSearchResultsContainer" class="hidden w-full max-w-5xl mx-auto mb-10">
                         <!-- Feed Header & Export/Sort/Refresh Actions -->
                         <div class="flex items-center justify-between gap-3 mb-4 flex-wrap px-1">
-                            <div class="flex items-center gap-2">
-                                <span class="relative flex h-2.5 w-2.5 shrink-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="relative flex h-2 w-2 shrink-0">
                                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                                    <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                                 </span>
                                 <span id="omniResultsHeaderTitle" class="text-xs sm:text-sm font-black text-slate-900">Direct Corporate Openings</span>
-                                <span id="omniResultsCountBadge" class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2.5 py-0.5 rounded-full">Streaming live</span>
+                                <span id="omniResultsCountBadge" class="text-[11px] font-semibold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">Streaming live</span>
                             </div>
 
-                            <!-- Discovery Actions Bar (Refresh, Location Filter, Export & Sort) -->
+                            <!-- Discovery Actions Bar (Unified Neutral Controls) -->
                             <div id="omniResumeActionBar" class="flex items-center gap-2 flex-wrap">
-                                <button type="button" onclick="openSuperOnboarding(1)" class="px-3 py-1.5 rounded-xl bg-violet-50 hover:bg-violet-100 text-violet-900 border border-violet-200 font-bold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5" title="Adjust your onboarding preferences">
-                                    <span>✏️</span>
+                                <button type="button" onclick="openSuperOnboarding(1)" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5" title="Adjust your onboarding preferences">
+                                    <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-slate-500"></i>
                                     <span class="hidden sm:inline">Edit</span> Preferences
                                 </button>
-                                <button type="button" id="omniFeedRefreshBtn" onclick="refreshOmniLiveFeed(this)" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-200 font-bold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5 active:scale-95" title="Refresh to check for newly posted Just Now openings">
-                                    <span class="refresh-spin-icon">↻</span>
+                                <button type="button" id="omniFeedRefreshBtn" onclick="refreshOmniLiveFeed(this)" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-2xs transition cursor-pointer flex items-center gap-1.5 active:scale-95" title="Refresh to check for newly posted Just Now openings">
+                                    <span class="refresh-spin-icon text-slate-500">↻</span>
                                     <span>Refresh</span>
                                 </button>
                                 <!-- Location Filter Dropdown -->
                                 <div class="relative">
-                                    <select id="omniLocationSelect" onchange="setOmniLocationFilter(this.value)" class="pl-3 pr-7 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs shadow-2xs transition cursor-pointer appearance-none focus:border-violet-400 focus:outline-hidden">
-                                        <option value="all" selected>📍 All Locations</option>
-                                        <option value="bengaluru">🏢 Bengaluru (IT Hub)</option>
-                                        <option value="hyderabad">🏢 Hyderabad</option>
-                                        <option value="pune">🏢 Pune</option>
-                                        <option value="delhi">🏢 Delhi NCR</option>
-                                        <option value="mumbai">🏢 Mumbai</option>
-                                        <option value="chennai">🏢 Chennai</option>
-                                        <option value="remote">🌐 Remote</option>
+                                    <select id="omniLocationSelect" onchange="setOmniLocationFilter(this.value)" class="pl-3 pr-7 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-2xs transition cursor-pointer appearance-none focus:border-violet-700 focus:outline-hidden">
+                                        <option value="all" selected>All Locations</option>
+                                        <option value="bengaluru">Bengaluru (IT Hub)</option>
+                                        <option value="hyderabad">Hyderabad</option>
+                                        <option value="pune">Pune</option>
+                                        <option value="delhi">Delhi NCR</option>
+                                        <option value="mumbai">Mumbai</option>
+                                        <option value="chennai">Chennai</option>
+                                        <option value="remote">Remote</option>
                                     </select>
                                     <span class="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</span>
                                 </div>
                                 <div class="relative">
-                                    <select id="omniSortSelect" onchange="setOmniSortMode(this.value)" class="pl-3 pr-7 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 font-bold text-xs shadow-2xs transition cursor-pointer appearance-none focus:border-violet-400 focus:outline-hidden">
+                                    <select id="omniSortSelect" onchange="setOmniSortMode(this.value)" class="pl-3 pr-7 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-2xs transition cursor-pointer appearance-none focus:border-violet-700 focus:outline-hidden">
                                         <option value="best_match" selected>Sort: Best Match</option>
                                         <option value="latest">Sort: Latest First</option>
                                         <option value="oldest">Sort: Oldest First</option>
@@ -1018,12 +1019,12 @@
                                     </select>
                                     <span class="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</span>
                                 </div>
-                                <button type="button" onclick="exportOmniResults('csv')" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold text-xs shadow-2xs transition cursor-pointer items-center gap-1.5">
-                                    <span>📊</span>
+                                <button type="button" onclick="exportOmniResults('csv')" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-2xs transition cursor-pointer items-center gap-1.5">
+                                    <i data-lucide="sheet" class="w-3.5 h-3.5 text-slate-500"></i>
                                     <span>Export Sheet</span>
                                 </button>
-                                <button type="button" onclick="exportOmniResults('pdf')" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-800 border border-rose-200 font-bold text-xs shadow-2xs transition cursor-pointer items-center gap-1.5">
-                                    <span>📄</span>
+                                <button type="button" onclick="exportOmniResults('pdf')" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs shadow-2xs transition cursor-pointer items-center gap-1.5">
+                                    <i data-lucide="file-down" class="w-3.5 h-3.5 text-slate-500"></i>
                                     <span>Export PDF</span>
                                 </button>
                             </div>
@@ -3397,7 +3398,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261130_v35_pro_plan_differentiation_enforced"></script>
+    <script src="/static/app.js?v=20261201_v36_royal_indigo_ui_hierarchy"></script>
     <script>
         lucide.createIcons();
     </script>
