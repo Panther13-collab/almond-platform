@@ -8531,7 +8531,7 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
                 <div class="min-w-0 space-y-1.5 flex-1">
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition">🏢 ${ejComp}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">LinkedIn (Unofficial)</span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">Also on LinkedIn</span>
                     </div>
                     <div class="filter blur-[4.5px] opacity-60 select-none pointer-events-none space-y-0.5">
                         <h4 class="text-sm font-black text-slate-900">${ejRole}</h4>
@@ -8581,7 +8581,7 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
             <div class="min-w-0 space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-extrabold text-slate-900">${ejComp}</span>
-                    <span class="text-[11px] font-medium text-slate-500">&bull; LinkedIn (Unofficial)</span>
+                    <span class="text-[11px] font-medium text-slate-500">&bull; Also on LinkedIn</span>
                     <span class="text-[11px] font-medium text-slate-400">&bull; ${ejDate}</span>
                 </div>
                 <h4 class="text-sm font-bold text-slate-900">${ejRole}</h4>
@@ -9160,16 +9160,15 @@ window.renderOmniResults = function(result, query, append) {
             extSection.innerHTML = `
                 <div class="px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-100/90 border border-slate-200/90 flex items-center justify-between gap-2.5 text-slate-700 shadow-2xs">
                     <div class="flex items-center gap-2 min-w-0">
-                        <span class="px-2 py-0.5 rounded-md bg-blue-600 text-white text-[10px] font-black uppercase tracking-wider shrink-0 flex items-center gap-1">
-                            <span>in</span>
-                            <span>LinkedIn</span>
+                        <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white text-[10px] font-bold uppercase tracking-wider shrink-0 flex items-center gap-1">
+                            <span>Also on LinkedIn</span>
                         </span>
-                        <p class="text-[11px] sm:text-xs text-slate-700 truncate sm:whitespace-normal font-semibold">
-                            <strong class="text-slate-950 font-black">Public Openings Below:</strong> Sourced directly from public LinkedIn posts (third-party external feeds).
+                        <p class="text-[11px] sm:text-xs text-slate-600 truncate sm:whitespace-normal font-medium">
+                            Third-party public job posts — separate from our direct company career pages above.
                         </p>
                     </div>
-                    <span class="hidden md:inline-flex items-center text-[10px] font-bold text-slate-500 shrink-0">
-                        External Portal Links
+                    <span class="hidden md:inline-flex items-center text-[10px] font-semibold text-slate-500 shrink-0">
+                        External Public Posts
                     </span>
                 </div>
                 <div id="omniExternalJobsList" class="flex flex-col gap-3">

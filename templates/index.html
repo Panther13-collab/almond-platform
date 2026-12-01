@@ -2792,6 +2792,19 @@
                                 <p class="text-[11px] text-emerald-400 font-medium mt-0.5" id="proCheckoutSavingsNote">Save 35% vs monthly plan</p>
                             </div>
 
+                            <!-- Why Pro Value Box -->
+                            <div class="p-3.5 rounded-xl bg-white/5 border border-white/10 space-y-2 text-xs">
+                                <div class="text-[11px] font-bold uppercase tracking-wider text-violet-300">Why Pro?</div>
+                                <ul class="space-y-1 text-zinc-200">
+                                    <li class="flex items-start gap-2"><span class="text-emerald-400 shrink-0">✓</span><span>Newest jobs (today to 4 days) unlocked</span></li>
+                                    <li class="flex items-start gap-2"><span class="text-emerald-400 shrink-0">✓</span><span>Day-0 direct company career links</span></li>
+                                    <li class="flex items-start gap-2"><span class="text-emerald-400 shrink-0">✓</span><span>Unlimited interview pitches and cover letters</span></li>
+                                </ul>
+                                <p class="text-[11px] text-zinc-300 pt-1.5 border-t border-white/10 italic">
+                                    Some consultancies take part of your pay. Almond Jobs never takes a cut.
+                                </p>
+                            </div>
+
                             <button type="button" id="proTierCheckoutBtn" onclick="executeVipPassCheckout()" class="w-full py-2.5 px-5 rounded-lg bg-white hover:bg-zinc-200 active:scale-[0.99] text-slate-950 font-bold text-xs sm:text-sm tracking-tight shadow-sm flex items-center justify-center gap-1.5 cursor-pointer transition">
                                 <span>Start Pro now &mdash; </span>
                                 <span id="proCheckoutPriceLabel">&#8377;466/mo</span>
@@ -3337,7 +3350,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261201_v40_stage4_gate_masking_signup"></script>
+    <script src="/static/app.js?v=20261201_v41_stage5_linkedin_relabel_pro_copy"></script>
     <script>
         lucide.createIcons();
     </script>
