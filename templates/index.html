@@ -1556,23 +1556,29 @@
                 <img src="/static/logo.png" alt="Almond Logo" class="w-6 h-6 object-contain">
                 <span class="font-extrabold text-slate-950 text-sm tracking-tight">Almond Jobs</span>
             </div>
-            <!-- Minimalist Progress Indicators -->
-            <div class="flex items-center gap-2">
-                <span id="onboardStepDot0" class="w-7 h-1 rounded-full bg-slate-950 transition-all duration-300"></span>
-                <span id="onboardStepDot1" class="w-7 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
-                <span id="onboardStepDot2" class="w-7 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
-                <span id="onboardStepDot3" class="w-7 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
+            <!-- Minimalist Progress Indicators (5 steps: Intro + 4 single-question screens) -->
+            <div class="flex items-center gap-1.5">
+                <span id="onboardStepDot0" class="w-6 h-1 rounded-full bg-violet-700 transition-all duration-300"></span>
+                <span id="onboardStepDot1" class="w-6 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
+                <span id="onboardStepDot2" class="w-6 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
+                <span id="onboardStepDot3" class="w-6 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
+                <span id="onboardStepDot4" class="w-6 h-1 rounded-full bg-slate-200 transition-all duration-300"></span>
             </div>
-            <button type="button" onclick="closeSuperOnboarding()" class="text-xs font-semibold text-slate-400 hover:text-slate-900 transition flex items-center gap-1 cursor-pointer">
-                <span>Exit to jobs</span>
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </button>
+            <div class="flex items-center gap-3">
+                <button type="button" id="onboardSkipBtn" onclick="skipOnboardingToResults()" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-900 transition cursor-pointer">
+                    Skip
+                </button>
+                <button type="button" id="onboardExitBtn" onclick="closeSuperOnboarding()" class="text-xs font-semibold text-slate-400 hover:text-slate-900 transition flex items-center gap-1 cursor-pointer">
+                    <span>Exit to jobs</span>
+                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                </button>
+            </div>
         </header>
 
         <!-- Central Stage (Bezel-less & Expansive) -->
         <main class="w-full max-w-2xl mx-auto flex-1 flex flex-col justify-center py-6 sm:py-10">
 
-            <!-- LEVEL 0: INTRO -->
+            <!-- STEP 0: WELCOME INTRO -->
             <div id="onboardStep0" class="onboard-step-card space-y-6 text-center sm:text-left">
                 <div class="space-y-3">
                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 tracking-wide">
@@ -1582,59 +1588,51 @@
                         Your direct pass to company career pages.
                     </h1>
                     <p class="text-base sm:text-lg font-medium text-slate-600">
-                        No brokers. No expired posts. No consultancy.
+                        Skip crowded job boards and apply directly where companies hire.
                     </p>
                 </div>
-                <div class="pt-2">
-                    <button type="button" onclick="goToOnboardStep(1)" class="w-full sm:w-auto px-8 py-4 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm flex items-center justify-center gap-2 cursor-pointer">
-                        <span>Start Calibration</span>
+                <div class="pt-2 space-y-4">
+                    <button type="button" onclick="goToOnboardStep(1)" class="w-full sm:w-auto px-8 py-4 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-sm transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm flex items-center justify-center gap-2 cursor-pointer">
+                        <span>Find my jobs (30 sec)</span>
                         <i data-lucide="arrow-right" class="w-4 h-4"></i>
                     </button>
+                    <div class="space-y-1.5 text-xs sm:text-sm font-medium text-slate-600 text-left inline-block sm:block">
+                        <div class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span><span>No consultancies asking for your salary</span></div>
+                        <div class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span><span>Apply on the company's own career page</span></div>
+                        <div class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span><span>See new openings before the crowd</span></div>
+                    </div>
                 </div>
             </div>
 
-            <!-- LEVEL 1: TARGET PACKAGE -->
+            <!-- STEP 1: TARGET ROLE (Easiest question first, NO pre-selection) -->
             <div id="onboardStep1" class="onboard-step-card hidden space-y-6">
                 <div class="space-y-2 text-center sm:text-left">
+                    <span class="text-xs font-bold uppercase tracking-wider text-violet-700">Step 1 of 4</span>
                     <h2 class="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
-                        What is your target package?
+                        What role are you looking for?
                     </h2>
                     <p class="text-sm sm:text-base font-medium text-slate-600">
-                        We filter roles matching your salary expectation across the world &bull; No brokers &bull; No expired posts &bull; No consultancy.
+                        Type your target job title or pick a popular role below.
                     </p>
                 </div>
 
-                <!-- 4 Clean Apple Ceramic Cards -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    <button type="button" onclick="setOnboardPackage(8, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
-                        <span class="text-base font-black text-slate-950 block">6 – 12 LPA</span>
-                        <span class="text-xs text-slate-500 font-medium block mt-0.5">High-Growth Tech Startups</span>
-                    </button>
-                    <button type="button" onclick="setOnboardPackage(18, this)" class="onboard-pkg-card p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs">
-                        <span class="text-base font-black text-white block">12 – 25 LPA</span>
-                        <span class="text-xs text-slate-300 font-medium block mt-0.5">Mid-Senior Product Engineering</span>
-                    </button>
-                    <button type="button" onclick="setOnboardPackage(30, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
-                        <span class="text-base font-black text-slate-950 block">25 – 45 LPA</span>
-                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Staff &amp; Technical Leads</span>
-                    </button>
-                    <button type="button" onclick="setOnboardPackage(50, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
-                        <span class="text-base font-black text-slate-950 block">45+ LPA / Global</span>
-                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Principal &amp; Leadership Bands</span>
-                    </button>
-                </div>
-
-                <!-- Minimalist Range Slider -->
-                <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2.5">
-                    <div class="flex items-center justify-between text-xs">
-                        <span class="text-slate-500 font-semibold">Custom Minimum Threshold:</span>
-                        <span id="onboardPackageDisplay" class="font-extrabold text-slate-950 text-sm">₹ 18 LPA Minimum</span>
+                <div class="space-y-3">
+                    <div class="relative">
+                        <i data-lucide="briefcase" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                        <input type="text" id="onboardRoleInput" autocomplete="off" placeholder="e.g. Software Engineer, Data Analyst, Product Manager..." value="" oninput="handleOnboardRoleInput(this.value)" onfocus="handleOnboardRoleInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();closeOnboardRoleDropdown();validateAndGoToStep2();}" class="w-full pl-10 pr-4 py-3.5 rounded-xl bg-white border border-slate-300 focus:border-violet-700 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                        <div id="onboardRoleDropdown" class="hidden mt-1.5 max-h-40 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-lg divide-y divide-slate-100 text-left"></div>
+                        <div id="onboardRoleWarning" class="hidden mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 flex items-center gap-2 text-left animate-in fade-in duration-200">
+                            <span>⚠️</span>
+                            <span>Please enter or select your target role to continue.</span>
+                        </div>
                     </div>
-                    <input type="range" id="onboardPackageSlider" min="3" max="80" value="18" step="1" oninput="updateOnboardPackageSlider(this.value)" class="w-full accent-slate-950 cursor-pointer">
-                    <div class="flex justify-between text-[11px] font-semibold text-slate-400">
-                        <span>₹ 3 LPA</span>
-                        <span>₹ 40 LPA</span>
-                        <span>₹ 80+ LPA / Global</span>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button type="button" onclick="setOnboardRoleQuick('Software Engineer')" class="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition cursor-pointer">Software Engineer</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Backend Developer')" class="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition cursor-pointer">Backend Developer</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Frontend Developer')" class="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition cursor-pointer">Frontend Developer</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Data Analyst')" class="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition cursor-pointer">Data Analyst</button>
+                        <button type="button" onclick="setOnboardRoleQuick('AI / ML Engineer')" class="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition cursor-pointer">AI / ML Engineer</button>
+                        <button type="button" onclick="setOnboardRoleQuick('Product Manager')" class="text-xs font-semibold px-3.5 py-1.5 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 transition cursor-pointer">Product Manager</button>
                     </div>
                 </div>
 
@@ -1642,199 +1640,99 @@
                     <button type="button" onclick="goToOnboardStep(0)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
                         &larr; Back
                     </button>
-                    <button type="button" onclick="goToOnboardStep(2)" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-1.5">
+                    <button type="button" onclick="validateAndGoToStep2()" class="px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer flex items-center gap-1.5">
                         <span>Continue &rarr;</span>
                     </button>
                 </div>
             </div>
 
-            <!-- LEVEL 2: PREFERRED LOCATION (SELECT 2 OR MORE) -->
-            <div id="onboardStep2" class="onboard-step-card hidden space-y-5">
+            <!-- STEP 2: EXPERIENCE LEVEL (One question, NO pre-selection) -->
+            <div id="onboardStep2" class="onboard-step-card hidden space-y-6">
                 <div class="space-y-2 text-center sm:text-left">
+                    <span class="text-xs font-bold uppercase tracking-wider text-violet-700">Step 2 of 4</span>
                     <h2 class="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
-                        Where would you like to work?
+                        How much experience do you have?
                     </h2>
                     <p class="text-sm sm:text-base font-medium text-slate-600">
-                        Select two or more locations.
+                        So we only show roles matching your seniority level.
                     </p>
                 </div>
 
-                <!-- Custom Search & Live Global Autocomplete (A-Z) -->
-                <div class="relative">
-                    <div class="flex items-center gap-2">
-                        <div class="relative flex-1">
-                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-                            <input type="text" id="onboardLocationInput" autocomplete="off" placeholder="Type any city or country (e.g. America, Bangalore, Dublin...)" oninput="handleOnboardLocationInput(this.value)" onfocus="handleOnboardLocationInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();addOnboardLocationFromInput();}" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
-                        </div>
-                        <button type="button" onclick="addOnboardLocationFromInput()" class="px-5 py-3 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-bold text-xs transition cursor-pointer shrink-0">
-                            + Add
-                        </button>
-                    </div>
-                    <!-- Live Global Autocomplete Dropdown (A-Z) -->
-                    <div id="onboardLocationDropdown" class="hidden absolute top-full left-0 right-0 mt-1.5 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl z-50 divide-y divide-slate-100 text-left"></div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <button type="button" onclick="setOnboardExperience('0', this)" class="onboard-exp-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">0 Years (Fresher / New Grad)</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Internships, entry-level &amp; graduate roles</span>
+                    </button>
+                    <button type="button" onclick="setOnboardExperience('1-3', this)" class="onboard-exp-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">1 – 3 Years</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Junior &amp; early-career roles</span>
+                    </button>
+                    <button type="button" onclick="setOnboardExperience('3-5', this)" class="onboard-exp-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">3 – 5 Years</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Mid-level individual contributor</span>
+                    </button>
+                    <button type="button" onclick="setOnboardExperience('5+', this)" class="onboard-exp-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">5+ Years</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Senior, Staff &amp; Lead roles</span>
+                    </button>
                 </div>
 
-                <!-- 7 Featured World & India Cities + Remote -->
-                <div class="space-y-2">
-                    <span class="text-xs font-bold text-slate-500 block">Featured Cities (Tap to select):</span>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" onclick="toggleOnboardLocationQuick('bangalore')" data-loc-quick="bangalore" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🏢 Bangalore
-                        </button>
-                        <button type="button" onclick="toggleOnboardLocationQuick('hyderabad')" data-loc-quick="hyderabad" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🏢 Hyderabad
-                        </button>
-                        <button type="button" onclick="toggleOnboardLocationQuick('chennai')" data-loc-quick="chennai" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🏢 Chennai
-                        </button>
-                        <button type="button" onclick="toggleOnboardLocationQuick('austin')" data-loc-quick="austin" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🏢 Austin
-                        </button>
-                        <button type="button" onclick="toggleOnboardLocationQuick('sydney')" data-loc-quick="sydney" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🏢 Sydney
-                        </button>
-                        <button type="button" onclick="toggleOnboardLocationQuick('dublin')" data-loc-quick="dublin" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🏢 Dublin
-                        </button>
-                        <button type="button" onclick="toggleOnboardLocationQuick('germany')" data-loc-quick="germany" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🌍 Germany
-                        </button>
-                        <button type="button" onclick="toggleOnboardLocationQuick('remote')" data-loc-quick="remote" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">
-                            🌐 Remote
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Selected Locations Area -->
-                <div class="space-y-1.5 pt-1">
-                    <div class="flex items-center justify-between text-xs font-bold text-slate-500">
-                        <span>Selected Locations:</span>
-                        <span id="onboardSelectedCount" class="text-slate-900 font-extrabold">2 locations selected</span>
-                    </div>
-                    <div id="onboardSelectedTags" class="flex flex-wrap gap-1.5 min-h-[44px] p-2.5 rounded-2xl bg-white border border-slate-200 shadow-2xs">
-                        <!-- Populated dynamically -->
-                    </div>
-                    <div id="onboardLocMinWarning" class="hidden text-xs font-semibold text-rose-600">
-                        Please select at least 2 locations to continue.
-                    </div>
+                <div id="onboardExpWarning" class="hidden p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 flex items-center gap-2 text-left">
+                    <span>⚠️</span>
+                    <span>Please select your experience level to continue.</span>
                 </div>
 
                 <div class="flex items-center justify-between gap-3 pt-2">
                     <button type="button" onclick="goToOnboardStep(1)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
                         &larr; Back
                     </button>
-                    <button type="button" id="onboardLocationNextBtn" onclick="validateAndGoToStep3()" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-1.5">
+                    <button type="button" onclick="validateAndGoToStep3()" class="px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer flex items-center gap-1.5">
                         <span>Continue &rarr;</span>
                     </button>
                 </div>
             </div>
 
-            <!-- LEVEL 3: EMPLOYMENT STATUS (EMPLOYED, UNEMPLOYED, IMMEDIATE, FRESHER) -->
+            <!-- STEP 3: TARGET PACKAGE (Fresher-friendly tiers, NO pre-selection) -->
             <div id="onboardStep3" class="onboard-step-card hidden space-y-6">
                 <div class="space-y-2 text-center sm:text-left">
+                    <span class="text-xs font-bold uppercase tracking-wider text-violet-700">Step 3 of 4</span>
                     <h2 class="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
-                        What is your current status?
+                        What is your target package?
                     </h2>
                     <p class="text-sm sm:text-base font-medium text-slate-600">
-                        Select your employment situation and target role.
+                        Optional — pick a range or skip to see all salary bands.
                     </p>
                 </div>
 
-                <!-- 4 Options -->
-                <div class="grid grid-cols-2 gap-3 pt-1">
-                    <button type="button" onclick="setOnboardStatus('employed', this)" class="onboard-status-btn p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs">
-                        <span class="text-lg block mb-1">💼</span>
-                        <span class="text-sm font-extrabold block">Employed</span>
-                        <span class="text-xs text-slate-300 font-medium block mt-0.5">Notice period or exploring</span>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <button type="button" onclick="setOnboardPackage(3, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">3 – 6 LPA</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Entry-Level &amp; Freshers</span>
                     </button>
-                    <button type="button" onclick="setOnboardStatus('unemployed', this)" class="onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
-                        <span class="text-lg block mb-1">⏳</span>
-                        <span class="text-sm font-extrabold text-slate-900 block">Unemployed</span>
-                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Seeking next opportunity</span>
+                    <button type="button" onclick="setOnboardPackage(6, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">6 – 12 LPA</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Early Career &amp; Startups</span>
                     </button>
-                    <button type="button" onclick="setOnboardStatus('immediate', this)" class="onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
-                        <span class="text-lg block mb-1">⚡</span>
-                        <span class="text-sm font-extrabold text-slate-900 block">Immediate Joiner</span>
-                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Available in 0 – 15 days</span>
+                    <button type="button" onclick="setOnboardPackage(12, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">12 – 25 LPA</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Mid-Level Product Roles</span>
                     </button>
-                    <button type="button" onclick="setOnboardStatus('fresher', this)" class="onboard-status-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs">
-                        <span class="text-lg block mb-1">🎓</span>
-                        <span class="text-sm font-extrabold text-slate-900 block">Fresher</span>
-                        <span class="text-xs text-slate-500 font-medium block mt-0.5">College student / graduate</span>
+                    <button type="button" onclick="setOnboardPackage(25, this)" class="onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs">
+                        <span class="text-base font-black text-slate-950 block">25+ LPA / Global</span>
+                        <span class="text-xs text-slate-500 font-medium block mt-0.5">Senior &amp; Leadership Bands</span>
                     </button>
                 </div>
 
-                
-                <!-- Experience Level Selector (0 Years / Fresher, 1-3 Years, 3-5 Years, 5+ Years) -->
-                <div class="space-y-2 pt-1">
-                    <label class="block text-xs font-bold text-slate-700">How much experience do you have?</label>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button type="button" onclick="setOnboardExperience('0', this)" class="onboard-exp-btn p-3 rounded-xl bg-slate-950 text-white border border-slate-950 text-center transition cursor-pointer shadow-xs">
-                            <span class="text-base block mb-0.5">🌱</span>
-                            <span class="text-xs font-extrabold text-white block">0 Years</span>
-                            <span class="text-[10px] text-slate-300 font-medium block">Fresher</span>
-                        </button>
-                        <button type="button" onclick="setOnboardExperience('1-3', this)" class="onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
-                            <span class="text-base block mb-0.5">🚀</span>
-                            <span class="text-xs font-extrabold text-slate-900 block">1 - 3 Years</span>
-                            <span class="text-[10px] text-slate-500 font-medium block">Junior</span>
-                        </button>
-                        <button type="button" onclick="setOnboardExperience('3-5', this)" class="onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
-                            <span class="text-base block mb-0.5">⭐</span>
-                            <span class="text-xs font-extrabold text-slate-900 block">3 - 5 Years</span>
-                            <span class="text-[10px] text-slate-500 font-medium block">3+ Mid-level</span>
-                        </button>
-                        <button type="button" onclick="setOnboardExperience('5+', this)" class="onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
-                            <span class="text-base block mb-0.5">👑</span>
-                            <span class="text-xs font-extrabold text-slate-900 block">5+ Years</span>
-                            <span class="text-[10px] text-slate-500 font-medium block">Senior / Lead</span>
-                        </button>
+                <div class="p-4 rounded-2xl bg-white border border-slate-200/90 shadow-2xs space-y-2.5">
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="text-slate-500 font-semibold">Custom Minimum Threshold:</span>
+                        <span id="onboardPackageDisplay" class="font-extrabold text-slate-950 text-sm">Any Package</span>
                     </div>
-                </div>
-
-                <!-- Desired Role Input with Clean Watermark & Live Autocomplete (A-Z) -->
-                <div class="space-y-2">
-                    <label class="block text-xs font-bold text-slate-700">What role are you targeting?</label>
-                    <div class="relative">
-                        <i data-lucide="briefcase" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
-                        <input type="text" id="onboardRoleInput" autocomplete="off" placeholder="e.g. Software Engineer, DevOps, Product Manager..." value="" oninput="handleOnboardRoleInput(this.value)" onfocus="handleOnboardRoleInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();closeOnboardRoleDropdown();}" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-200 focus:border-slate-950 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
-                        <!-- Live Role Autocomplete Dropdown (A-Z) -->
-                        <div id="onboardRoleDropdown" class="hidden absolute top-full left-0 right-0 mt-1.5 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl z-50 divide-y divide-slate-100 text-left"></div>
-                        <div id="onboardRoleWarning" class="hidden mt-2 p-2.5 rounded-xl bg-red-50 border border-red-200 text-xs font-bold text-red-700 flex items-center gap-2 text-left animate-in fade-in duration-200">
-                            <span>⚠️</span>
-                            <span>Please enter or select your target role (e.g. Software Engineer, DevOps, Product Manager) to continue.</span>
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap gap-1.5 pt-0.5">
-                        <button type="button" onclick="setOnboardRoleQuick('Software Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Software Engineer</button>
-                        <button type="button" onclick="setOnboardRoleQuick('DevOps Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">DevOps</button>
-                        <button type="button" onclick="setOnboardRoleQuick('Backend Developer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Backend</button>
-                        <button type="button" onclick="setOnboardRoleQuick('Frontend Developer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Frontend</button>
-                        <button type="button" onclick="setOnboardRoleQuick('AI / ML Engineer')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">AI &bull; ML</button>
-                        <button type="button" onclick="setOnboardRoleQuick('Product Manager')" class="text-xs font-semibold px-3 py-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Product Manager</button>
-                    </div>
-                </div>
-
-                <!-- Preferred Work Arrangement (Full-Time, Remote, Hybrid, Part-Time) -->
-                <div class="space-y-2 pt-1">
-                    <label class="block text-xs font-bold text-slate-700">Preferred Work Arrangement</label>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        <button type="button" onclick="setOnboardArrangement('Full-Time', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-slate-950 text-white border border-slate-950 text-center transition cursor-pointer shadow-xs">
-                            <span class="text-base block mb-0.5">🏢</span>
-                            <span class="text-xs font-extrabold block">Full-Time</span>
-                        </button>
-                        <button type="button" onclick="setOnboardArrangement('Remote', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
-                            <span class="text-base block mb-0.5">🌐</span>
-                            <span class="text-xs font-extrabold text-slate-900 block">Remote</span>
-                        </button>
-                        <button type="button" onclick="setOnboardArrangement('Hybrid', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
-                            <span class="text-base block mb-0.5">🔄</span>
-                            <span class="text-xs font-extrabold text-slate-900 block">Hybrid</span>
-                        </button>
-                        <button type="button" onclick="setOnboardArrangement('Part-Time', this)" class="onboard-arrangement-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs">
-                            <span class="text-base block mb-0.5">⏳</span>
-                            <span class="text-xs font-extrabold text-slate-900 block">Part-Time</span>
-                        </button>
+                    <input type="range" id="onboardPackageSlider" min="0" max="60" value="0" step="1" oninput="updateOnboardPackageSlider(this.value)" class="w-full accent-violet-700 cursor-pointer">
+                    <div class="flex justify-between text-[11px] font-semibold text-slate-400">
+                        <span>Any</span>
+                        <span>₹ 30 LPA</span>
+                        <span>₹ 60+ LPA</span>
                     </div>
                 </div>
 
@@ -1842,21 +1740,77 @@
                     <button type="button" onclick="goToOnboardStep(2)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
                         &larr; Back
                     </button>
-                    <button type="button" onclick="launchAlmondNeuralEngine()" class="px-8 py-3.5 rounded-full bg-slate-950 hover:bg-violet-700 text-white font-extrabold text-xs uppercase tracking-wider transition-all duration-200 hover:scale-[1.02] active:scale-98 shadow-sm cursor-pointer flex items-center gap-2">
-                        <span>Dive into your dream job 🚀</span>
+                    <button type="button" onclick="goToOnboardStep(4)" class="px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer flex items-center gap-1.5">
+                        <span>Continue &rarr;</span>
                     </button>
                 </div>
             </div>
 
-            <!-- LEVEL 4: JARVIS NEURAL MATCH (APPLE CERAMIC DIFFUSION) -->
+            <!-- STEP 4: PREFERRED LOCATIONS (One question, NO pre-selected cities) -->
+            <div id="onboardStep4" class="onboard-step-card hidden space-y-5">
+                <div class="space-y-2 text-center sm:text-left">
+                    <span class="text-xs font-bold uppercase tracking-wider text-violet-700">Step 4 of 4</span>
+                    <h2 class="text-2xl sm:text-4xl font-black text-slate-950 tracking-tight">
+                        Where would you like to work?
+                    </h2>
+                    <p class="text-sm sm:text-base font-medium text-slate-600">
+                        Pick cities or Remote, or leave blank to search everywhere.
+                    </p>
+                </div>
+
+                <div class="relative">
+                    <div class="flex items-center gap-2">
+                        <div class="relative flex-1">
+                            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5"></i>
+                            <input type="text" id="onboardLocationInput" autocomplete="off" placeholder="Type any city or country (e.g. Bangalore, Remote, Austin...)" oninput="handleOnboardLocationInput(this.value)" onfocus="handleOnboardLocationInput(this.value)" onkeydown="if(event.key==='Enter'){event.preventDefault();addOnboardLocationFromInput();}" class="w-full pl-10 pr-4 py-3 rounded-xl bg-white border border-slate-300 focus:border-violet-700 text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none shadow-2xs transition">
+                        </div>
+                        <button type="button" onclick="addOnboardLocationFromInput()" class="px-5 py-3 rounded-xl bg-slate-900 hover:bg-violet-700 text-white font-bold text-xs transition cursor-pointer shrink-0">
+                            + Add
+                        </button>
+                    </div>
+                    <div id="onboardLocationDropdown" class="hidden absolute top-full left-0 right-0 mt-1.5 max-h-56 overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-xl z-50 divide-y divide-slate-100 text-left"></div>
+                </div>
+
+                <div class="space-y-2">
+                    <span class="text-xs font-bold text-slate-500 block">Popular Locations (Tap to select):</span>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="toggleOnboardLocationQuick('bangalore')" data-loc-quick="bangalore" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">Bangalore</button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('hyderabad')" data-loc-quick="hyderabad" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">Hyderabad</button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('chennai')" data-loc-quick="chennai" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">Chennai</button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('pune')" data-loc-quick="pune" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">Pune</button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('mumbai')" data-loc-quick="mumbai" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">Mumbai</button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('delhi')" data-loc-quick="delhi" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">Delhi NCR</button>
+                        <button type="button" onclick="toggleOnboardLocationQuick('remote')" data-loc-quick="remote" class="onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer">Remote</button>
+                    </div>
+                </div>
+
+                <div class="space-y-1.5 pt-1">
+                    <div class="flex items-center justify-between text-xs font-bold text-slate-500">
+                        <span>Selected Locations:</span>
+                        <span id="onboardSelectedCount" class="text-slate-900 font-extrabold">All locations</span>
+                    </div>
+                    <div id="onboardSelectedTags" class="flex flex-wrap gap-1.5 min-h-[44px] p-2.5 rounded-2xl bg-white border border-slate-200 shadow-2xs">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 pt-2">
+                    <button type="button" onclick="goToOnboardStep(3)" class="px-5 py-3 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
+                        &larr; Back
+                    </button>
+                    <button type="button" id="onboardFinishBtn" onclick="launchAlmondNeuralEngine()" class="px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs uppercase tracking-wider transition-all duration-200 shadow-sm cursor-pointer flex items-center gap-2">
+                        <span>Show My Matching Jobs</span>
+                        <i data-lucide="arrow-right" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- STEP 5: BRAIN MATCHING LOADER -->
             <div id="onboardStepJarvis" class="onboard-step-card hidden space-y-6 text-center py-6">
-                <!-- Glowing Rotating Rings & Neural Brain -->
                 <div class="relative w-44 h-44 mx-auto flex items-center justify-center">
                     <div class="absolute inset-0 rounded-full border border-dashed border-slate-400/40 animate-spin" style="animation-duration: 20s;"></div>
                     <div class="absolute inset-3 rounded-full border border-slate-300/40 animate-spin" style="animation-duration: 14s; animation-direction: reverse;"></div>
                     <div class="absolute inset-6 rounded-full bg-gradient-to-br from-violet-200/40 via-cyan-100/30 to-amber-100/30 blur-xl animate-pulse"></div>
-                    
-                    <!-- Clean Vector Brain -->
                     <svg viewBox="0 0 100 100" class="w-24 h-24 relative z-10 drop-shadow-sm">
                         <path d="M48 20 C36 20, 24 28, 24 42 C24 50, 28 56, 26 64 C24 72, 32 80, 42 80 C46 80, 48 76, 48 72 Z" fill="none" stroke="#0f172a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
                         <path d="M52 20 C64 20, 76 28, 76 42 C76 50, 72 56, 74 64 C76 72, 68 80, 58 80 C54 80, 52 76, 52 72 Z" fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
@@ -1873,23 +1827,19 @@
                     </svg>
                 </div>
 
-                <!-- Clean Calibration Header -->
                 <div class="space-y-2">
                     <h3 class="text-xl sm:text-2xl font-black text-slate-950 tracking-tight">
-                        Calibrating Almond Neural Job Engine
+                        Finding Your Direct Company Matches
                     </h3>
                     <p class="text-xs sm:text-sm text-slate-500 font-medium">
-                        Matching direct corporate career portals &bull; Verified 0% spread feeds
+                        Filtering official company career pages for your profile
                     </p>
                 </div>
-                </div>
 
-                <!-- Progress Meter -->
                 <div class="space-y-1">
                     <div class="text-3xl font-black text-slate-950 font-mono tracking-wider" id="jarvisProgressPercent">
-                        100%
+                        10%
                     </div>
-                    <p class="text-xs text-slate-500 font-medium">Unlocking direct company openings...</p>
                 </div>
             </div>
 
@@ -1897,7 +1847,7 @@
 
         <!-- Minimalist Bottom Footer -->
         <footer class="w-full max-w-3xl mx-auto py-2 text-center text-xs text-slate-400 select-none">
-            &copy; 2026 Almond Jobs &bull; Direct Corporate Career Portals &bull; No Brokers &bull; No Expired Posts &bull; No Consultancy
+            &copy; 2026 Almond Jobs &bull; Direct Company Career Portals
         </footer>
     </div>
 
@@ -3398,7 +3348,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261201_v38_stage2_relevance_experience_fallback"></script>
+    <script src="/static/app.js?v=20261201_v39_stage3_single_question_onboarding"></script>
     <script>
         lucide.createIcons();
     </script>

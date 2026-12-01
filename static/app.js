@@ -10733,19 +10733,41 @@ window.ONBOARD_DESIGNATIONS = [
 
 window.onboardState = {
     step: 0,
-    packageLpa: 18,
-    locations: ["bangalore", "hyderabad"],
+    packageLpa: 0,
+    locations: [],
     role: "",
-    employmentStatus: "employed",
-    workArrangement: "Full-Time"
+    experience: "",
+    employmentStatus: "",
+    workArrangement: ""
 };
 
-window.openSuperOnboarding = function() {
+window._isAdTrafficVisitor = function() {
+    try {
+        const params = new URLSearchParams(window.location.search || "");
+        if (params.get("utm_source") || params.get("fbclid")) return true;
+        const saved = JSON.parse(sessionStorage.getItem("almond_ad_attribution") || "{}") || {};
+        return Boolean(saved.utm_source || saved.fbclid);
+    } catch (_) {
+        return false;
+    }
+};
+
+window.openSuperOnboarding = function(startStep = 0) {
     const modal = document.getElementById("superOnboardingModal");
     if (!modal) return;
     modal.classList.remove("hidden");
+
+    const exitBtn = document.getElementById("onboardExitBtn");
+    if (exitBtn) {
+        if (window._isAdTrafficVisitor()) {
+            exitBtn.classList.add("hidden");
+        } else {
+            exitBtn.classList.remove("hidden");
+        }
+    }
+
     window.renderOnboardLocationTags();
-    window.goToOnboardStep(0);
+    window.goToOnboardStep(typeof startStep === "number" ? startStep : 0);
     if (typeof window.almondTrackFunnel === "function") {
         window.almondTrackFunnel("onboarding_open", { meta: { trigger: "apple_ceramic_minimal" } });
     }
@@ -10760,13 +10782,19 @@ window.closeSuperOnboarding = function() {
     }
 };
 
+window.skipOnboardingToResults = function() {
+    const roleInput = document.getElementById("onboardRoleInput");
+    const roleVal = (roleInput ? roleInput.value.trim() : "") || window.onboardState.role || "Software Engineer";
+    window.onboardState.role = roleVal;
+    window.completeOnboardingHandoff();
+};
+
 window.goToOnboardStep = function(targetStep) {
     window.onboardState.step = targetStep;
 
-    // 1. Hide all step cards & reveal target
     document.querySelectorAll(".onboard-step-card").forEach(el => el.classList.add("hidden"));
-    
-    if (targetStep === 4) {
+
+    if (targetStep === 5) {
         const jCard = document.getElementById("onboardStepJarvis");
         if (jCard) jCard.classList.remove("hidden");
     } else {
@@ -10774,29 +10802,39 @@ window.goToOnboardStep = function(targetStep) {
         if (targetCard) targetCard.classList.remove("hidden");
     }
 
-    // 2. Update Minimalist Top Indicator Dots
-    for (let i = 0; i <= 3; i++) {
+    for (let i = 0; i <= 4; i++) {
         const dot = document.getElementById("onboardStepDot" + i);
         if (dot) {
             if (i <= targetStep) {
-                dot.className = "w-7 h-1 rounded-full bg-slate-950 transition-all duration-300";
+                dot.className = "w-6 h-1 rounded-full bg-violet-700 transition-all duration-300";
             } else {
-                dot.className = "w-7 h-1 rounded-full bg-slate-200 transition-all duration-300";
+                dot.className = "w-6 h-1 rounded-full bg-slate-200 transition-all duration-300";
             }
         }
     }
 
-    if (targetStep === 2) {
+    // Show "Skip" link after step 1 (on steps 2, 3, 4)
+    const skipBtn = document.getElementById("onboardSkipBtn");
+    if (skipBtn) {
+        if (targetStep >= 2 && targetStep <= 4) {
+            skipBtn.classList.remove("hidden");
+        } else {
+            skipBtn.classList.add("hidden");
+        }
+    }
+
+    if (targetStep === 4) {
         window.renderOnboardLocationTags();
     }
 
     if (typeof window.almondTrackFunnel === "function") {
         const stepNames = {
             0: "step_0_intro",
-            1: "step_1_package",
-            2: "step_2_cities",
-            3: "step_3_role_status",
-            4: "step_4_matching"
+            1: "step_1_role",
+            2: "step_2_experience",
+            3: "step_3_package",
+            4: "step_4_locations",
+            5: "step_5_matching"
         };
         window.almondTrackFunnel("onboarding_step", {
             meta: { step: targetStep, step_name: stepNames[targetStep] || ("step_" + targetStep) }
@@ -10834,7 +10872,7 @@ window.updateOnboardPackageSlider = function(val) {
     const lpa = parseInt(val, 10) || 0;
     window.onboardState.packageLpa = lpa;
     const display = document.getElementById("onboardPackageDisplay");
-    if (display) display.textContent = `₹ ${lpa} LPA Minimum`;
+    if (display) display.textContent = lpa > 0 ? `₹ ${lpa} LPA Minimum` : "Any Package";
 };
 
 // --- LEVEL 2: LOCATION CONTROLLERS (A-Z WORLDWIDE AUTOCOMPLETE) ---
@@ -10955,11 +10993,11 @@ window.renderOnboardLocationTags = function() {
 
     const locs = window.onboardState.locations || [];
     if (countEl) {
-        countEl.textContent = `${locs.length} location${locs.length === 1 ? '' : 's'} selected`;
+        countEl.textContent = locs.length > 0 ? `${locs.length} location${locs.length === 1 ? '' : 's'} selected` : "All locations";
     }
 
     if (locs.length === 0) {
-        container.innerHTML = `<span class="text-xs text-slate-400 italic py-1 px-2">Select at least 2 locations below...</span>`;
+        container.innerHTML = `<span class="text-xs text-slate-400 italic py-1 px-2">All locations (tap cities below to narrow down)</span>`;
     }
 
     locs.forEach(loc => {
@@ -10981,16 +11019,32 @@ window.renderOnboardLocationTags = function() {
     });
 };
 
-window.validateAndGoToStep3 = function() {
-    const warn = document.getElementById("onboardLocMinWarning");
-    if (!window.onboardState.locations || window.onboardState.locations.length < 2) {
-        if (warn) {
-            warn.classList.remove("hidden");
-            warn.textContent = "Please select at least 2 locations to continue.";
+window.validateAndGoToStep2 = function() {
+    const roleInput = document.getElementById("onboardRoleInput");
+    const roleVal = roleInput ? roleInput.value.trim() : (window.onboardState.role || "");
+    const warnEl = document.getElementById("onboardRoleWarning");
+    if (!roleVal) {
+        if (roleInput) {
+            roleInput.classList.remove("input-shake-error");
+            void roleInput.offsetWidth;
+            roleInput.classList.add("input-shake-error");
+            roleInput.focus();
         }
+        if (warnEl) warnEl.classList.remove("hidden");
         return;
     }
-    if (warn) warn.classList.add("hidden");
+    if (warnEl) warnEl.classList.add("hidden");
+    window.onboardState.role = roleVal;
+    window.goToOnboardStep(2);
+};
+
+window.validateAndGoToStep3 = function() {
+    const expWarn = document.getElementById("onboardExpWarning");
+    if (!window.onboardState.experience) {
+        if (expWarn) expWarn.classList.remove("hidden");
+        return;
+    }
+    if (expWarn) expWarn.classList.add("hidden");
     window.goToOnboardStep(3);
 };
 
@@ -11076,19 +11130,19 @@ window.setOnboardRoleQuick = function(role) {
 
 window.setOnboardExperience = function(exp, clickedBtn) {
     window.onboardState.experience = exp;
+    const expWarn = document.getElementById("onboardExpWarning");
+    if (expWarn) expWarn.classList.add("hidden");
     document.querySelectorAll(".onboard-exp-btn").forEach(b => {
-        b.className = "onboard-exp-btn p-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-center transition cursor-pointer shadow-2xs";
-        const titleSpan = b.querySelectorAll("span")[1];
-        if (titleSpan) titleSpan.className = "text-xs font-extrabold text-slate-900 block";
-        const subSpan = b.querySelectorAll("span")[2];
-        if (subSpan) subSpan.className = "text-[10px] text-slate-500 font-medium block";
+        b.className = "onboard-exp-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs";
+        const spans = b.querySelectorAll("span");
+        if (spans[0]) spans[0].className = "text-base font-black text-slate-950 block";
+        if (spans[1]) spans[1].className = "text-xs text-slate-500 font-medium block mt-0.5";
     });
     if (clickedBtn) {
-        clickedBtn.className = "onboard-exp-btn p-3 rounded-xl bg-slate-950 text-white border border-slate-950 text-center transition cursor-pointer shadow-xs";
-        const titleSpan = clickedBtn.querySelectorAll("span")[1];
-        if (titleSpan) titleSpan.className = "text-xs font-extrabold text-white block";
-        const subSpan = clickedBtn.querySelectorAll("span")[2];
-        if (subSpan) subSpan.className = "text-[10px] text-slate-300 font-medium block";
+        clickedBtn.className = "onboard-exp-btn p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs";
+        const spans = clickedBtn.querySelectorAll("span");
+        if (spans[0]) spans[0].className = "text-base font-black text-white block";
+        if (spans[1]) spans[1].className = "text-xs text-slate-300 font-medium block mt-0.5";
     }
 };
 
@@ -11178,8 +11232,8 @@ window.launchAlmondNeuralEngine = function() {
     if (roleInput) roleInput.classList.remove("input-shake-error");
     window.onboardState.role = roleVal;
 
-    // Advance to step 4 (Brain Engine calibration screen)
-    window.goToOnboardStep(4);
+    // Advance to step 5 (Brain Engine calibration screen)
+    window.goToOnboardStep(5);
     const onboardModalEl = document.getElementById("superOnboardingModal");
     if (onboardModalEl) onboardModalEl.scrollTo({ top: 0, behavior: "smooth" });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -11235,7 +11289,9 @@ window.completeOnboardingHandoff = function() {
     window.omniActiveLocation = primaryLoc;
     window.omniActiveMinPackage = minLpa;
     if (window.onboardState && window.onboardState.experience !== undefined && window.onboardState.experience !== "") {
-        window.omniActiveExperience = parseInt(String(window.onboardState.experience), 10);
+        const expMap = { "0": 0, "1-3": 2, "3-5": 4, "5+": 6 };
+        const rawExp = String(window.onboardState.experience);
+        window.omniActiveExperience = (rawExp in expMap) ? expMap[rawExp] : parseInt(rawExp, 10);
     }
     window.omniCurrentOffset = 0;
 
