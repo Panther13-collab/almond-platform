@@ -8370,6 +8370,13 @@ window.executeOmniSearch = async function(query = "", append = false, forceRefre
             limit: String(pageSize),
             offset: String(window.omniCurrentOffset || 0)
         });
+        const expVal = window.omniActiveExperience ?? window.onboardState?.experience;
+        if (expVal !== undefined && expVal !== null && String(expVal).trim() !== "") {
+            const parsedExp = parseInt(String(expVal), 10);
+            if (!Number.isNaN(parsedExp)) {
+                params.append("experience_years", String(parsedExp));
+            }
+        }
         if (forceRefresh) {
             params.append("refresh", "true");
         }
@@ -8805,6 +8812,15 @@ window.renderOmniResults = function(result, query, append) {
         }
     }
 
+    const oldBroadBanner = document.getElementById("omniBroadenedNoticeBanner");
+    if (oldBroadBanner && !append) oldBroadBanner.remove();
+    if (!append && result.is_broadened && items.length > 0) {
+        const notice = document.createElement("div");
+        notice.id = "omniBroadenedNoticeBanner";
+        notice.className = "w-full mb-3 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 flex items-center justify-between gap-2";
+        notice.innerHTML = `<span>${window.escapeClean(result.fallback_note || "Showing close matches — we widened your filters to include related openings.")}</span>`;
+        gridEl.appendChild(notice);
+    }
     if (items.length === 0 && !append) {
         if (emptyEl) emptyEl.classList.remove("hidden");
     } else {
@@ -11218,6 +11234,9 @@ window.completeOnboardingHandoff = function() {
 
     window.omniActiveLocation = primaryLoc;
     window.omniActiveMinPackage = minLpa;
+    if (window.onboardState && window.onboardState.experience !== undefined && window.onboardState.experience !== "") {
+        window.omniActiveExperience = parseInt(String(window.onboardState.experience), 10);
+    }
     window.omniCurrentOffset = 0;
 
     // 4. Trigger omni search query

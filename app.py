@@ -1624,7 +1624,8 @@ def _get_or_compute_omni_feed(
     user_paid: bool = False,
     user_logged_in: bool = False,
     effective_country: str = "",
-    feed_nonce: str = ""
+    feed_nonce: str = "",
+    experience_years: Optional[int] = None
 ):
     if refresh:
         trigger_live_refresh(force=True)
@@ -1651,7 +1652,8 @@ def _get_or_compute_omni_feed(
         user_paid,
         user_logged_in,
         effective_country.lower() if not user_paid else "",
-        cache_nonce
+        cache_nonce,
+        experience_years
     )
     now = time.time()
     if not refresh:
@@ -1678,7 +1680,8 @@ def _get_or_compute_omni_feed(
         user_is_paid=user_paid,
         user_is_logged_in=user_logged_in,
         user_country=effective_country,
-        feed_nonce=cache_nonce
+        feed_nonce=cache_nonce,
+        experience_years=experience_years
     )
 
     with _OMNI_SEARCH_CACHE_LOCK:
@@ -1710,7 +1713,8 @@ async def api_omni_search(
     refresh: bool = Query(False),
     geo_country: str = Query(""),
     feed_nonce: str = Query(""),
-    user_id: Optional[str] = Query(None)
+    user_id: Optional[str] = Query(None),
+    experience_years: Optional[int] = Query(None)
 ):
     """Unified instant discovery query across live corporate portals & curated feeds."""
     skills_list = [s.strip().lower() for s in skills.split(",") if s.strip()] if skills else None
@@ -1738,7 +1742,8 @@ async def api_omni_search(
         user_paid=user_paid,
         user_logged_in=user_logged_in,
         effective_country=effective_country,
-        feed_nonce=feed_nonce
+        feed_nonce=feed_nonce,
+        experience_years=experience_years
     )
     return JSONResponse(content={"status": "success", "result": res})
 

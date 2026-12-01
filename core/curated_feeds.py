@@ -1179,6 +1179,21 @@ def query_curated_feed(
                             ri += 1
                 filtered = mixed
 
+    # Company diversity guard: avoid 4-5 consecutive rows from the same company in top results
+    if len(filtered) > 3 and clean_sort in ("best_match", "free_jobs"):
+        diversified = []
+        deferred = []
+        comp_counts: Dict[str, int] = {}
+        for item in filtered:
+            ck = (item.get("company") or "").strip().lower()
+            cnt = comp_counts.get(ck, 0)
+            if len(diversified) < 20 and cnt >= 2:
+                deferred.append(item)
+            else:
+                comp_counts[ck] = cnt + 1
+                diversified.append(item)
+        filtered = diversified + deferred
+
     total_count = len(filtered)
     page_slice = filtered[offset : offset + limit]
 
@@ -1455,7 +1470,8 @@ def omni_search_all_feeds(
     user_is_paid: bool = False,
     user_is_logged_in: bool = True,
     user_country: str = "",
-    feed_nonce: str = ""
+    feed_nonce: str = "",
+    experience_years: Optional[int] = None
 ) -> Dict[str, Any]:
     """High-speed unified discovery engine querying across live corporate portals & curated feeds
     with newest-first global IT + Non-IT domain diversity, precision location filtering, and resume matching.
@@ -1566,27 +1582,68 @@ def omni_search_all_feeds(
             if not _matches_any_loc(item):
                 continue
 
-        haystack = f"{item.get('company', '')} {item.get('role', '')} {item.get('category', '')} {item.get('location', '')} {' '.join(item.get('skills', []))} {item.get('description', '')}".lower()
         role_haystack = (item.get('role') or '').lower()
+        title_haystack = f"{role_haystack} {(item.get('category') or '').lower()} {' '.join(item.get('skills', [])).lower()}"
+        haystack = f"{item.get('company', '')} {title_haystack} {item.get('location', '')} {item.get('description', '')}".lower()
 
-        # Token & Skills matching
+        # Structured + Title-based Experience Level Filter
+        if experience_years is not None:
+            struct_min_exp = item.get("min_exp") or item.get("experience_years")
+            struct_max_exp = item.get("max_exp")
+            if struct_min_exp is not None:
+                try:
+                    if int(struct_min_exp) > experience_years + 1:
+                        continue
+                except (ValueError, TypeError):
+                    pass
+            if struct_max_exp is not None:
+                try:
+                    if int(struct_max_exp) < experience_years:
+                        continue
+                except (ValueError, TypeError):
+                    pass
+
+            if experience_years <= 1:
+                if re.search(r"\b(senior|sr\.?|staff|principal|lead|director|vp|vice president|head of|chief|architect|manager|mgr|iii|iv|v)\b", role_haystack):
+                    continue
+            elif 2 <= experience_years <= 4:
+                if re.search(r"\b(staff|principal|director|vp|vice president|head of|chief)\b", role_haystack):
+                    continue
+            elif experience_years >= 5:
+                if re.search(r"\b(intern|internship|trainee|new grad|fresher)\b", role_haystack):
+                    continue
+
+        # Domain mismatch guard: prevent unrelated admin/legal/ops/sales jobs from leaking into tech searches
+        is_tech_search = any(t in (q_tokens + role_tokens) for t in ["software", "engineer", "developer", "backend", "frontend", "fullstack", "full", "stack", "devops", "cloud", "data", "ml", "ai", "sde", "swe", "android", "ios", "python", "java", "react"])
+        if is_tech_search:
+            explicitly_wants_nontech = any(t in (q_tokens + role_tokens) for t in ["assistant", "legal", "counsel", "treasury", "risk", "sales", "account", "recruiter", "hr", "crm", "operations", "marketing", "finance"])
+            if not explicitly_wants_nontech and re.search(r"\b(executive assistant|legal|counsel|treasury|risk|account executive|sales|recruiter|human resources|crm operations|consumer operations|field operations|payroll|accountant)\b", role_haystack):
+                continue
+
+        # Token & Skills matching (Title-Weighted Relevance)
         item_score = 0
         if match_resume:
             matched_skills = [s for s in clean_skills if s in haystack]
-            matched_role = [t for t in role_tokens if t in role_haystack] if role_tokens else []
-            matched_q = [t for t in q_tokens if t in haystack] if q_tokens else []
-            
-            # Score bonus for skills and optional role matching
-            # Note: Target role is strictly optional bonus and NEVER eliminates a job!
-            item_score = (len(matched_skills) * 20) + (len(matched_role) * 5) + (len(matched_q) * 10)
-        elif q_tokens:
-            matched_count = sum(1 for token in q_tokens if token in haystack)
-            min_required = len(q_tokens) if len(q_tokens) <= 2 else max(2, int(len(q_tokens) * 0.6))
-            if matched_count < min_required:
+            matched_role = [t for t in role_tokens if t in title_haystack] if role_tokens else []
+            matched_q = [t for t in q_tokens if t in title_haystack] if q_tokens else []
+            if clean_skills and len(matched_skills) == 0 and len(matched_role) == 0 and len(matched_q) == 0:
                 continue
-            item_score = matched_count * 10
+            item_score = (len(matched_skills) * 18) + (len(matched_role) * 25) + (len(matched_q) * 25)
+        elif q_tokens:
+            title_hits = sum(1 for token in q_tokens if token in title_haystack)
+            if title_hits == 0:
+                continue
+            full_hits = sum(1 for token in q_tokens if token in haystack)
+            min_required = len(q_tokens) if len(q_tokens) <= 2 else max(2, int(len(q_tokens) * 0.6))
+            if full_hits < min_required:
+                continue
+            item_score = (title_hits * 30) + (full_hits * 10)
         else:
             item_score = 10
+
+        if experience_years is not None and experience_years <= 1:
+            if item.get("feed_type") in ("entrylevel", "internships") or re.search(r"\b(junior|jr\.?|entry|associate|graduate|new grad|intern|i|1)\b", role_haystack):
+                item_score += 20
 
         # Category filter
         item_cat = (item.get("category") or "").lower()
@@ -1676,42 +1733,52 @@ def omni_search_all_feeds(
                 break
 
 
-    # 5. Guarantee at least 15 jobs in the feed for standard onboarding / guest visitors
-    if len(filtered) < 15:
+    # 5. Role-Aware Zero-Results & Narrow-Results Fallback (Never show empty page to new visitors)
+    is_broadened = False
+    fallback_note = ""
+    if len(filtered) < 10:
+        is_broadened = True
         seen_urls_fb = {it.get("url") for it in filtered if it.get("url")}
-        supplemental = []
+        match_pool = role_tokens or q_tokens or clean_skills
+        broad_role_matches = []
         for item in combined_items:
             u = item.get("url")
             if not u or u in seen_urls_fb:
                 continue
-            it_copy = dict(item)
-            it_copy["_match_score"] = 5
-            supplemental.append(it_copy)
-        supplemental.sort(key=lambda x: x.get("date_posted_ts", 0), reverse=True)
-        for supp in supplemental:
-            if supp.get("url") not in seen_urls_fb:
-                filtered.append(supp)
-                seen_urls_fb.add(supp.get("url"))
-                if len(filtered) >= 20:
+            r_low = (item.get("role") or "").lower()
+            if experience_years is not None and experience_years <= 1:
+                if re.search(r"\b(staff|principal|director|vp|vice president|head of|chief|architect)\b", r_low):
+                    continue
+            t_hay = f"{r_low} {(item.get('category') or '').lower()} {' '.join(item.get('skills', [])).lower()}"
+            hits = sum(1 for tok in match_pool if tok in t_hay) if match_pool else 1
+            if hits > 0:
+                it_copy = dict(item)
+                it_copy["_match_score"] = hits * 12
+                broad_role_matches.append(it_copy)
+        broad_role_matches.sort(key=lambda x: (x.get("_match_score", 0), x.get("date_posted_ts", 0)), reverse=True)
+        for bm in broad_role_matches:
+            if bm.get("url") not in seen_urls_fb:
+                filtered.append(bm)
+                seen_urls_fb.add(bm.get("url"))
+            if len(filtered) >= 20:
+                break
+
+        if len(filtered) < 10:
+            for item in combined_items:
+                u = item.get("url")
+                if not u or u in seen_urls_fb:
+                    continue
+                r_low = (item.get("role") or "").lower()
+                if experience_years is not None and experience_years <= 1:
+                    if re.search(r"\b(senior|sr\.?|staff|principal|director|vp|head of|chief|architect)\b", r_low):
+                        continue
+                it_copy = dict(item)
+                it_copy["_match_score"] = 5
+                filtered.append(it_copy)
+                seen_urls_fb.add(u)
+                if len(filtered) >= 15:
                     break
-    if not filtered:
-        if has_specific_loc and not match_resume:
-            # Fallback ONLY within the requested locations for manual location queries!
-            loc_pool = [it for it in combined_items if _matches_any_loc(it)]
-            if loc_pool:
-                filtered = list(loc_pool[:50])
-            else:
-                filtered = []
-        else:
-            # Broad search fallback
-            if q_tokens or clean_skills:
-                match_pool = clean_skills or q_tokens
-                for item in combined_items:
-                    haystack = f"{item.get('company', '')} {item.get('role', '')} {item.get('location', '')}".lower()
-                    if any(token in haystack for token in match_pool):
-                        filtered.append(item)
-            if not filtered:
-                filtered = list(combined_items[:50])
+        fallback_note = "Showing close matches — we widened your filters to include related openings." 
 
     # 5. Free Jobs Filter (older than 5 days so links are unlocked for free users) & Sorting
     clean_sort = (sort_by or "best_match").strip().lower()
@@ -1860,5 +1927,7 @@ def omni_search_all_feeds(
         "limit": limit,
         "offset": offset,
         "query": query,
-        "min_package_lpa": min_package_lpa
+        "min_package_lpa": min_package_lpa,
+        "is_broadened": is_broadened,
+        "fallback_note": fallback_note
     }
