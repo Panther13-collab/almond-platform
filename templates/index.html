@@ -77,11 +77,14 @@
     </script>
 
     <!-- Sharp Golden Almond Tab Favicons with Warm Royal Gold Box -->
-    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=4">
-    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png?v=4">
-    <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png?v=4">
-    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=4">
-    <link rel="shortcut icon" href="/favicon.ico?v=4">
+    <link rel="icon" type="image/x-icon" href="/favicon.ico?v=5">
+    <link rel="icon" type="image/png" sizes="192x192" href="/static/favicon-192x192.png?v=5">
+    <link rel="icon" type="image/png" sizes="96x96" href="/static/favicon-96x96.png?v=5">
+    <link rel="icon" type="image/png" sizes="48x48" href="/static/favicon-48x48.png?v=5">
+    <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png?v=5">
+    <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png?v=5">
+    <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png?v=5">
+    <link rel="shortcut icon" href="/favicon.ico?v=5">
     <meta name="theme-color" content="#ffffff">
 
     <!-- Schema.org JSON-LD Structured Data for Google Rich Results & Google Jobs -->
@@ -97,6 +100,7 @@
           "alternateName": ["AlmondJobs", "Almond AI Jobs", "Almond Career Intelligence"],
           "description": "Direct Corporate Career Platform & Job Feeds — 3.3M+ Verified Tech Jobs & Internships With Zero Recruiter Spread",
           "disambiguatingDescription": "Almond Jobs (almondjobs.com) is an enterprise job search engine and direct corporate career platform connecting freshers and experienced candidates directly to hiring teams at top tech companies and startups (Ashby, Greenhouse, Lever, Workday, SmartRecruiters) with 0% recruiter spread. Almond Jobs is an employment technology platform, completely unrelated to agricultural almond farming, nut harvesting, or third-party recruitment consultancies.",
+          "publisher": { "@id": "https://almondjobs.com/#organization" },
           "potentialAction": {
             "@type": "SearchAction",
             "target": {
@@ -109,14 +113,16 @@
         {
           "@type": "Organization",
           "@id": "https://almondjobs.com/#organization",
-          "name": "PantherClaws Enterprises",
+          "name": "Almond Jobs",
           "legalName": "PantherClaws Enterprises",
           "taxID": "UDYAM-TN-03-0224850",
-          "alternateName": ["Almond Jobs", "Almond Jobs Technologies", "Almond AI"],
+          "alternateName": ["AlmondJobs", "Almond Jobs Technologies", "Almond AI", "PantherClaws Enterprises"],
           "url": "https://almondjobs.com/",
           "logo": {
             "@type": "ImageObject",
-            "url": "https://almondjobs.com/static/logo.png"
+            "url": "https://almondjobs.com/static/logo-512.png",
+            "width": 512,
+            "height": 512
           },
           "sameAs": [
             "https://twitter.com/almondjobs",
@@ -867,6 +873,7 @@
 
                     <!-- Compact Punchy Headline -->
                     <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-slate-950 tracking-tight leading-tight max-w-3xl mx-auto mb-2 text-center select-none">
+                        <span class="block text-xs sm:text-sm font-extrabold uppercase tracking-widest text-violet-700 mb-1.5">Almond Jobs</span>
                         Apply directly to company career pages
                     </h1>
 
@@ -1584,9 +1591,9 @@
                     <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700 tracking-wide">
                         Direct Career Access
                     </span>
-                    <h1 class="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight leading-[1.15]">
+                    <h2 class="text-3xl sm:text-5xl font-black text-slate-950 tracking-tight leading-[1.15]">
                         Your direct pass to company career pages.
-                    </h1>
+                    </h2>
                     <p class="text-base sm:text-lg font-medium text-slate-600">
                         Skip crowded job boards and apply directly where companies hire.
                     </p>
@@ -2662,6 +2669,27 @@
 
             <!-- VIEW 1: TRADINGVIEW-INSPIRED EDITORIAL COMPARISON MATRIX -->
             <div id="vipModalPurchaseView" class="overflow-y-auto px-4 sm:px-8 py-6 space-y-6 custom-scrollbar flex-1">
+                <!-- Active VIP/Pro Member Status Banner (Shown only when user is already VIP) -->
+                <div id="vipActiveMemberBanner" class="hidden p-4 rounded-2xl bg-gradient-to-br from-emerald-950/90 via-[#11141c] to-[#0f1117] text-white space-y-2 shadow-md border border-emerald-500/40">
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400" id="legacyVipActiveMemberPlanBadge">Active VIP Member</span>
+                        </div>
+                        <span id="legacyVipActiveExpiryBadge" class="text-[11px] font-bold text-emerald-300 bg-emerald-900/60 border border-emerald-600/60 px-2.5 py-0.5 rounded-full">Valid</span>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-3 flex-wrap">
+                        <div>
+                            <h4 id="vipActiveMemberPlanTitle" class="text-base sm:text-lg font-bold text-white">1-Month VIP Pass Active</h4>
+                            <p id="vipActiveMemberExpiryDetail" class="text-xs text-zinc-300 font-medium">Valid until Dec 13, 2026 &bull; 30 days left</p>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs text-emerald-400 font-bold">100% Direct Ingestion</span>
+                            <p class="text-[11px] text-zinc-400">Extending stacks days onto your current pass</p>
+                        </div>
+                    </div>
+                </div>
+
                 <div id="vipPurchaseCardsGrid" class="hidden">
                     <div id="vipPurchaseCard_1m"></div>
                     <div id="vipPurchaseCard_3m"></div>
@@ -2781,7 +2809,7 @@
                             <div>
                                 <div class="flex items-center justify-between">
                                     <h5 class="text-base font-semibold text-white">Pro</h5>
-                                    <span class="text-[10px] font-semibold text-violet-200 bg-violet-500/20 border border-violet-400/30 px-2 py-0.5 rounded-md">Full Early Access</span>
+                                    <span id="proTierBadge" class="text-[10px] font-semibold text-violet-200 bg-violet-500/20 border border-violet-400/30 px-2 py-0.5 rounded-md">Full Early Access</span>
                                 </div>
                                 <div class="mt-3 flex items-baseline gap-2 flex-wrap">
                                     <span id="proCheckoutPriceDisplay" class="text-3xl font-bold text-white tracking-tight">&#8377;466</span>
@@ -2806,7 +2834,7 @@
                             </div>
 
                             <button type="button" id="proTierCheckoutBtn" onclick="executeVipPassCheckout()" class="w-full py-2.5 px-5 rounded-lg bg-white hover:bg-zinc-200 active:scale-[0.99] text-slate-950 font-bold text-xs sm:text-sm tracking-tight shadow-sm flex items-center justify-center gap-1.5 cursor-pointer transition">
-                                <span>Start Pro now &mdash; </span>
+                                <span id="proCheckoutBtnPrefix">Start Pro now &mdash; </span>
                                 <span id="proCheckoutPriceLabel">&#8377;466/mo</span>
                             </button>
 
@@ -2851,8 +2879,8 @@
                             </div>
                         </div>
 
-                        <button type="button" onclick="executeVipPassCheckout()" class="w-full py-2.5 px-5 rounded-lg bg-white hover:bg-zinc-200 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">
-                            Start Pro now
+                        <button type="button" id="proTierCheckoutBtnBottom" onclick="executeVipPassCheckout()" class="w-full py-2.5 px-5 rounded-lg bg-white hover:bg-zinc-200 text-slate-950 font-bold text-xs sm:text-sm transition cursor-pointer">
+                            <span id="proCheckoutBottomBtnLabel">Start Pro now</span>
                         </button>
                     </div>
 
@@ -2879,8 +2907,8 @@
                     </div>
                     <div class="flex items-baseline justify-between gap-3 flex-wrap">
                         <div>
-                            <h4 id="vipActiveMemberPlanTitle" class="text-lg font-black text-white">1-Month VIP Pass Active</h4>
-                            <p id="vipActiveMemberExpiryDetail" class="text-xs text-slate-300 font-medium">Valid until Dec 13, 2026 &bull; 30 days left</p>
+                            <h4 id="legacyVipActiveMemberPlanTitle" class="text-lg font-black text-white">1-Month VIP Pass Active</h4>
+                            <p id="legacyVipActiveMemberExpiryDetail" class="text-xs text-slate-300 font-medium">Valid until Dec 13, 2026 &bull; 30 days left</p>
                         </div>
                         <div class="text-right">
                             <span class="text-xs text-emerald-400 font-black">100% Direct Ingestion</span>
@@ -3350,7 +3378,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261201_v42_onboarding_login_resume_prefs_sleek_signup"></script>
+    <script src="/static/app.js?v=20261201_v45_post_payment_sync_fix"></script>
     <script>
         lucide.createIcons();
     </script>

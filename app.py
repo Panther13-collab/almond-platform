@@ -1547,37 +1547,37 @@ async def api_razorpay_webhook(request: Request):
 
     return JSONResponse(content={"status": "ok", "event": event})
 
+def _resolve_authenticated_kanban_user(request: Request, payload: dict) -> Optional[str]:
+    token = (payload.get("token") or request.cookies.get("almond_session_token") or "").strip()
+    if not token:
+        return None
+    user_data = verify_session_token(token)
+    if not user_data:
+        return None
+    return user_data.get("id") or user_data.get("user_id")
+
 @app.post("/api/kanban/get")
-async def api_get_kanban(payload: dict = Body(...)):
-    token = payload.get("token", "")
-    user_id = payload.get("user_id", "")
-    if token:
-        user_data = verify_session_token(token)
-        if user_data:
-            user_id = user_data.get("id") or user_data.get("user_id")
+async def api_get_kanban(request: Request, payload: dict = Body(...)):
+    user_id = _resolve_authenticated_kanban_user(request, payload)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"status": "error", "detail": "Authentication required"})
     data = get_user_kanban(user_id)
     return JSONResponse(content={"status": "success", "kanban": data})
 
 @app.post("/api/kanban/sync")
-async def api_sync_kanban(payload: dict = Body(...)):
-    token = payload.get("token", "")
-    user_id = payload.get("user_id", "")
-    if token:
-        user_data = verify_session_token(token)
-        if user_data:
-            user_id = user_data.get("id") or user_data.get("user_id")
+async def api_sync_kanban(request: Request, payload: dict = Body(...)):
+    user_id = _resolve_authenticated_kanban_user(request, payload)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"status": "error", "detail": "Authentication required"})
     kanban = payload.get("kanban", {})
     updated = sync_full_kanban(user_id, kanban)
     return JSONResponse(content={"status": "success", "kanban": updated})
 
 @app.post("/api/kanban/add")
-async def api_add_kanban(payload: dict = Body(...)):
-    token = payload.get("token", "")
-    user_id = payload.get("user_id", "")
-    if token:
-        user_data = verify_session_token(token)
-        if user_data:
-            user_id = user_data.get("id") or user_data.get("user_id")
+async def api_add_kanban(request: Request, payload: dict = Body(...)):
+    user_id = _resolve_authenticated_kanban_user(request, payload)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"status": "error", "detail": "Authentication required"})
     application = payload.get("application", {})
     res = save_user_kanban_application(user_id, application)
     return JSONResponse(content={"status": "success", "result": res})

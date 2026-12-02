@@ -5203,6 +5203,7 @@ window.proceedFromGateToPricing = function() {
 };
 
 window.openAuthModal = function(mode = "signup", reason = "signup_links", postAuthAction = "") {
+    window._onboardingLoginPending = (reason === "onboarding_login");
     if (typeof window.almondTrackFunnel === "function") {
         window.almondTrackFunnel("signup_started", { meta: { mode: mode, reason: reason, post_auth_action: postAuthAction || "" } });
     }
@@ -5427,9 +5428,19 @@ window.openVipPassModal = function() {
 
     const purchaseView = document.getElementById("vipModalPurchaseView");
     const activeView = document.getElementById("vipModalActiveMemberView");
+    const activeBanner = document.getElementById("vipActiveMemberBanner");
     const headerTitle = document.getElementById("vipModalHeaderTitle");
     const headerBadge = document.getElementById("vipModalHeaderBadge");
     const headerSub = document.getElementById("vipModalHeaderSubtitle");
+    const freePlanBtn = document.getElementById("freeTierCurrentPlanBtn");
+    const proTierBadge = document.getElementById("proTierBadge");
+    const proBtnPrefix = document.getElementById("proCheckoutBtnPrefix");
+    const proBottomBtnLabel = document.getElementById("proCheckoutBottomBtnLabel");
+
+    if (purchaseView) purchaseView.classList.remove("hidden");
+    if (activeView) activeView.classList.add("hidden");
+    if (headerTitle) headerTitle.textContent = "Almond Jobs Pro";
+    if (headerSub) headerSub.textContent = "Direct Company Ingestion ? Apply before public platforms saturate the applicant pool";
 
     const paid = isUserPaid();
     if (!paid && typeof window.almondTrackFunnel === "function") {
@@ -5437,49 +5448,35 @@ window.openVipPassModal = function() {
     }
 
     if (paid) {
-        if (purchaseView) purchaseView.classList.add("hidden");
-        if (activeView) activeView.classList.remove("hidden");
-
-        if (headerTitle) headerTitle.textContent = "Almond Jobs VIP Member Dashboard";
+        if (activeBanner) activeBanner.classList.remove("hidden");
         if (headerBadge) {
-            headerBadge.textContent = "Active VIP Member ✨";
-            headerBadge.className = "text-[10px] font-black uppercase tracking-wider text-emerald-900 bg-emerald-100 px-2.5 py-0.5 rounded-full border border-emerald-300";
+            headerBadge.textContent = "Active Pro Member ?";
+            headerBadge.className = "text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/30";
         }
-        if (headerSub) headerSub.textContent = "100% Unlocked Direct Portals • 0% Recruiter Spread";
+        if (freePlanBtn) freePlanBtn.textContent = "Free Plan";
+        if (proTierBadge) {
+            proTierBadge.textContent = "Active Pro Plan";
+            proTierBadge.className = "text-[10px] font-semibold text-emerald-200 bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 rounded-md";
+        }
+        if (proBtnPrefix) proBtnPrefix.textContent = "Extend Pro ? ";
+        if (proBottomBtnLabel) proBottomBtnLabel.textContent = "Extend Pro Coverage";
 
         const planTier = (localStorage.getItem("almond_plan_tier") || localStorage.getItem("almond_plan") || "").toLowerCase();
         const remainingStr = localStorage.getItem("almond_remaining_str") || "";
         const paidUntilFormatted = localStorage.getItem("almond_paid_until_formatted") || "";
 
         let tierName = "1-Month VIP Pass Active";
-        let tierBadge = "Active VIP Member";
+        let tierBadge = "Standard VIP Active";
         let defaultUpgradeTier = "3m";
-
-        const card1m = document.getElementById("vipUpgradeCard_1m");
-        const card3m = document.getElementById("vipUpgradeCard_3m");
-        const card6m = document.getElementById("vipUpgradeCard_6m");
-        if (card1m) card1m.classList.remove("hidden");
-        if (card3m) card3m.classList.remove("hidden");
-        if (card6m) card6m.classList.remove("hidden");
 
         if (planTier.includes("180") || planTier.includes("6m") || planTier.includes("6-month") || planTier.includes("dominance")) {
             tierName = "6-Month Career Dominance Pass Active";
             tierBadge = "Dominance Tier Unlocked";
             defaultUpgradeTier = "6m";
-            const upTitle = document.getElementById("vipUpgradeSectionTitle");
-            if (upTitle) upTitle.textContent = "Extend Career Dominance Coverage";
         } else if (planTier.includes("90") || planTier.includes("3m") || planTier.includes("3-month") || planTier.includes("sprint")) {
             tierName = "3-Month Career Sprint Pass Active";
             tierBadge = "Career Sprint Unlocked";
             defaultUpgradeTier = "6m";
-            const upTitle = document.getElementById("vipUpgradeSectionTitle");
-            if (upTitle) upTitle.textContent = "Upgrade to 6-Month Dominance or Extend Sprint";
-        } else {
-            tierName = "1-Month VIP Pass Active";
-            tierBadge = "Standard VIP Active";
-            defaultUpgradeTier = "3m";
-            const upTitle = document.getElementById("vipUpgradeSectionTitle");
-            if (upTitle) upTitle.textContent = "Continuous Career Coverage (1m, 3m, or 6m)";
         }
 
         const planBadgeEl = document.getElementById("vipActiveMemberPlanBadge");
@@ -5492,26 +5489,30 @@ window.openVipPassModal = function() {
         if (expiryEl) {
             let detail = "Direct Corporate Ingestion Active";
             if (paidUntilFormatted && remainingStr) {
-                detail = `Valid until ${paidUntilFormatted} • ${remainingStr}`;
+                detail = `Valid until ${paidUntilFormatted} ? ${remainingStr}`;
             } else if (remainingStr) {
-                detail = `Valid • ${remainingStr}`;
+                detail = `Valid ? ${remainingStr}`;
             } else if (paidUntilFormatted) {
                 detail = `Valid until ${paidUntilFormatted}`;
             }
             expiryEl.textContent = detail;
         }
 
-        window.selectVipUpgradeTier(defaultUpgradeTier);
+        window.selectVipPurchaseTier(defaultUpgradeTier);
+        if (typeof window.updateVipPurchaseCardsUI === "function") window.updateVipPurchaseCardsUI();
     } else {
-        if (purchaseView) purchaseView.classList.remove("hidden");
-        if (activeView) activeView.classList.add("hidden");
-
-        if (headerTitle) headerTitle.textContent = "Almond Jobs Pro";
+        if (activeBanner) activeBanner.classList.add("hidden");
         if (headerBadge) {
             headerBadge.textContent = "Direct Company Feeds";
             headerBadge.className = "text-[10px] font-semibold text-zinc-300 bg-white/8 px-2 py-0.5 rounded-full border border-white/10";
         }
-        if (headerSub) headerSub.textContent = "Direct Company Ingestion • Apply before public platforms saturate the applicant pool";
+        if (freePlanBtn) freePlanBtn.textContent = "Current Free Plan";
+        if (proTierBadge) {
+            proTierBadge.textContent = "Full Early Access";
+            proTierBadge.className = "text-[10px] font-semibold text-violet-200 bg-violet-500/20 border border-violet-400/30 px-2 py-0.5 rounded-md";
+        }
+        if (proBtnPrefix) proBtnPrefix.textContent = "Start Pro now ? ";
+        if (proBottomBtnLabel) proBottomBtnLabel.textContent = "Start Pro now";
 
         window.selectVipPurchaseTier("6m");
         if (typeof window.updateVipPurchaseCardsUI === "function") window.updateVipPurchaseCardsUI();
@@ -5683,6 +5684,9 @@ window.renderDirectApplyActionHtml = function({ isAuthLocked, isVipLocked, safeU
 };
 
 window.openProfileModal = function(contextReason = "") {
+    if (contextReason !== "onboarding_login") {
+        window._onboardingLoginPending = false;
+    }
     const modal = document.getElementById("profileModal");
     if (!modal) return;
 
@@ -5824,6 +5828,17 @@ window.closeProfileModal = function() {
     if (errBox) errBox.classList.add("hidden");
     const welcomeView = document.getElementById("authWelcomeView");
     if (welcomeView) welcomeView.classList.add("hidden");
+
+    if (window._onboardingLoginPending) {
+        window._onboardingLoginPending = false;
+        const loggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
+        if (!loggedIn && typeof window.openSuperOnboarding === "function") {
+            const stepToRestore = (window.onboardState && typeof window.onboardState.step === "number")
+                ? window.onboardState.step
+                : 0;
+            window.openSuperOnboarding(stepToRestore);
+        }
+    }
 };
 
 window.startResendOtpTimer = function(durationSecs = 120) {
@@ -6861,12 +6876,19 @@ window.triggerRazorpayCheckout = async function(amountInr = 699, planName = 'Alm
                             alert("Thank you for your generous coffee contribution! Your feedback is now live in the recent supporters feed.");
                         } else {
                             localStorage.setItem("almond_is_paid", "true");
+                            if (verifyData.plan_tier) localStorage.setItem("almond_plan_tier", verifyData.plan_tier);
+                            if (verifyData.remaining_str) localStorage.setItem("almond_remaining_str", verifyData.remaining_str);
+                            if (verifyData.paid_until_formatted) localStorage.setItem("almond_paid_until_formatted", verifyData.paid_until_formatted);
+                            if (typeof window.updateTopProfileBar === "function") window.updateTopProfileBar();
+                            if (typeof window.refreshUnlockedFeedsAfterAuth === "function") window.refreshUnlockedFeedsAfterAuth();
+                            if (typeof window.syncAiQuotaDisplay === "function") window.syncAiQuotaDisplay();
                             if (typeof window.closeVipPassModal === "function") window.closeVipPassModal();
                             const vipLbl = document.getElementById("topVipPassLabel");
                             if (vipLbl) vipLbl.textContent = "VIP Active ✓";
                             const topUpgLbl = document.getElementById("topUpgradeLabel");
                             if (topUpgLbl) topUpgLbl.textContent = "Pro Active ✓";
-                            alert("1-Month VIP Pass Activated! All priority corporate postings and direct application portals are now fully unlocked for 30 days.");
+                            const validMsg = verifyData.paid_until_formatted ? ` (Valid until ${verifyData.paid_until_formatted})` : "";
+                            alert(`${planName || "Almond Jobs Pro Pass"} Activated!${validMsg} All priority corporate postings and direct application portals are now fully unlocked.`);
                             const searchBtn = document.getElementById("searchJobsBtn");
                             if (searchBtn && currentProfile) {
                                 searchBtn.click();
@@ -10784,6 +10806,7 @@ window.closeSuperOnboarding = function() {
 };
 
 window.openLoginFromOnboarding = function() {
+    window._onboardingLoginPending = true;
     const modal = document.getElementById("superOnboardingModal");
     if (modal) modal.classList.add("hidden");
     if (typeof window.openAuthModal === "function") {

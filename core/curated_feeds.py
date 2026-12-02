@@ -1180,7 +1180,7 @@ def query_curated_feed(
                 filtered = mixed
 
     # Company diversity guard: avoid 4-5 consecutive rows from the same company in top results
-    if len(filtered) > 3 and clean_sort in ("best_match", "free_jobs"):
+    if len(filtered) > 3 and sort_by in ("best_match", "free_jobs"):
         diversified = []
         deferred = []
         comp_counts: Dict[str, int] = {}
