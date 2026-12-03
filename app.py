@@ -294,6 +294,13 @@ async def serve_indexnow_key():
 async def serve_indexnow_alias():
     return PlainTextResponse(INDEXNOW_KEY)
 
+@app.get("/BingSiteAuth.xml", include_in_schema=False)
+async def serve_bing_site_auth():
+    auth_path = os.path.join(STATIC_DIR, "BingSiteAuth.xml")
+    if os.path.exists(auth_path):
+        return FileResponse(auth_path, media_type="application/xml")
+    return Response(status_code=404)
+
 @app.get("/sitemap.xml", include_in_schema=False)
 async def sitemap_index():
     return Response(content=generate_sitemap_index(), media_type="application/xml")
