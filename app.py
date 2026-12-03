@@ -301,6 +301,13 @@ async def serve_bing_site_auth():
         return FileResponse(auth_path, media_type="application/xml")
     return Response(status_code=404)
 
+@app.get("/google432aa8a1b134fe0c.html", include_in_schema=False)
+async def serve_google_site_verification():
+    g_path = os.path.join(STATIC_DIR, "google432aa8a1b134fe0c.html")
+    if os.path.exists(g_path):
+        return FileResponse(g_path, media_type="text/html")
+    return Response(status_code=404)
+
 @app.get("/sitemap.xml", include_in_schema=False)
 async def sitemap_index():
     return Response(content=generate_sitemap_index(), media_type="application/xml")
