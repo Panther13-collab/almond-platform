@@ -8960,10 +8960,12 @@ window.renderOmniResults = function(result, query, append) {
             return s;
         };
         const displayComp = window.escapeClean(formatCompanyLabel(compName));
+        const hasActiveMatchContext = Boolean(window.omniMatchResumeMode) || (Array.isArray(window.activeParsedSkills) && window.activeParsedSkills.length > 0) || Boolean(query && String(query).trim());
         const matchPct = (typeof job.match_score === "number" && job.match_score > 0) ? Math.min(99, Math.max(50, Math.round(job.match_score))) : 0;
-        // User requested: No need to show match percentage on blurred cards!
-        const matchBadgeHtml = (!isBlurredVip && matchPct > 0)
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${matchPct}% Match</span>`
+        const matchBadgeHtml = !isBlurredVip
+            ? ((hasActiveMatchContext && matchPct > 0)
+                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${matchPct}% Match</span>`
+                : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Verified Portal</span>`)
             : "";
         const letter = window.escapeClean(displayComp.charAt(0).toUpperCase());
         const safeUrl = (job.url && /^(https?:\/\/)/i.test(job.url)) ? encodeURI(job.url) : "#";
@@ -9000,7 +9002,7 @@ window.renderOmniResults = function(result, query, append) {
                 }
             }
             applyActionHtml = `
-                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="omni-apply-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
                     <span>Apply Direct</span>
                     <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
                 </a>
@@ -9016,6 +9018,7 @@ window.renderOmniResults = function(result, query, append) {
                         <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                         <span>${lockLabel}</span>
                     </button>
+                    <span class="text-[10px] font-semibold text-violet-700">Early-bird window &bull; Direct company link</span>
                 </div>
             `;
         } else {
@@ -10882,6 +10885,9 @@ window.setOnboardPackage = function(lpa, clickedBtn) {
         const t2 = clickedBtn.querySelector("span:last-child");
         if (t1) t1.className = "text-base font-black text-white block";
         if (t2) t2.className = "text-xs text-slate-300 font-medium block mt-0.5";
+        if (window.onboardState && window.onboardState.step === 3) {
+            setTimeout(() => { if (window.onboardState && window.onboardState.step === 3) window.goToOnboardStep(4); }, 180);
+        }
     }
 };
 
@@ -11160,6 +11166,9 @@ window.setOnboardExperience = function(exp, clickedBtn) {
         const spans = clickedBtn.querySelectorAll("span");
         if (spans[0]) spans[0].className = "text-base font-black text-white block";
         if (spans[1]) spans[1].className = "text-xs text-slate-300 font-medium block mt-0.5";
+        if (window.onboardState && window.onboardState.step === 2) {
+            setTimeout(() => { if (window.onboardState && window.onboardState.step === 2) window.goToOnboardStep(3); }, 180);
+        }
     }
 };
 
@@ -11258,16 +11267,15 @@ window.launchAlmondNeuralEngine = function() {
     const pct = document.getElementById("jarvisProgressPercent");
     if (pct) pct.textContent = "10%";
 
-    // Smooth neural calibration sequence over 3.5 seconds
-    setTimeout(() => { if (pct) pct.textContent = "38%"; }, 700);
-    setTimeout(() => { if (pct) pct.textContent = "68%"; }, 1600);
-    setTimeout(() => { if (pct) pct.textContent = "92%"; }, 2600);
-    setTimeout(() => { if (pct) pct.textContent = "100%"; }, 3300);
+    // Fast calibration sequence (800ms)
+    setTimeout(() => { if (pct) pct.textContent = "38%"; }, 150);
+    setTimeout(() => { if (pct) pct.textContent = "68%"; }, 350);
+    setTimeout(() => { if (pct) pct.textContent = "92%"; }, 550);
+    setTimeout(() => { if (pct) pct.textContent = "100%"; }, 720);
 
-    // Seamless handoff to main platform feed at 3.5 seconds
     setTimeout(() => {
         window.completeOnboardingHandoff();
-    }, 3500);
+    }, 800);
 };
 
 // Backward-compatible alias
@@ -11363,3 +11371,69 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
+
+// Hydrate homepage testimonials safely from real community contributions
+window.loadHomepageTestimonials = async function() {
+    const grid = document.getElementById("testimonialsGrid");
+    if (!grid) return;
+    try {
+        const resp = await fetch("/api/contributions/recent?limit=12");
+        if (!resp.ok) return;
+        const data = await resp.json().catch(() => null);
+        const items = (data && Array.isArray(data.contributions)) ? data.contributions : [];
+        const valid = items.filter(c => c && typeof c.message === "string" && c.message.trim().length >= 8).slice(0, 3);
+        if (valid.length === 0) return;
+
+        grid.innerHTML = "";
+        valid.forEach(item => {
+            const card = document.createElement("div");
+            card.className = "bg-white/95 rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-4";
+
+            const quote = document.createElement("p");
+            quote.className = "text-xs sm:text-sm text-slate-700 leading-relaxed font-medium";
+            quote.textContent = "\u201C" + item.message.trim() + "\u201D";
+
+            const footer = document.createElement("div");
+            footer.className = "flex items-center justify-between gap-2 pt-3 border-t border-slate-100";
+
+            const left = document.createElement("div");
+            left.className = "flex items-center gap-2.5 min-w-0";
+
+            const rawName = (item.name || "Verified Candidate").trim();
+            const initials = rawName.split(/\s+/).map(w => w[0] || "").join("").toUpperCase().slice(0, 2) || "AJ";
+            const avatar = document.createElement("div");
+            avatar.className = "w-8 h-8 rounded-full bg-violet-100 text-violet-800 font-black text-xs flex items-center justify-center shrink-0";
+            avatar.textContent = initials;
+
+            const meta = document.createElement("div");
+            meta.className = "min-w-0";
+            const nameEl = document.createElement("div");
+            nameEl.className = "text-xs font-bold text-slate-900 truncate";
+            nameEl.textContent = rawName;
+            const roleEl = document.createElement("div");
+            roleEl.className = "text-[11px] text-slate-500 font-medium";
+            roleEl.textContent = "Verified Almond Jobs Member";
+            meta.appendChild(nameEl);
+            meta.appendChild(roleEl);
+
+            left.appendChild(avatar);
+            left.appendChild(meta);
+
+            const badge = document.createElement("span");
+            badge.className = "text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0";
+            badge.textContent = "\u2713 Verified";
+
+            footer.appendChild(left);
+            footer.appendChild(badge);
+            card.appendChild(quote);
+            card.appendChild(footer);
+            grid.appendChild(card);
+        });
+    } catch (_) {}
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    if (typeof window.loadHomepageTestimonials === "function") {
+        window.loadHomepageTestimonials();
+    }
+});
