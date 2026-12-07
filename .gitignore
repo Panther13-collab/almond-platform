@@ -39,6 +39,8 @@ kage.webm
 static/test_*
 static/check_*
 static/almond_*
+!static/almond_explainer_16x9.mp4
+!static/almond_explainer_poster.jpg
 static/kage_frames/
 static/kage_cropped*
 static/kage_original*

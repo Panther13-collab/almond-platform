@@ -860,7 +860,15 @@
     <div id="story-viewport" class="relative w-full min-h-screen">
 
         <!-- PERSISTENT CLEAN MINIMALIST BACKDROP -->
-        <div id="persistentHeroBg" class="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#faf8f5]"></div>
+        <div id="persistentHeroBg" class="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#faf8f5]">
+            <!-- Subtle Architectural Dot Grid (fades cleanly toward edges) -->
+            <div class="absolute inset-0 opacity-[0.42]" style="background-image: radial-gradient(rgba(109, 40, 217, 0.14) 1px, transparent 1px); background-size: 26px 26px; mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 45%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 45%, transparent 100%);"></div>
+            <!-- Soft Ambient Multi-Tone Glows -->
+            <div class="absolute -top-36 left-1/2 -translate-x-1/2 w-[920px] h-[520px] rounded-full blur-3xl opacity-45 animate-ambient" style="background: radial-gradient(circle, rgba(124, 58, 237, 0.14) 0%, rgba(99, 102, 241, 0.06) 48%, transparent 75%);"></div>
+            <div class="hidden sm:block absolute top-[28%] -left-40 w-[520px] h-[520px] rounded-full blur-3xl opacity-40" style="background: radial-gradient(circle, rgba(16, 185, 129, 0.10) 0%, transparent 70%);"></div>
+            <div class="hidden sm:block absolute top-[18%] -right-40 w-[520px] h-[520px] rounded-full blur-3xl opacity-35" style="background: radial-gradient(circle, rgba(223, 183, 108, 0.16) 0%, transparent 70%);"></div>
+            <div class="absolute -bottom-40 left-1/3 w-[680px] h-[420px] rounded-full blur-3xl opacity-30" style="background: radial-gradient(circle, rgba(139, 92, 246, 0.10) 0%, transparent 72%);"></div>
+        </div>
 
         <div id="story-track" class="w-full relative z-10 flex flex-col">
 
@@ -880,6 +888,23 @@
                     <p class="text-xs sm:text-sm text-slate-500 font-medium max-w-md mx-auto mb-5 leading-normal text-center">
                         Zero brokers &bull; Zero recruiter fees &bull; 100% direct company applications
                     </p>
+
+                    <!-- OPTION A: CENTERED LANDSCAPE EXPLAINER VIDEO DIRECTLY BELOW TAGLINE -->
+                    <div id="heroExplainerVideoCard" class="w-full max-w-2xl mx-auto mb-6 rounded-2xl bg-white/95 border border-slate-200/90 shadow-md overflow-hidden text-left">
+                        <div class="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/80">
+                            <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+                                <span>Why Almond Jobs? (Direct Portals vs. Crowded Job Boards)</span>
+                            </span>
+                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">0% Brokers</span>
+                        </div>
+                        <div class="relative w-full aspect-video bg-slate-950">
+                            <video id="heroExplainerVideo" controls playsinline preload="metadata" poster="/static/almond_explainer_poster.jpg?v=2" class="w-full h-full object-cover">
+                                <source src="/static/almond_explainer_16x9.mp4?v=2" type="video/mp4">
+                                Your browser does not support HTML5 video.
+                            </video>
+                        </div>
+                    </div>
 
                     <!-- UNIFIED OMNI-SEARCH & RESUME BAR (CLEAN HIERARCHY) -->
                     <div id="omniSearchBarContainer" class="w-full max-w-3xl mx-auto mb-7 space-y-2.5">
@@ -3452,7 +3477,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261207_v48_marquee_testimonials_onboard_fix"></script>
+    <script src="/static/app.js?v=20261207_v49_global_reviews_modern_bg"></script>
     <script>
         lucide.createIcons();
     </script>

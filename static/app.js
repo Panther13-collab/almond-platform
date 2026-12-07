@@ -11369,76 +11369,100 @@ document.addEventListener("DOMContentLoaded", () => {
 // Render continuous scrolling placement & referral testimonials marquee
 window.ALMOND_PLACEMENT_REVIEWS = [
     {
-        name: "Arjun Mehta",
-        role: "Senior Backend Engineer • Selected via Stripe Direct Portal",
-        tag: "Remote • US Company (from Bengaluru)",
-        quote: "Applied straight on Stripe's career page within 3 hours of the opening going live here. Zero consultancy calls, clean interview loop, and I now work remotely for a San Francisco team from Bengaluru."
+        name: "Lucas Meyer",
+        role: "Backend Engineer • Selected at Stripe",
+        tag: "Remote • US Team",
+        quote: "Found the opening less than two hours after it went up, clicked straight through to their careers page, and got an intro call the next week. No middleman emails at all."
     },
     {
-        name: "Priya Nair",
-        role: "Product Analyst • Referred 4 College Friends",
-        tag: "Friend Group Selected",
-        quote: "After I got my offer at Razorpay through a direct link, I shared Almond Jobs in our alumni group. Four of my friends landed interviews at Swiggy, Postman, and Freshworks—their families literally called to thank me."
+        name: "Hannah Brooks",
+        role: "Product Designer • Selected at a 40-person SaaS Studio",
+        tag: "Small Team • Direct Hire",
+        quote: "I always skipped big job boards because small studios rarely get seen there. Ended up joining a tight 40-person product team straight off their own site."
     },
     {
-        name: "Rohan Deshmukh",
-        role: "Full-Stack Developer • Selected at Delivery Hero",
-        tag: "Remote • Germany (Berlin Team)",
-        quote: "I filtered for remote Germany & EU engineering roles and applied directly on Greenhouse without any agency cut. Got selected by a Berlin product team and kept 100% of my offered compensation."
+        name: "Daniel Okafor",
+        role: "Cloud Engineer • Selected at Shopify",
+        tag: "Remote • Canada & Global",
+        quote: "Shared this with three friends from my study group when we were all tired of agency spam. Two of us landed offers this month and our families couldn't be happier."
     },
     {
-        name: "Sneha Iyer",
-        role: "Frontend Engineer • Selected at Monzo Partner Team",
-        tag: "Remote • UK Opportunity",
-        quote: "Every other board gave me expired links or third-party recruiters asking for part of my salary. Here I clicked straight into UK company portals from Chennai and cracked a remote role in 3 weeks."
+        name: "Claire Laurent",
+        role: "Data Analyst • Selected at a Boutique FinTech",
+        tag: "UK & EU Remote",
+        quote: "Used to click expired links every evening on other sites. Here every posting took me directly to the real hiring form, and I joined a small FinTech team remotely."
     },
     {
-        name: "Vikramaditya Rao",
-        role: "Data Engineer • Selected at Databricks Partner",
-        tag: "Referred Cousin & Batchmates",
-        quote: "Shared this platform with my younger brother and three batchmates who were stuck in consultancy loops. Two got placed in Pune product teams and one landed a remote UK analyst role—everyone at home is thrilled."
+        name: "Min-Jun Park",
+        role: "ML Engineer • Selected at Databricks",
+        tag: "Day-0 Applicant",
+        quote: "Applying early really makes the difference. Once I uploaded my resume, I saw two new openings right away and heard back from an internal recruiter in four days."
     },
     {
-        name: "Ananya Krishnan",
-        role: "ML Engineer • Selected via Ashby Direct",
-        tag: "Day-0 Pro Applicant",
-        quote: "Being among the first 15 applicants on Day-0 openings changed everything. My resume actually reached the hiring manager instead of getting buried under 1,000 LinkedIn Easy Apply clicks."
+        name: "Sofia Morales",
+        role: "Frontend Developer • Selected at Linear",
+        tag: "Referred 5 Friends",
+        quote: "Passed the link to five classmates after my final round. Four of them got interviews at completely different companies?still getting thank-you texts from them."
     },
     {
-        name: "Siddharth Verma",
-        role: "DevOps Engineer • Selected at Remote US SaaS",
-        tag: "Remote • USA (from Pune)",
-        quote: "Used the location filter for US Remote + direct company portals. The tailored AI pitch helped me highlight my Kubernetes work cleanly and I got an offer directly from the VP of Engineering."
-    },
-    {
-        name: "Meenakshi Sundaram",
-        role: "QA Automation Lead • Selected at FinTech Corp",
-        tag: "Referred 6 Colleagues",
-        quote: "When our previous project wrapped up, I shared Almond Jobs with six teammates. Five of us are now placed across different product companies without paying a single rupee to any broker."
-    },
-    {
-        name: "Aditya Kulkarni",
-        role: "Cloud Architect • Selected in Munich Remote Hub",
+        name: "Noah Lindqvist",
+        role: "Site Reliability Engineer • Selected at Delivery Hero",
         tag: "Remote • Germany",
-        quote: "Found unadvertised German tech openings with clear salary bands. Direct Workday and Lever links meant my profile went straight to the internal talent team."
+        quote: "Filtered specifically for remote roles in Germany without relocation stress. Went straight to the company portal, no agency taking a slice of the offer."
     },
     {
-        name: "Neha Sharma",
-        role: "Associate PM • Selected via Greenhouse Direct",
-        tag: "Fresher to Product Role",
-        quote: "As a fresher I kept getting ghosted by agencies. Almond Jobs showed me real entry-level product openings with direct links and helped me build a tailored cover letter in seconds."
+        name: "Rachel Kim",
+        role: "Operations Lead • Selected at a 25-person Logistics Startup",
+        tag: "Startup Hire",
+        quote: "Not a software engineer, so I wasn't sure it would have roles for me, but I found a great early-stage operations role and applied directly to the founders."
     },
     {
-        name: "Kiran Joseph",
-        role: "Security Engineer • Selected at London Cyber Firm",
-        tag: "Remote • UK (from Kochi)",
-        quote: "Applied directly to a London security startup from Kochi. No middleman markup, fast screening call, and transparent GBP compensation right from day one."
+        name: "Mateo Silva",
+        role: "Full-Stack Engineer • Selected at GitLab",
+        tag: "100% Remote",
+        quote: "Spent two months getting zero replies on crowded portals. Switching to direct company applications here got me three interviews in my first ten days."
     },
     {
-        name: "Deepak Narayanan",
-        role: "Software Engineer • Referred Entire Study Circle",
-        tag: "Community Referral Champion",
-        quote: "Recommended Almond Jobs to my friends and relatives looking for remote and India tech jobs. Three of them got selected in different companies this month and can't stop praising how clean it is."
+        name: "Elena Popova",
+        role: "QA Automation Engineer • Selected at Monzo",
+        tag: "Remote • UK",
+        quote: "My cousin recommended Almond Jobs after landing her UK remote role. I tried it out, liked the tailored pitch helper, and signed my offer letter three weeks later."
+    },
+    {
+        name: "Samir Hassan",
+        role: "DevOps Specialist • Selected at a Mid-Size HealthTech",
+        tag: "0% Consultancy Cut",
+        quote: "What convinced me was seeing the actual company domain on every Apply button. No shady third-party forms asking for fees or salary percentages."
+    },
+    {
+        name: "Chloe Bennett",
+        role: "Marketing Analyst • Selected at HubSpot",
+        tag: "Non-IT Direct Role",
+        quote: "Sent this to my younger brother and two roommates too. We all ended up interviewing directly with hiring managers instead of chasing random consultancies."
+    },
+    {
+        name: "Kenji Sato",
+        role: "Platform Engineer • Selected at Cloudflare",
+        tag: "Global Remote",
+        quote: "Simple, fast, and honest. Uploaded my resume once, saw the roles that actually matched my stack, and applied right on the employer's portal."
+    },
+    {
+        name: "Liam O'Connor",
+        role: "Security Engineer • Selected at a Seed-Stage Cyber Firm",
+        tag: "Small Startup • UK",
+        quote: "Really appreciated the small-company openings mixed in alongside the big names. Less competition and my application actually got read the same afternoon."
+    },
+    {
+        name: "Maya Patel",
+        role: "Product Manager • Selected at Atlassian",
+        tag: "Referred Friends & Family",
+        quote: "After getting my PM offer, I shared it in our family and college chats?two more people from our circle got selected in different firms within a month."
+    },
+    {
+        name: "Tarek Mansour",
+        role: "Solutions Architect • Selected at a European Cloud Partner",
+        tag: "Remote • EU & US",
+        quote: "Used the location and salary filters to target remote European teams from home. Clean experience from search to offer, and zero recruiter interference."
     }
 ];
 
