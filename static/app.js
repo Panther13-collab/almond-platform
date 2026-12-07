@@ -5581,7 +5581,7 @@ window.switchAuthTab = function(tab) {
         if (confirmPassField) confirmPassField.classList.remove("hidden");
         const confirmPassInput = document.getElementById("authConfirmPasswordInput");
         if (confirmPassInput) confirmPassInput.required = true;
-        if (submitBtnText) submitBtnText.textContent = "Create Free Account →";
+        if (submitBtnText) submitBtnText.textContent = "Create Free Account";
         if (toggleHint) toggleHint.innerHTML = `Already have an account? <button type="button" onclick="switchAuthTab('login')" class="text-violet-700 font-bold hover:underline cursor-pointer">Log in with Email</button>`;
     } else {
         if (passInput) passInput.setAttribute("autocomplete", "current-password");
@@ -6364,7 +6364,7 @@ window.executeDirectSignupFallback = async function(email, password, fullName) {
         if (submitBtn) {
             submitBtn.disabled = false;
             submitBtn.classList.remove("opacity-70");
-            submitBtn.innerHTML = `<span id="authSubmitBtnText">Create Free Account &rarr;</span><i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>`;
+            submitBtn.innerHTML = `<span id="authSubmitBtnText">Create Free Account</span><i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>`;
         }
         if (verifyBtn) {
             verifyBtn.disabled = false;
@@ -8184,6 +8184,9 @@ window.submitOmniManualSearch = function() {
     if (container) container.classList.remove("hidden");
     window.omniCurrentOffset = 0;
     window.omniCurrentQuery = trimmed;
+    if (container) {
+        requestAnimationFrame(() => container.scrollIntoView({ behavior: "smooth", block: "start" }));
+    }
     window.executeOmniSearch(trimmed, false);
 };
 
@@ -8960,7 +8963,7 @@ window.renderOmniResults = function(result, query, append) {
             return s;
         };
         const displayComp = window.escapeClean(formatCompanyLabel(compName));
-        const hasActiveMatchContext = Boolean(window.omniMatchResumeMode) || (Array.isArray(window.activeParsedSkills) && window.activeParsedSkills.length > 0) || Boolean(query && String(query).trim());
+        const hasActiveMatchContext = Boolean(window.omniMatchResumeMode) && Array.isArray(window.activeParsedSkills) && window.activeParsedSkills.length > 0;
         const matchPct = (typeof job.match_score === "number" && job.match_score > 0) ? Math.min(99, Math.max(50, Math.round(job.match_score))) : 0;
         const matchBadgeHtml = !isBlurredVip
             ? ((hasActiveMatchContext && matchPct > 0)
@@ -11402,7 +11405,7 @@ window.ALMOND_PLACEMENT_REVIEWS = [
         name: "Sofia Morales",
         role: "Frontend Developer • Selected at Linear",
         tag: "Referred 5 Friends",
-        quote: "Passed the link to five classmates after my final round. Four of them got interviews at completely different companies?still getting thank-you texts from them."
+        quote: "Passed the link to five classmates after my final round. Four of them got interviews at completely different companies — still getting thank-you texts from them."
     },
     {
         name: "Noah Lindqvist",
@@ -11526,7 +11529,8 @@ window.loadHomepageTestimonials = async function() {
             const extra = items
                 .filter(c => c && typeof c.message === "string" && c.message.trim().length >= 35)
                 .map(c => ({ name: c.name || "Verified Applicant", role: "Verified Almond Jobs Member", tag: "Community Story", quote: c.message.trim() }));
-            if (extra.length > 0) reviews = extra.concat(reviews);
+            const cleanedExtra = extra.filter(item => !/\b(test|dummy|sample|demo)\b/i.test(`${item.name} ${item.quote}`) && item.quote.length >= 48);
+            if (cleanedExtra.length > 0) reviews = reviews.concat(cleanedExtra);
         }
     } catch (_) {}
 

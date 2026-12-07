@@ -441,7 +441,7 @@
             overflow-x: hidden !important;
             overflow-y: auto !important;
             scroll-behavior: auto !important;
-            background-color: #faf8f5 !important;
+            background-color: #faf7f0 !important;
             -webkit-overflow-scrolling: touch;
             touch-action: pan-y;
         }
@@ -449,7 +449,7 @@
         body {
             overflow-x: hidden !important;
             min-height: 100% !important;
-            background-color: #faf8f5 !important;
+            background-color: #faf7f0 !important;
             color: #0f172a;
             -webkit-overflow-scrolling: touch;
             touch-action: pan-y;
@@ -496,7 +496,7 @@
             z-index: 0 !important;
             pointer-events: none !important;
             overflow: hidden !important;
-            background-color: #faf8f5 !important;
+            background-color: #faf7f0 !important;
             opacity: 1 !important;
         }
 
@@ -647,6 +647,28 @@
             0%, 100% { transform: translateX(0); }
             20%, 60% { transform: translateX(-8px); }
             40%, 80% { transform: translateX(8px); }
+        }
+        @keyframes almondCreamDriftA {
+            0% { transform: translate3d(-50%, 0, 0) scale(1); opacity: 0.42; }
+            100% { transform: translate3d(calc(-50% + 26px), 16px, 0) scale(1.06); opacity: 0.56; }
+        }
+        @keyframes almondCreamDriftB {
+            0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.34; }
+            100% { transform: translate3d(-22px, 20px, 0) scale(1.08); opacity: 0.48; }
+        }
+        @keyframes almondCreamDriftC {
+            0% { transform: translate3d(0, 0, 0) scale(1); opacity: 0.32; }
+            100% { transform: translate3d(24px, -16px, 0) scale(1.05); opacity: 0.46; }
+        }
+        @keyframes almondDotParallax {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(16px, 12px, 0); }
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .almond-cream-glow-a { animation: almondCreamDriftA 22s ease-in-out infinite alternate; will-change: transform, opacity; }
+            .almond-cream-glow-b { animation: almondCreamDriftB 27s ease-in-out infinite alternate; will-change: transform, opacity; }
+            .almond-cream-glow-c { animation: almondCreamDriftC 25s ease-in-out infinite alternate; will-change: transform, opacity; }
+            .almond-cream-grid { animation: almondDotParallax 28s ease-in-out infinite alternate; will-change: transform; }
         }
         #heroExplainerVideo::cue {
             background-color: rgba(10, 14, 24, 0.85);
@@ -868,14 +890,16 @@
     <div id="story-viewport" class="relative w-full min-h-screen">
 
         <!-- PERSISTENT CLEAN MINIMALIST BACKDROP -->
-        <div id="persistentHeroBg" class="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#faf8f5]">
+        <div id="persistentHeroBg" class="fixed inset-0 pointer-events-none z-0 overflow-hidden bg-[#faf7f0]">
+            <!-- Warm Creamy Radial Base -->
+            <div class="absolute inset-0" style="background: radial-gradient(circle at 50% 10%, rgba(253, 242, 224, 0.85) 0%, rgba(250, 247, 240, 0.4) 55%, rgba(246, 242, 234, 0.9) 100%);"></div>
             <!-- Subtle Architectural Dot Grid (fades cleanly toward edges) -->
-            <div class="absolute inset-0 opacity-[0.42]" style="background-image: radial-gradient(rgba(109, 40, 217, 0.14) 1px, transparent 1px); background-size: 26px 26px; mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 45%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 45%, transparent 100%);"></div>
+            <div class="almond-cream-grid absolute -inset-6 opacity-[0.40]" style="background-image: radial-gradient(rgba(109, 40, 217, 0.13) 1px, transparent 1px); background-size: 26px 26px; mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 45%, transparent 100%); -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 25%, #000 45%, transparent 100%);"></div>
             <!-- Soft Ambient Multi-Tone Glows -->
-            <div class="absolute -top-36 left-1/2 -translate-x-1/2 w-[920px] h-[520px] rounded-full blur-3xl opacity-45 animate-ambient" style="background: radial-gradient(circle, rgba(124, 58, 237, 0.14) 0%, rgba(99, 102, 241, 0.06) 48%, transparent 75%);"></div>
-            <div class="hidden sm:block absolute top-[28%] -left-40 w-[520px] h-[520px] rounded-full blur-3xl opacity-40" style="background: radial-gradient(circle, rgba(16, 185, 129, 0.10) 0%, transparent 70%);"></div>
-            <div class="hidden sm:block absolute top-[18%] -right-40 w-[520px] h-[520px] rounded-full blur-3xl opacity-35" style="background: radial-gradient(circle, rgba(223, 183, 108, 0.16) 0%, transparent 70%);"></div>
-            <div class="absolute -bottom-40 left-1/3 w-[680px] h-[420px] rounded-full blur-3xl opacity-30" style="background: radial-gradient(circle, rgba(139, 92, 246, 0.10) 0%, transparent 72%);"></div>
+            <div class="almond-cream-glow-a absolute -top-36 left-1/2 -translate-x-1/2 w-[920px] h-[520px] rounded-full blur-3xl opacity-45" style="background: radial-gradient(circle, rgba(234, 197, 134, 0.24) 0%, rgba(124, 58, 237, 0.11) 48%, transparent 75%);"></div>
+            <div class="almond-cream-glow-b hidden sm:block absolute top-[28%] -left-40 w-[520px] h-[520px] rounded-full blur-3xl opacity-38" style="background: radial-gradient(circle, rgba(16, 185, 129, 0.10) 0%, rgba(251, 227, 184, 0.16) 50%, transparent 72%);"></div>
+            <div class="almond-cream-glow-c hidden sm:block absolute top-[18%] -right-40 w-[520px] h-[520px] rounded-full blur-3xl opacity-38" style="background: radial-gradient(circle, rgba(223, 183, 108, 0.22) 0%, rgba(139, 92, 246, 0.08) 55%, transparent 72%);"></div>
+            <div class="almond-cream-glow-b absolute -bottom-40 left-1/3 w-[680px] h-[420px] rounded-full blur-3xl opacity-30" style="background: radial-gradient(circle, rgba(139, 92, 246, 0.10) 0%, rgba(245, 222, 179, 0.14) 55%, transparent 75%);"></div>
         </div>
 
         <div id="story-track" class="w-full relative z-10 flex flex-col">
@@ -884,7 +908,7 @@
             <section id="hero" class="story-page w-full min-h-[92vh] sm:min-h-screen relative overflow-visible bg-transparent flex flex-col justify-start items-center">
                 
                 <!-- Centered Hero Content (Mobile-Optimized Above the Fold) -->
-                <div class="max-w-6xl mx-auto w-full relative z-10 flex flex-col justify-start items-center text-center px-4 sm:px-6 lg:px-8 pt-12 sm:pt-20 pb-6 sm:pb-10">
+                <div class="max-w-6xl mx-auto w-full relative z-10 flex flex-col justify-start items-center text-center px-4 sm:px-6 lg:px-8 pt-[72px] sm:pt-20 pb-6 sm:pb-10">
 
                     <!-- Compact Punchy Headline -->
                     <h1 class="text-2xl sm:text-4xl md:text-5xl font-black text-slate-950 tracking-tight leading-tight max-w-3xl mx-auto mb-2 text-center select-none">
@@ -1012,7 +1036,7 @@
                     </div>
 
                     <!-- DIRECT INLINE RESULTS STREAM (Directly below the search bar) -->
-                    <div id="omniSearchResultsContainer" class="hidden w-full max-w-5xl mx-auto mb-10">
+                    <div id="omniSearchResultsContainer" class="hidden w-full max-w-5xl mx-auto mb-10 scroll-mt-24">
                         <!-- Feed Header & Export/Sort/Refresh Actions -->
                         <div class="flex items-center justify-between gap-3 mb-4 flex-wrap px-1">
                             <div class="flex items-center gap-2 flex-wrap">
@@ -1435,7 +1459,7 @@
         </section>
 
         <!-- STREAMLINED COMPACT FOOTER: COPYRIGHT & LEGAL COMPLIANCE -->
-        <footer id="bottomDirectoryFooter" class="w-full shrink-0 relative z-30 border-t border-slate-200/90 bg-white/95 px-4 sm:px-8 lg:px-12 pt-4 pb-20 sm:py-5 text-slate-800">
+        <footer id="bottomDirectoryFooter" class="w-full shrink-0 relative z-30 border-t border-slate-200/90 bg-white/95 px-4 sm:px-8 lg:px-12 pt-5 pb-20 sm:py-5 sm:pr-40 text-slate-800">
             <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500 font-medium">
                 <div class="flex items-center gap-2">
                     <img src="/static/logo.png" alt="Almond Logo" class="w-4 h-4 object-contain">
@@ -1707,6 +1731,20 @@
                         <div class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span><span>Apply on the company's own career page</span></div>
                         <div class="flex items-center gap-2"><span class="text-emerald-600 font-bold">✓</span><span>See new openings before the crowd</span></div>
                     </div>
+                    <div class="mt-4 pt-4 border-t border-slate-200/80 grid grid-cols-3 gap-2 sm:gap-3 text-left max-w-xl">
+                        <div class="px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-2xs">
+                            <span class="block text-base sm:text-lg font-black text-slate-950 tracking-tight" id="onboardLivePortalsStat">3.3M+</span>
+                            <span class="block text-[10px] sm:text-[11px] font-semibold text-slate-500 leading-tight mt-0.5">Company portals synced</span>
+                        </div>
+                        <div class="px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-2xs">
+                            <span class="block text-base sm:text-lg font-black text-violet-700 tracking-tight">9,300+</span>
+                            <span class="block text-[10px] sm:text-[11px] font-semibold text-slate-500 leading-tight mt-0.5">Active direct openings</span>
+                        </div>
+                        <div class="px-3 py-2.5 rounded-xl bg-white/90 border border-slate-200/80 shadow-2xs">
+                            <span class="block text-base sm:text-lg font-black text-emerald-700 tracking-tight">0% Fees</span>
+                            <span class="block text-[10px] sm:text-[11px] font-semibold text-slate-500 leading-tight mt-0.5">Greenhouse &bull; Lever &bull; Ashby</span>
+                        </div>
+                    </div>
                 </div>
             </div>
 
@@ -1806,7 +1844,7 @@
                         What is your target package?
                     </h2>
                     <p class="text-sm sm:text-base font-medium text-slate-600">
-                        Optional — pick a range or skip to see all salary bands.
+                        Optional — INR LPA or Global USD/EUR equivalent (choose 25+ LPA / Global for US/UK/EU roles), or skip to see all bands.
                     </p>
                 </div>
 
@@ -3241,7 +3279,7 @@
                     <input type="text" id="authHoneypotInput" name="website" tabindex="-1" autocomplete="off" class="hidden" aria-hidden="true">
 
                     <button type="submit" id="authSubmitBtn" class="w-full min-h-[48px] mt-1 py-3 bg-gradient-to-r from-violet-600 via-purple-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs sm:text-sm uppercase tracking-wider rounded-xl shadow-md shadow-violet-600/25 transition transform active:scale-98 cursor-pointer flex items-center justify-center gap-2">
-                        <span id="authSubmitBtnText">Create Free Account &rarr;</span>
+                        <span id="authSubmitBtnText">Create Free Account</span>
                         <i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>
                     </button>
                 </form>
@@ -3486,7 +3524,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261207_v50_v6_video_captions"></script>
+    <script src="/static/app.js?v=20261207_v51_ux_audit_polish"></script>
     <script>
         lucide.createIcons();
     </script>
@@ -3965,7 +4003,7 @@
     </script>
 
     <!-- Floating Candidate Feedback Trigger -->
-    <button type="button" id="floatingFeedbackBtn" onclick="openCandidateFeedbackModal()" class="fixed bottom-3 sm:bottom-6 right-3 sm:right-6 z-30 px-3 py-2 sm:px-4 sm:py-2.5 rounded-full bg-slate-950/90 hover:bg-slate-900 text-white font-extrabold text-[11px] sm:text-xs shadow-xl border border-slate-700/80 backdrop-blur-md flex items-center gap-1.5 sm:gap-2 hover:scale-105 active:scale-95 transition cursor-pointer" title="Share feedback, report a broken link, or request a company to crawl">
+    <button type="button" id="floatingFeedbackBtn" onclick="openCandidateFeedbackModal()" class="fixed bottom-3 sm:bottom-5 right-3 sm:right-5 z-30 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full bg-slate-950/90 hover:bg-slate-900 text-white font-extrabold text-[11px] sm:text-xs shadow-lg border border-slate-700/80 backdrop-blur-md flex items-center gap-1.5 hover:scale-105 active:scale-95 transition cursor-pointer" title="Share feedback, report a broken link, or request a company to crawl">
         <span class="text-amber-400">💡</span>
         <span>Feedback</span>
     </button>

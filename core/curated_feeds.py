@@ -172,10 +172,50 @@ def _fetch_url_with_timeout(url: str, timeout: int = 12) -> str:
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read().decode("utf-8")
 
-def estimate_job_package(role_str: str, company_str: str, feed_type: str = "") -> Tuple[float, str]:
+def is_non_india_global_loc(location_str: str) -> bool:
+    """Return True when listing location targets non-India global hubs or US/EU/UK/Global remote."""
+    loc = (location_str or "").lower()
+    if not loc:
+        return False
+    india_markers = ("india", "bengaluru", "bangalore", "hyderabad", "pune", "chennai", "mumbai", "delhi", "noida", "gurgaon", "gurugram", "kolkata")
+    if any(m in loc for m in india_markers):
+        return False
+    global_markers = (
+        "usa", "united states", "u.s.", "canada", "uk", "united kingdom", "london", "england",
+        "germany", "berlin", "munich", "europe", "eu", "dublin", "ireland", "amsterdam", "paris",
+        "france", "spain", "japan", "tokyo", "singapore", "australia", "sydney", "dubai", "uae",
+        "san francisco", "new york", "seattle", "austin", "boston", "chicago", "los angeles", "toronto", "vancouver",
+        "worldwide", "americas", "emea", "apac"
+    )
+    return any(m in loc for m in global_markers) or loc.strip() in ("remote", "global")
+
+
+def _resolve_regional_package_display(existing_pkg: str, role_str: str, company_str: str, feed_type: str, loc_str: str) -> Tuple[float, str]:
+    """Compute package_inr_lpa + region-appropriate package_display (replacing stale LPA on non-India roles)."""
+    pkg_val, pkg_disp = estimate_job_package(role_str, company_str, feed_type, loc_str)
+    existing = str(existing_pkg or "")
+    if is_non_india_global_loc(loc_str) and (not existing or "LPA" in existing):
+        return pkg_val, pkg_disp
+    return pkg_val, (existing or pkg_disp)
+
+
+def estimate_job_package(role_str: str, company_str: str, feed_type: str = "", location_str: str = "") -> Tuple[float, str]:
     """Calculate verified compensation benchmark / package tier for direct corporate listing."""
     r = (role_str or "").lower()
     c = (company_str or "").lower()
+    if is_non_india_global_loc(location_str):
+        tier1_g = any(top in c for top in ["google", "microsoft", "amazon", "apple", "meta", "stripe", "uber", "databricks", "netflix", "salesforce", "adobe", "nvidia", "palantir", "qualcomm", "intel", "amd", "cisco", "oracle"])
+        if feed_type == "internships" or re.search(r"\b(intern|internship|interns|co-op)\b", r):
+            return (8.0, "$45 - $65 / hr (Global Intern Band)") if tier1_g else (5.5, "$30 - $48 / hr (Global Intern Band)")
+        if re.search(r"\b(ai|ml|quant|llm|nlp)\b|machine learning|deep learning|computer vision", r):
+            return (34.0, "$175k - $260k (Global AI/ML Band)") if tier1_g else (22.0, "$140k - $210k (Global AI/ML Band)")
+        if any(k in r for k in ["lead", "principal", "staff", "architect", "senior", "director"]):
+            return (45.0, "$190k - $290k (Global Leadership Band)") if tier1_g else (28.0, "$145k - $220k (Global Senior Band)")
+        if any(k in r for k in ["software", "developer", "backend", "frontend", "full stack", "devops", "cloud", "security", "systems"]):
+            return (26.0, "$140k - $205k (Global Tier-1 Band)") if tier1_g else (16.5, "$110k - $165k (Global Direct Band)")
+        if any(k in r for k in ["product", "program", "analytics", "data analyst", "bi engineer"]):
+            return (22.0, "$130k - $185k (Global Band)") if tier1_g else (14.0, "$95k - $145k (Global Direct Band)")
+        return (16.0, "$100k - $150k (Global Direct Band)") if tier1_g else (11.0, "$80k - $125k (Global Direct Band)")
     
     tier1 = any(top in c for top in ["google", "microsoft", "amazon", "apple", "meta", "stripe", "uber", "databricks", "netflix", "salesforce", "adobe", "nvidia", "palantir", "qualcomm", "intel", "amd", "cisco", "oracle"])
 
@@ -270,8 +310,8 @@ def _normalize_simplify_listing(item: Dict[str, Any], feed_type: str) -> Optiona
         "date_posted_str": date_str,
         "sponsorship": sponsorship_tag,
         "feed_type": feed_type,
-        "package_inr_lpa": estimate_job_package(item.get("title") or "", item.get("company_name") or "", feed_type)[0],
-        "package_display": estimate_job_package(item.get("title") or "", item.get("company_name") or "", feed_type)[1],
+        "package_inr_lpa": estimate_job_package(item.get("title") or "", item.get("company_name") or "", feed_type, loc_str)[0],
+        "package_display": estimate_job_package(item.get("title") or "", item.get("company_name") or "", feed_type, loc_str)[1],
         "is_locked": False
     }
 
@@ -372,7 +412,7 @@ def _fetch_single_ats_board(board: Tuple[str, str, str]) -> List[Dict[str, Any]]
                     if upd_ts > ts:
                         ts = upd_ts
                 diff_days = max(0, (now_ts - ts) // 86400)
-                pkg_val, pkg_disp = estimate_job_package(role, company_name, "corporate_live")
+                pkg_val, pkg_disp = estimate_job_package(role, company_name, "corporate_live", loc_str)
                 items.append({
                     "id": f"corp_gh_{slug}_{j.get('id', abs(hash(j_url)) % 1000000)}",
                     "company": company_name,
@@ -404,7 +444,7 @@ def _fetch_single_ats_board(board: Tuple[str, str, str]) -> List[Dict[str, Any]]
                 loc_str = (cats.get("location") or ", ".join(cats.get("allLocations") or [])) or "Worldwide / Remote"
                 ts = _parse_iso_timestamp(j.get("createdAt"), now_ts - 86400)
                 diff_days = max(0, (now_ts - ts) // 86400)
-                pkg_val, pkg_disp = estimate_job_package(role, company_name, "corporate_live")
+                pkg_val, pkg_disp = estimate_job_package(role, company_name, "corporate_live", loc_str)
                 items.append({
                     "id": f"corp_lv_{slug}_{str(j.get('id', ''))[:12]}",
                     "company": company_name,
@@ -439,7 +479,7 @@ def _fetch_single_ats_board(board: Tuple[str, str, str]) -> List[Dict[str, Any]]
                 loc_str = ", ".join(loc_clean) if loc_clean else ("Remote" if j.get("isRemote") else "Worldwide / Remote")
                 ts = _parse_iso_timestamp(j.get("publishedAt"), now_ts - 86400)
                 diff_days = max(0, (now_ts - ts) // 86400)
-                pkg_val, pkg_disp = estimate_job_package(role, company_name, "corporate_live")
+                pkg_val, pkg_disp = estimate_job_package(role, company_name, "corporate_live", loc_str)
                 items.append({
                     "id": f"corp_ab_{slug}_{str(j.get('id', ''))[:12]}",
                     "company": company_name,
@@ -1200,9 +1240,9 @@ def query_curated_feed(
     processed_items = []
     for idx, item in enumerate(page_slice):
         item_copy = dict(item)
-        pkg_val, pkg_disp = estimate_job_package(item_copy.get("role", ""), item_copy.get("company", ""), item_copy.get("feed_type", feed_type))
+        pkg_val, pkg_disp = estimate_job_package(item_copy.get("role", ""), item_copy.get("company", ""), item_copy.get("feed_type", feed_type), item_copy.get("location", ""))
         item_copy["package_inr_lpa"] = item_copy.get("package_inr_lpa") or pkg_val
-        item_copy["package_display"] = item_copy.get("package_display") or pkg_disp
+        _, item_copy["package_display"] = _resolve_regional_package_display(item_copy.get("package_display") or "", item_copy.get("role", ""), item_copy.get("company", ""), item_copy.get("feed_type", feed_type if "feed_type" in locals() else ""), item_copy.get("location", ""))
 
         posted_ts = item_copy.get("date_posted_ts", 0)
         diff_days = max(0, (now_ts - posted_ts) // 86400) if (posted_ts and posted_ts > 100000) else 0
@@ -1693,8 +1733,10 @@ def omni_search_all_feeds(
                 item_pkg, _ = estimate_job_package(
                     item.get("role", ""),
                     item.get("company", ""),
-                    item.get("feed_type", "")
+                    item.get("feed_type", ""),
+                    item.get("location", "")
                 )
+        
             if item_pkg < max(0.0, min_package_lpa - 1.0):
                 continue
 
@@ -1818,6 +1860,7 @@ def omni_search_all_feeds(
                 user_country=user_country,
                 shuffle_seed=feed_nonce,
             )
+    
         else:
             filtered = _interleave_diverse_freshness_feed(filtered, now_ts)
     else:
@@ -1837,13 +1880,13 @@ def omni_search_all_feeds(
         if has_specific_loc and loc and not _matches_any_loc({"location": loc, "locations_list": []}):
             compact_loc = f"{loc_list[0].title()} / {compact_loc}"
         item_copy["location"] = compact_loc
-        pkg_val, pkg_disp = estimate_job_package(
-            item_copy.get("role", ""),
-            item_copy.get("company", ""),
-            item_copy.get("feed_type", "")
-        )
+        pkg_val, pkg_disp = estimate_job_package(item_copy.get("role", ""), item_copy.get("company", ""), item_copy.get("feed_type", ""), compact_loc or loc)
+        # clean global salary resolution
+
+
+
         item_copy["package_inr_lpa"] = item_copy.get("package_inr_lpa") or pkg_val
-        item_copy["package_display"] = item_copy.get("package_display") or pkg_disp
+        _, item_copy["package_display"] = _resolve_regional_package_display(item_copy.get("package_display") or "", item_copy.get("role", ""), item_copy.get("company", ""), item_copy.get("feed_type", feed_type if "feed_type" in locals() else ""), item_copy.get("location", ""))
 
         posted_ts = item_copy.get("date_posted_ts", 0)
         diff_days = max(0, (now_ts - posted_ts) // 86400) if (posted_ts and posted_ts > 100000) else 0
