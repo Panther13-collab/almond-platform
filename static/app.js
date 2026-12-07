@@ -11544,6 +11544,18 @@ window.loadHomepageTestimonials = async function() {
 };
 
 document.addEventListener("DOMContentLoaded", () => {
+    const heroVideo = document.getElementById("heroExplainerVideo");
+    if (heroVideo) {
+        const enableDefaultCaptionsOnce = () => {
+            if (heroVideo.dataset.subInit === "1") return;
+            const tracks = heroVideo.textTracks;
+            if (!tracks || tracks.length === 0) return;
+            tracks[0].mode = "showing";
+            heroVideo.dataset.subInit = "1";
+        };
+        enableDefaultCaptionsOnce();
+        heroVideo.addEventListener("loadedmetadata", enableDefaultCaptionsOnce, { once: true });
+    }
     if (typeof window.loadHomepageTestimonials === "function") {
         window.loadHomepageTestimonials();
     }
