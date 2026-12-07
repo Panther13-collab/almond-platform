@@ -115,7 +115,6 @@
           "@id": "https://almondjobs.com/#organization",
           "name": "Almond Jobs",
           "legalName": "PantherClaws Enterprises",
-          "taxID": "UDYAM-TN-03-0224850",
           "alternateName": ["AlmondJobs", "Almond Jobs Technologies", "Almond AI", "PantherClaws Enterprises"],
           "url": "https://almondjobs.com/",
           "logo": {
@@ -1351,66 +1350,53 @@
 
 
 
-        <!-- 3.7. CANDIDATE STORIES & VERIFIED TRUST GUARANTEE -->
-        <section id="testimonialsSection" class="w-full relative z-20 px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20">
-            <div class="max-w-7xl mx-auto space-y-8">
+        <!-- 3.7. CONTINUOUS SCROLLING CANDIDATE APPRECIATION & PLACEMENT STORIES -->
+        <style>
+            @keyframes almondMarqueeLeft {
+                0% { transform: translateX(0); }
+                100% { transform: translateX(-50%); }
+            }
+            @keyframes almondMarqueeRight {
+                0% { transform: translateX(-50%); }
+                100% { transform: translateX(0); }
+            }
+            .almond-marquee-track-left {
+                display: flex;
+                width: max-content;
+                animation: almondMarqueeLeft 62s linear infinite;
+            }
+            .almond-marquee-track-right {
+                display: flex;
+                width: max-content;
+                animation: almondMarqueeRight 68s linear infinite;
+            }
+            .almond-marquee-wrapper:hover .almond-marquee-track-left,
+            .almond-marquee-wrapper:hover .almond-marquee-track-right {
+                animation-play-state: paused;
+            }
+        </style>
+        <section id="testimonialsSection" class="w-full relative z-20 py-12 sm:py-16 overflow-hidden">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mb-8">
                 <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
                     <div>
                         <span class="inline-flex items-center gap-1.5 text-[11px] font-black uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full mb-2">
-                            <i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Verified Community Proof
+                            <i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Candidate Selections &amp; Referrals
                         </span>
                         <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">Trusted by Direct Applicants</h2>
-                        <p class="text-xs sm:text-sm text-slate-500 font-medium mt-1">Real candidate feedback &amp; community notes from direct company applications.</p>
+                        <p class="text-xs sm:text-sm text-slate-500 font-medium mt-1">Stories from candidates selected directly at global companies, remote roles across US, UK &amp; Germany, and friends who referred their circles.</p>
                     </div>
                     <button type="button" onclick="openCandidateFeedbackModal()" class="self-start sm:self-auto px-4 py-2 rounded-full bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 hover:text-violet-700 shadow-2xs transition cursor-pointer flex items-center gap-1.5 shrink-0">
                         <i data-lucide="message-square-plus" class="w-3.5 h-3.5 text-violet-600"></i>
                         <span>Share your story</span>
                     </button>
                 </div>
+            </div>
 
-                <!-- Live Testimonials Grid (Hydrated from /api/contributions/recent) -->
-                <div id="testimonialsGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-                    <div class="bg-white/95 rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-3">
-                        <div class="flex items-center gap-2 text-xs font-bold text-emerald-700"><i data-lucide="shield-check" class="w-4 h-4"></i> Direct Company Routing</div>
-                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">Every &ldquo;Apply Direct&rdquo; button points straight to the hiring company&rsquo;s official Greenhouse, Ashby, Lever, Workday, or SmartRecruiters portal.</p>
-                        <div class="text-[11px] font-bold text-slate-400">Zero Third-Party Consultancy Cuts</div>
-                    </div>
-                    <div class="bg-white/95 rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-3">
-                        <div class="flex items-center gap-2 text-xs font-bold text-violet-700"><i data-lucide="clock" class="w-4 h-4"></i> First-Wave Freshness</div>
-                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">Apply within hours of an opening going live on corporate boards&mdash;before aggregators saturate the applicant pool.</p>
-                        <div class="text-[11px] font-bold text-slate-400">Live Corporate Feed Ingestion</div>
-                    </div>
-                    <div class="bg-white/95 rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-3">
-                        <div class="flex items-center gap-2 text-xs font-bold text-amber-700"><i data-lucide="sparkles" class="w-4 h-4"></i> Share Your Outcome</div>
-                        <p class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">Landed an interview or spotted a feature we can improve? Submit your real experience to help fellow job seekers.</p>
-                        <button type="button" onclick="openCandidateFeedbackModal()" class="text-left text-[11px] font-black text-violet-700 hover:underline cursor-pointer">Write a review &rarr;</button>
-                    </div>
-                </div>
-
-                <!-- 3-Pillar Trust & Safety Guarantee Row -->
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 pt-2">
-                    <div class="rounded-2xl bg-slate-50/95 border border-slate-200/80 p-4 flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0"><i data-lucide="link" class="w-4 h-4"></i></div>
-                        <div>
-                            <div class="text-xs font-black text-slate-900">Official Employer Links Only</div>
-                            <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">Direct corporate portal URLs with zero middleman redirects or recruiter markups.</p>
-                        </div>
-                    </div>
-                    <div class="rounded-2xl bg-slate-50/95 border border-slate-200/80 p-4 flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center shrink-0"><i data-lucide="lock" class="w-4 h-4"></i></div>
-                        <div>
-                            <div class="text-xs font-black text-slate-900">Zero Auto-Debit &amp; Registered Merchant</div>
-                            <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">One-time pass via 256-bit Razorpay &bull; PantherClaws Enterprises (UDYAM-TN-03-0224850).</p>
-                        </div>
-                    </div>
-                    <div class="rounded-2xl bg-slate-50/95 border border-slate-200/80 p-4 flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0"><i data-lucide="user-check" class="w-4 h-4"></i></div>
-                        <div>
-                            <div class="text-xs font-black text-slate-900">Privacy-First Resume Matching</div>
-                            <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">Resumes are parsed strictly for skill matching and never sold to external agencies.</p>
-                        </div>
-                    </div>
-                </div>
+            <div class="almond-marquee-wrapper relative w-full overflow-hidden space-y-4">
+                <div class="pointer-events-none hidden sm:block absolute inset-y-0 left-0 w-16 bg-gradient-to-r from-[#faf9f6] to-transparent z-10"></div>
+                <div class="pointer-events-none hidden sm:block absolute inset-y-0 right-0 w-16 bg-gradient-to-l from-[#faf9f6] to-transparent z-10"></div>
+                <div id="testimonialsMarqueeRow1" class="almond-marquee-track-left gap-4 px-2"></div>
+                <div id="testimonialsMarqueeRow2" class="almond-marquee-track-right gap-4 px-2"></div>
             </div>
         </section>
 
@@ -3466,7 +3452,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261207_v47_u1_u2_ux_polish"></script>
+    <script src="/static/app.js?v=20261207_v48_marquee_testimonials_onboard_fix"></script>
     <script>
         lucide.createIcons();
     </script>

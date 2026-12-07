@@ -18,7 +18,7 @@ class TestRazorpayLegalCompliance(unittest.TestCase):
         self.assertIn("Razorpay", res.text)
         self.assertIn("Acceptance of Terms", res.text)
         self.assertIn("PantherClaws Enterprises", res.text)
-        self.assertIn("UDYAM-TN-03-0224850", res.text)
+        self.assertNotIn("UDYAM", res.text)
 
     def test_02_privacy_page(self):
         res = self.client.get("/privacy")
@@ -43,7 +43,7 @@ class TestRazorpayLegalCompliance(unittest.TestCase):
         self.assertIn("almondjobs.official@gmail.com", res.text)
         self.assertIn("pantherclaws.enquiry@gmail.com", res.text)
         self.assertIn("PantherClaws Enterprises", res.text)
-        self.assertIn("UDYAM-TN-03-0224850", res.text)
+        self.assertNotIn("UDYAM", res.text)
         self.assertIn("153/1A, Kadai Veethi, Kalapatty", res.text)
         self.assertNotIn("9655439463", res.text)
         self.assertIn("Electronic Support Desk", res.text)

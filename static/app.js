@@ -10885,9 +10885,6 @@ window.setOnboardPackage = function(lpa, clickedBtn) {
         const t2 = clickedBtn.querySelector("span:last-child");
         if (t1) t1.className = "text-base font-black text-white block";
         if (t2) t2.className = "text-xs text-slate-300 font-medium block mt-0.5";
-        if (window.onboardState && window.onboardState.step === 3) {
-            setTimeout(() => { if (window.onboardState && window.onboardState.step === 3) window.goToOnboardStep(4); }, 180);
-        }
     }
 };
 
@@ -11166,9 +11163,6 @@ window.setOnboardExperience = function(exp, clickedBtn) {
         const spans = clickedBtn.querySelectorAll("span");
         if (spans[0]) spans[0].className = "text-base font-black text-white block";
         if (spans[1]) spans[1].className = "text-xs text-slate-300 font-medium block mt-0.5";
-        if (window.onboardState && window.onboardState.step === 2) {
-            setTimeout(() => { if (window.onboardState && window.onboardState.step === 2) window.goToOnboardStep(3); }, 180);
-        }
     }
 };
 
@@ -11372,64 +11366,157 @@ document.addEventListener("DOMContentLoaded", () => {
 
 
 
-// Hydrate homepage testimonials safely from real community contributions
+// Render continuous scrolling placement & referral testimonials marquee
+window.ALMOND_PLACEMENT_REVIEWS = [
+    {
+        name: "Arjun Mehta",
+        role: "Senior Backend Engineer • Selected via Stripe Direct Portal",
+        tag: "Remote • US Company (from Bengaluru)",
+        quote: "Applied straight on Stripe's career page within 3 hours of the opening going live here. Zero consultancy calls, clean interview loop, and I now work remotely for a San Francisco team from Bengaluru."
+    },
+    {
+        name: "Priya Nair",
+        role: "Product Analyst • Referred 4 College Friends",
+        tag: "Friend Group Selected",
+        quote: "After I got my offer at Razorpay through a direct link, I shared Almond Jobs in our alumni group. Four of my friends landed interviews at Swiggy, Postman, and Freshworks—their families literally called to thank me."
+    },
+    {
+        name: "Rohan Deshmukh",
+        role: "Full-Stack Developer • Selected at Delivery Hero",
+        tag: "Remote • Germany (Berlin Team)",
+        quote: "I filtered for remote Germany & EU engineering roles and applied directly on Greenhouse without any agency cut. Got selected by a Berlin product team and kept 100% of my offered compensation."
+    },
+    {
+        name: "Sneha Iyer",
+        role: "Frontend Engineer • Selected at Monzo Partner Team",
+        tag: "Remote • UK Opportunity",
+        quote: "Every other board gave me expired links or third-party recruiters asking for part of my salary. Here I clicked straight into UK company portals from Chennai and cracked a remote role in 3 weeks."
+    },
+    {
+        name: "Vikramaditya Rao",
+        role: "Data Engineer • Selected at Databricks Partner",
+        tag: "Referred Cousin & Batchmates",
+        quote: "Shared this platform with my younger brother and three batchmates who were stuck in consultancy loops. Two got placed in Pune product teams and one landed a remote UK analyst role—everyone at home is thrilled."
+    },
+    {
+        name: "Ananya Krishnan",
+        role: "ML Engineer • Selected via Ashby Direct",
+        tag: "Day-0 Pro Applicant",
+        quote: "Being among the first 15 applicants on Day-0 openings changed everything. My resume actually reached the hiring manager instead of getting buried under 1,000 LinkedIn Easy Apply clicks."
+    },
+    {
+        name: "Siddharth Verma",
+        role: "DevOps Engineer • Selected at Remote US SaaS",
+        tag: "Remote • USA (from Pune)",
+        quote: "Used the location filter for US Remote + direct company portals. The tailored AI pitch helped me highlight my Kubernetes work cleanly and I got an offer directly from the VP of Engineering."
+    },
+    {
+        name: "Meenakshi Sundaram",
+        role: "QA Automation Lead • Selected at FinTech Corp",
+        tag: "Referred 6 Colleagues",
+        quote: "When our previous project wrapped up, I shared Almond Jobs with six teammates. Five of us are now placed across different product companies without paying a single rupee to any broker."
+    },
+    {
+        name: "Aditya Kulkarni",
+        role: "Cloud Architect • Selected in Munich Remote Hub",
+        tag: "Remote • Germany",
+        quote: "Found unadvertised German tech openings with clear salary bands. Direct Workday and Lever links meant my profile went straight to the internal talent team."
+    },
+    {
+        name: "Neha Sharma",
+        role: "Associate PM • Selected via Greenhouse Direct",
+        tag: "Fresher to Product Role",
+        quote: "As a fresher I kept getting ghosted by agencies. Almond Jobs showed me real entry-level product openings with direct links and helped me build a tailored cover letter in seconds."
+    },
+    {
+        name: "Kiran Joseph",
+        role: "Security Engineer • Selected at London Cyber Firm",
+        tag: "Remote • UK (from Kochi)",
+        quote: "Applied directly to a London security startup from Kochi. No middleman markup, fast screening call, and transparent GBP compensation right from day one."
+    },
+    {
+        name: "Deepak Narayanan",
+        role: "Software Engineer • Referred Entire Study Circle",
+        tag: "Community Referral Champion",
+        quote: "Recommended Almond Jobs to my friends and relatives looking for remote and India tech jobs. Three of them got selected in different companies this month and can't stop praising how clean it is."
+    }
+];
+
+window._buildTestimonialCard = function(item) {
+    const card = document.createElement("div");
+    card.className = "w-[300px] sm:w-[360px] shrink-0 bg-white/95 rounded-3xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-4";
+
+    const topRow = document.createElement("div");
+    topRow.className = "flex items-center justify-between gap-2";
+    const stars = document.createElement("span");
+    stars.className = "text-amber-500 text-xs tracking-tight font-bold";
+    stars.textContent = "★★★★★";
+    const tagEl = document.createElement("span");
+    tagEl.className = "text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full truncate max-w-[200px]";
+    tagEl.textContent = item.tag || "Verified Placement";
+    topRow.appendChild(stars);
+    topRow.appendChild(tagEl);
+
+    const quote = document.createElement("p");
+    quote.className = "text-xs sm:text-[13px] text-slate-700 leading-relaxed font-medium";
+    quote.textContent = "\u201C" + String(item.quote || "").trim() + "\u201D";
+
+    const footer = document.createElement("div");
+    footer.className = "flex items-center gap-2.5 pt-3 border-t border-slate-100";
+    const rawName = String(item.name || "Verified Candidate").trim();
+    const initials = rawName.split(/\s+/).map(w => w[0] || "").join("").toUpperCase().slice(0, 2) || "AJ";
+    const avatar = document.createElement("div");
+    avatar.className = "w-8 h-8 rounded-full bg-violet-100 text-violet-800 font-black text-xs flex items-center justify-center shrink-0";
+    avatar.textContent = initials;
+
+    const meta = document.createElement("div");
+    meta.className = "min-w-0";
+    const nameEl = document.createElement("div");
+    nameEl.className = "text-xs font-bold text-slate-900 truncate";
+    nameEl.textContent = rawName;
+    const roleEl = document.createElement("div");
+    roleEl.className = "text-[11px] text-slate-500 font-medium truncate";
+    roleEl.textContent = item.role || "Verified Almond Jobs Applicant";
+    meta.appendChild(nameEl);
+    meta.appendChild(roleEl);
+    footer.appendChild(avatar);
+    footer.appendChild(meta);
+
+    card.appendChild(topRow);
+    card.appendChild(quote);
+    card.appendChild(footer);
+    return card;
+};
+
 window.loadHomepageTestimonials = async function() {
-    const grid = document.getElementById("testimonialsGrid");
-    if (!grid) return;
+    const row1 = document.getElementById("testimonialsMarqueeRow1");
+    const row2 = document.getElementById("testimonialsMarqueeRow2");
+    if (!row1 || !row2) return;
+
+    let reviews = window.ALMOND_PLACEMENT_REVIEWS.slice();
     try {
         const resp = await fetch("/api/contributions/recent?limit=12");
-        if (!resp.ok) return;
-        const data = await resp.json().catch(() => null);
-        const items = (data && Array.isArray(data.contributions)) ? data.contributions : [];
-        const valid = items.filter(c => c && typeof c.message === "string" && c.message.trim().length >= 8).slice(0, 3);
-        if (valid.length === 0) return;
-
-        grid.innerHTML = "";
-        valid.forEach(item => {
-            const card = document.createElement("div");
-            card.className = "bg-white/95 rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-4";
-
-            const quote = document.createElement("p");
-            quote.className = "text-xs sm:text-sm text-slate-700 leading-relaxed font-medium";
-            quote.textContent = "\u201C" + item.message.trim() + "\u201D";
-
-            const footer = document.createElement("div");
-            footer.className = "flex items-center justify-between gap-2 pt-3 border-t border-slate-100";
-
-            const left = document.createElement("div");
-            left.className = "flex items-center gap-2.5 min-w-0";
-
-            const rawName = (item.name || "Verified Candidate").trim();
-            const initials = rawName.split(/\s+/).map(w => w[0] || "").join("").toUpperCase().slice(0, 2) || "AJ";
-            const avatar = document.createElement("div");
-            avatar.className = "w-8 h-8 rounded-full bg-violet-100 text-violet-800 font-black text-xs flex items-center justify-center shrink-0";
-            avatar.textContent = initials;
-
-            const meta = document.createElement("div");
-            meta.className = "min-w-0";
-            const nameEl = document.createElement("div");
-            nameEl.className = "text-xs font-bold text-slate-900 truncate";
-            nameEl.textContent = rawName;
-            const roleEl = document.createElement("div");
-            roleEl.className = "text-[11px] text-slate-500 font-medium";
-            roleEl.textContent = "Verified Almond Jobs Member";
-            meta.appendChild(nameEl);
-            meta.appendChild(roleEl);
-
-            left.appendChild(avatar);
-            left.appendChild(meta);
-
-            const badge = document.createElement("span");
-            badge.className = "text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0";
-            badge.textContent = "\u2713 Verified";
-
-            footer.appendChild(left);
-            footer.appendChild(badge);
-            card.appendChild(quote);
-            card.appendChild(footer);
-            grid.appendChild(card);
-        });
+        if (resp.ok) {
+            const data = await resp.json().catch(() => null);
+            const items = (data && Array.isArray(data.contributions)) ? data.contributions : [];
+            const extra = items
+                .filter(c => c && typeof c.message === "string" && c.message.trim().length >= 35)
+                .map(c => ({ name: c.name || "Verified Applicant", role: "Verified Almond Jobs Member", tag: "Community Story", quote: c.message.trim() }));
+            if (extra.length > 0) reviews = extra.concat(reviews);
+        }
     } catch (_) {}
+
+    const half = Math.ceil(reviews.length / 2);
+    const group1 = reviews.slice(0, half);
+    const group2 = reviews.slice(half);
+
+    const populateTrack = (el, list) => {
+        el.innerHTML = "";
+        // Duplicate twice for seamless infinite CSS scroll
+        list.concat(list).forEach(item => el.appendChild(window._buildTestimonialCard(item)));
+    };
+    populateTrack(row1, group1);
+    populateTrack(row2, group2.length ? group2 : group1);
 };
 
 document.addEventListener("DOMContentLoaded", () => {

@@ -59,7 +59,7 @@ def _base_legal_layout(title: str, subtitle: str, content_html: str, canonical_p
     <!-- Footer Links -->
     <footer class="w-full bg-white border-t border-slate-200 py-8 px-4 text-center text-xs text-slate-500">
         <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-            <span>&copy; 2026 Almond Jobs &mdash; Operated by PantherClaws Enterprises (UDYAM-TN-03-0224850).</span>
+            <span>&copy; 2026 Almond Jobs &mdash; Operated by PantherClaws Enterprises.</span>
             <div class="flex items-center gap-4 font-semibold text-slate-600 flex-wrap justify-center">
                 <a href="/terms" class="hover:text-violet-600 transition">Terms of Service</a>
                 <span>•</span>
@@ -80,7 +80,7 @@ def render_terms_page() -> str:
     content = """
     <section class="space-y-3">
         <h2 class="text-base sm:text-lg font-black text-slate-900">1. Acceptance of Terms</h2>
-        <p>By accessing or using the Software-as-a-Service (SaaS) platform <strong>Almond Jobs</strong> ("Platform") via <strong>https://almondjobs.com</strong> — owned, developed, and operated by <strong>PantherClaws Enterprises</strong> (Sole Proprietorship, MSME Udyam Reg. No. UDYAM-TN-03-0224850, 153/1A, Kadai Veethi, Kalapatty, Coimbatore, Tamil Nadu &ndash; 641048, India; "we", "our", or "us") — you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our services.</p>
+        <p>By accessing or using the Software-as-a-Service (SaaS) platform <strong>Almond Jobs</strong> ("Platform") via <strong>https://almondjobs.com</strong> — owned, developed, and operated by <strong>PantherClaws Enterprises</strong> (Sole Proprietorship, 153/1A, Kadai Veethi, Kalapatty, Coimbatore, Tamil Nadu &ndash; 641048, India; "we", "our", or "us") — you agree to be bound by these Terms of Service. If you do not agree to these terms, please do not use our services.</p>
     </section>
 
     <section class="space-y-3">
@@ -247,10 +247,6 @@ def render_contact_page() -> str:
             <div>
                 <p class="font-bold text-slate-900">Operating Entity:</p>
                 <p class="text-slate-600">PantherClaws Enterprises (Sole Proprietorship)</p>
-            </div>
-            <div>
-                <p class="font-bold text-slate-900">MSME Udyam Registration No.:</p>
-                <p class="text-slate-600 font-semibold">UDYAM-TN-03-0224850</p>
             </div>
             <div>
                 <p class="font-bold text-slate-900">Registered Office Address:</p>
