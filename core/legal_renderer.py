@@ -175,7 +175,7 @@ def render_refund_page() -> str:
     content = """
     <section class="space-y-3">
         <h2 class="text-base sm:text-lg font-black text-slate-900">1. Overview of Digital Services & Voluntary Contributions</h2>
-        <p><strong>PantherClaws Enterprises</strong> operates <strong>Almond Jobs</strong> (https://almondjobs.com), providing instant SaaS career intelligence tools, digital candidate technical dossiers, profile optimization software, Almond Jobs VIP Pass plans (1-Month Sprint, 3-Month Sprint, and 6-Month Dominance Passes), and voluntary platform supporter tiers ("Voluntary Supporter Contribution / Buy Us a Coffee"). Because digital SaaS features and application dossiers are provisioned instantaneously upon access, please review our refund and cancellation terms below.</p>
+        <p><strong>PantherClaws Enterprises</strong> operates <strong>Almond Jobs</strong> (https://almondjobs.com), providing instant SaaS career intelligence tools, digital candidate technical dossiers, profile optimization software, Almond Jobs Pro plans (1-Month Sprint, 3-Month Sprint, and 6-Month Dominance Plans), and voluntary platform supporter tiers ("Voluntary Supporter Contribution / Buy Us a Coffee"). Because digital SaaS features and application dossiers are provisioned instantaneously upon access, please review our refund and cancellation terms below.</p>
     </section>
 
     <section class="space-y-3">

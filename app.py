@@ -749,7 +749,7 @@ async def export_candidates_csv(request: Request, key: Optional[str] = Query(Non
     candidates = get_all_users_admin()
     output = io.StringIO()
     writer = csv.writer(output)
-    writer.writerow(["Candidate ID", "Full Name", "Email", "Account Classification", "Sign-in Provider", "Device / Hardware Model", "Plan", "VIP Status", "VIP Expiration", "Registration Date"])
+    writer.writerow(["Candidate ID", "Full Name", "Email", "Account Classification", "Sign-in Provider", "Device / Hardware Model", "Plan", "Pro Status", "Pro Expiration", "Registration Date"])
     for c in candidates:
         writer.writerow([
             _clean_csv(c.get("id", "")),
@@ -759,7 +759,7 @@ async def export_candidates_csv(request: Request, key: Optional[str] = Query(Non
             _clean_csv(c.get("auth_provider", "email")),
             _clean_csv(c.get("device_display", "Desktop / Web Browser")),
             _clean_csv(c.get("plan", "free")),
-            "VIP ACTIVE" if c.get("is_paid") else "Standard Free",
+            "PRO ACTIVE" if c.get("is_paid") else "Free Plan",
             _clean_csv(c.get("paid_until_str", "N/A")),
             _clean_csv(c.get("created_at_str", ""))
         ])
@@ -802,7 +802,7 @@ async def api_admin_update_pricing(request: Request, payload: dict = Body(...)):
 
 @app.post("/api/admin/grant-vip")
 async def api_admin_grant_vip(request: Request, payload: dict = Body(...)):
-    """Executive admin endpoint to grant or revoke 1-Month VIP access for an email address."""
+    """Executive admin endpoint to grant or revoke 1-Month Pro access for an email address."""
     cookie_key = request.cookies.get("almond_admin_key")
     header_key = request.headers.get("x-admin-key")
     query_key = payload.get("key")
@@ -1524,7 +1524,7 @@ async def api_razorpay_webhook(request: Request):
         amount_inr = int(amount_paise / 100) if amount_paise else 0
         payer_email = (payment_entity.get("email") or "").strip().lower()
         notes = payment_entity.get("notes") or {}
-        plan_name = notes.get("plan_name") or "Almond Jobs VIP Pass"
+        plan_name = notes.get("plan_name") or "Almond Jobs Pro"
         user_id = notes.get("user_id") or payer_email or "guest"
         purchase_type = notes.get("purchase_type") or "vip_pass"
 

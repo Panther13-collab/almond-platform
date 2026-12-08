@@ -287,7 +287,7 @@
                     Users &amp; Recovery ({{ genuine_count }})
                 </button>
                 <button type="button" role="tab" id="tab-btn-vip" aria-selected="false" onclick="switchAdminTab('vip')">
-                    VIP &amp; Pricing
+                    Pro &amp; Pricing
                 </button>
                 <button type="button" role="tab" id="tab-btn-settings" aria-selected="false" onclick="switchAdminTab('settings')">
                     Settings
@@ -359,7 +359,7 @@
                         <div class="text-xs font-medium text-[#6e6e73]">Paid Revenue</div>
                         <div class="text-3xl font-bold text-[#248a3d] tabular-nums">&#8377;{{ "%.0f"|format(total_rev) }}</div>
                         <div class="text-xs text-[#6e6e73] tabular-nums">
-                            <strong>{{ paid_orders }}</strong> paid order{{ 's' if paid_orders != 1 else '' }} &bull; {{ vip_count }} active VIP{{ 's' if vip_count != 1 else '' }} (incl. grants)
+                            <strong>{{ paid_orders }}</strong> paid order{{ 's' if paid_orders != 1 else '' }} &bull; {{ vip_count }} active Pro{{ 's' if vip_count != 1 else '' }} (incl. grants)
                         </div>
                     </div>
                 </div>
@@ -401,9 +401,9 @@
                             <div class="text-xs text-[#b25000]">Ready for last offer</div>
                         </div>
                         <div class="p-4 rounded-2xl bg-[#ecfdf3] border border-[#bbf7d0] space-y-1">
-                            <div class="text-[11px] font-semibold uppercase tracking-wide text-[#248a3d]">5. Paid / VIP Active</div>
+                            <div class="text-[11px] font-semibold uppercase tracking-wide text-[#248a3d]">5. Paid / Pro Active</div>
                             <div class="text-2xl font-bold text-[#248a3d] tabular-nums">{{ paid_orders }} <span class="text-xs font-medium text-[#248a3d]">paid</span></div>
-                            <div class="text-xs text-[#248a3d]">{{ vip_count }} active VIP (incl. admin grants)</div>
+                            <div class="text-xs text-[#248a3d]">{{ vip_count }} active Pro (incl. admin grants)</div>
                         </div>
                     </div>
                 </div>
@@ -486,7 +486,7 @@
                                     <th scope="col" class="text-right">Logged-In</th>
                                     <th scope="col" class="text-right">Resumes</th>
                                     <th scope="col" class="text-right">Started Pay</th>
-                                    <th scope="col" class="text-right">Paid VIP</th>
+                                    <th scope="col" class="text-right">Paid Pro</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -498,7 +498,7 @@
                                     <td data-label="Logged-In" class="text-right font-mono tabular-nums text-[#0071e3] font-semibold">{{ day.signups or 0 }}</td>
                                     <td data-label="Resumes" class="text-right font-mono tabular-nums">{{ day.resumes or 0 }}</td>
                                     <td data-label="Started Pay" class="text-right font-mono tabular-nums text-[#b25000]">{{ day.checkouts or 0 }}</td>
-                                    <td data-label="Paid VIP" class="text-right font-mono tabular-nums text-[#248a3d] font-semibold">
+                                    <td data-label="Paid Pro" class="text-right font-mono tabular-nums text-[#248a3d] font-semibold">
                                         {{ day.purchases or 0 }} {% if day.revenue_inr %}(&#8377;{{ "%.0f"|format(day.revenue_inr) }}){% endif %}
                                     </td>
                                 </tr>
@@ -749,7 +749,7 @@
                             <button type="button" onclick="setUserFilter('abandoned')" id="ufilter-abandoned" class="seg-pill">Left Before Paying ({{ abandoned_cnt }})</button>
                             <button type="button" onclick="setUserFilter('resume')" id="ufilter-resume" class="seg-pill">Uploaded Resume ({{ resume_cnt }})</button>
                             <button type="button" onclick="setUserFilter('no_resume')" id="ufilter-no_resume" class="seg-pill">No Resume Yet</button>
-                            <button type="button" onclick="setUserFilter('vip')" id="ufilter-vip" class="seg-pill">VIP Active ({{ vip_count }})</button>
+                            <button type="button" onclick="setUserFilter('vip')" id="ufilter-vip" class="seg-pill">Pro Active ({{ vip_count }})</button>
                         </div>
 
                         <div class="w-full sm:w-64">
@@ -762,13 +762,13 @@
                     <!-- Clean User Journey Table -->
                     <div tabindex="0" role="region" aria-labelledby="users-cap" class="table-wrapper responsive-stack">
                         <table class="data-table">
-                            <caption id="users-cap">Logged-in users with resume status, payment hesitation status, and VIP/offer actions</caption>
+                            <caption id="users-cap">Logged-in users with resume status, payment hesitation status, and Pro/offer actions</caption>
                             <thead>
                                 <tr>
                                     <th scope="col">User &amp; Email ID</th>
                                     <th scope="col">Source</th>
                                     <th scope="col">Resume</th>
-                                    <th scope="col">Payment / VIP Status</th>
+                                    <th scope="col">Payment / Pro Status</th>
                                     <th scope="col">Joined</th>
                                     <th scope="col" class="text-right">Actions</th>
                                 </tr>
@@ -796,7 +796,7 @@
                                     </td>
                                     <td data-label="Status">
                                         {% if c.is_paid %}
-                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ecfdf3] text-[#248a3d]">VIP Active (till {{ c.paid_until_str }})</span>
+                                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#ecfdf3] text-[#248a3d]">Pro Active (till {{ c.paid_until_str }})</span>
                                         {% elif c.checkout_abandoned %}
                                         <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#fff8eb] text-[#b25000] border border-[#f5d08a]">Exited Before Paying</span>
                                         {% else %}
@@ -813,14 +813,14 @@
                                                 class="px-3 py-1 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-[11px] font-semibold cursor-pointer">
                                             Send Last Offer
                                         </button>
-                                        <button type="button" onclick="openConfirmModal('Grant 30-Day VIP', 'Grant 30-day VIP access to {{ c.email }}?', function(){ adminGrantVip('{{ c.email }}'); })"
+                                        <button type="button" onclick="openConfirmModal('Grant 30-Day Pro', 'Grant 30-day Pro access to {{ c.email }}?', function(){ adminGrantVip('{{ c.email }}'); })"
                                                 class="px-3 py-1 rounded-full border border-black/15 hover:bg-[#f5f5f7] text-[#1d1d1f] text-[11px] font-semibold cursor-pointer">
-                                            Grant VIP
+                                            Grant Pro
                                         </button>
                                         {% else %}
-                                        <button type="button" onclick="openConfirmModal('Revoke VIP Access', 'Revoke VIP access for {{ c.email }}?', function(){ adminRevokeVip('{{ c.email }}'); })"
+                                        <button type="button" onclick="openConfirmModal('Revoke Pro Access', 'Revoke Pro access for {{ c.email }}?', function(){ adminRevokeVip('{{ c.email }}'); })"
                                                 class="px-3 py-1 rounded-full border border-[#ffd6d9] bg-[#fff2f2] hover:bg-[#ffe5e7] text-[#d70015] text-[11px] font-semibold cursor-pointer">
-                                            Revoke VIP
+                                            Revoke Pro
                                         </button>
                                         {% endif %}
                                     </td>
@@ -844,13 +844,13 @@
         <section id="panel-vip" role="tabpanel" aria-labelledby="tab-btn-vip" hidden>
             <div class="space-y-6">
                 <div>
-                    <h2 class="text-2xl font-bold tracking-tight text-[#1d1d1f]">VIP Access, Festival Offers &amp; Revenue</h2>
-                    <p class="text-sm text-[#6e6e73] mt-0.5">Grant VIP passes instantly to any email, update live multi-currency pricing, and verify payments.</p>
+                    <h2 class="text-2xl font-bold tracking-tight text-[#1d1d1f]">Pro Access, Festival Offers &amp; Revenue</h2>
+                    <p class="text-sm text-[#6e6e73] mt-0.5">Grant Pro access instantly to any email, update live multi-currency pricing, and verify payments.</p>
                 </div>
 
                 <!-- Grant VIP to Any Email -->
                 <div class="apple-card p-6 space-y-4">
-                    <h3 class="text-base font-bold text-[#1d1d1f]">Grant VIP Access to Email ID</h3>
+                    <h3 class="text-base font-bold text-[#1d1d1f]">Grant Pro Access to Email ID</h3>
                     <form id="admin-grant-form" onsubmit="handleAdminGrantSubmit(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
                         <div class="sm:col-span-2">
                             <label for="admin-grant-email" class="block text-xs font-semibold text-[#1d1d1f] mb-1">Candidate Email</label>
@@ -867,7 +867,7 @@
                             </select>
                         </div>
                         <button type="submit" id="admin-grant-btn" class="min-h-[38px] px-5 py-2 rounded-full bg-[#0071e3] hover:bg-[#0077ed] text-white text-xs font-semibold cursor-pointer">
-                            Grant VIP
+                            Grant Pro
                         </button>
                     </form>
                 </div>
@@ -876,7 +876,7 @@
                 <div class="apple-card p-6 space-y-4">
                     <div>
                         <h3 class="text-base font-bold text-[#1d1d1f]">Festival &amp; Regional Pricing</h3>
-                        <p class="text-xs text-[#6e6e73]">Updates go live immediately on checkout without altering existing active VIP members.</p>
+                        <p class="text-xs text-[#6e6e73]">Updates go live immediately on checkout without altering existing active Pro members.</p>
                     </div>
                     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         {% for tid, label, dur, def_inr, def_orig_inr, def_usd, def_orig_usd, def_disc in [
@@ -923,7 +923,7 @@
                                 {% if tid == '1m' %}
                                 <div>
                                     <label for="badge_1m_text" class="block text-[11px] font-medium text-[#6e6e73] mb-1">Festival / Badge Text</label>
-                                    <input type="text" id="badge_1m_text" value="{{ pricing_tiers['1m'].badge_text if pricing_tiers else 'Standard VIP' }}" class="w-full px-2.5 py-1.5 bg-white border border-black/10 rounded-lg">
+                                    <input type="text" id="badge_1m_text" value="{{ pricing_tiers['1m'].badge_text if pricing_tiers else 'Standard Pro' }}" class="w-full px-2.5 py-1.5 bg-white border border-black/10 rounded-lg">
                                 </div>
                                 {% else %}
                                 <div>
@@ -946,7 +946,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <div>
                             <h3 class="text-base font-bold text-[#1d1d1f]">Paid Orders ({{ paid_orders }} Verified)</h3>
-                            <p class="text-xs text-[#6e6e73]">VIP Passes: &#8377;{{ "%.0f"|format(revenue_analytics.summary.vip_revenue_inr or 0) }} &bull; Currency mix: INR {{ revenue_analytics.summary.currencies.INR }}, USD {{ revenue_analytics.summary.currencies.USD }}, EUR {{ revenue_analytics.summary.currencies.EUR }}, GBP {{ revenue_analytics.summary.currencies.GBP }}</p>
+                            <p class="text-xs text-[#6e6e73]">Pro Plans: &#8377;{{ "%.0f"|format(revenue_analytics.summary.vip_revenue_inr or 0) }} &bull; Currency mix: INR {{ revenue_analytics.summary.currencies.INR }}, USD {{ revenue_analytics.summary.currencies.USD }}, EUR {{ revenue_analytics.summary.currencies.EUR }}, GBP {{ revenue_analytics.summary.currencies.GBP }}</p>
                         </div>
                     </div>
                     <div tabindex="0" role="region" aria-labelledby="ledger-cap" class="table-wrapper responsive-stack">
@@ -1452,14 +1452,14 @@
         window.adminGrantVip = async function(email) {
             try {
                 const res = await apiGrantVip(email, 'grant', 30);
-                notifyStatus(res.message || 'VIP granted.');
+                notifyStatus(res.message || 'Pro access granted.');
                 setTimeout(() => window.location.reload(), 800);
             } catch (e) { notifyStatus('Error: ' + e.message); }
         };
         window.adminRevokeVip = async function(email) {
             try {
                 const res = await apiGrantVip(email, 'revoke');
-                notifyStatus(res.message || 'VIP revoked.');
+                notifyStatus(res.message || 'Pro access revoked.');
                 setTimeout(() => window.location.reload(), 800);
             } catch (e) { notifyStatus('Error: ' + e.message); }
         };
@@ -1470,7 +1470,7 @@
             if (!email) return;
             try {
                 const res = await apiGrantVip(email, 'grant', duration);
-                notifyStatus(res.message || 'VIP granted.');
+                notifyStatus(res.message || 'Pro access granted.');
                 setTimeout(() => window.location.reload(), 800);
             } catch (err) { notifyStatus('Error: ' + err.message); }
         };

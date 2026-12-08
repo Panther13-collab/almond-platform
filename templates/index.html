@@ -716,7 +716,7 @@
                 <div id="liveTelemetryTicker" class="flex items-center gap-2 text-xs font-mono text-emerald-800 bg-emerald-50/90 border border-emerald-300/80 px-3.5 py-1.5 rounded-full shadow-2xs shrink-0">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
                     <span id="livePostingsCount" class="font-black text-slate-950">3,315,258</span>
-                    <span class="text-emerald-800 font-bold hidden lg:inline">Live Feeds</span>
+                    <span class="text-emerald-800 font-bold hidden lg:inline">Company Portals</span>
                     <span class="text-slate-300 hidden lg:inline">|</span>
                     <span id="tickerFeedItem" class="text-emerald-900 font-semibold truncate max-w-[160px] lg:max-w-[260px] transition-opacity duration-300">Stripe (Dublin) &bull; 4 new roles</span>
                     <span id="livePostingDelta" class="text-[10px] text-emerald-600 font-bold opacity-0 transition-opacity duration-300">+12</span>
@@ -731,6 +731,10 @@
                 </button>
                 <button type="button" id="topSignUpPillBtn" onclick="openSignupToUnlockLinksModal()" class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-[11px] sm:text-xs shadow-sm shadow-violet-500/25 whitespace-nowrap cursor-pointer transition active:scale-95">
                     Sign Up Free
+                </button>
+                <button type="button" id="topUpgradeBtn" onclick="openUpgradeModal()" class="px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-[11px] sm:text-xs shadow-xs whitespace-nowrap cursor-pointer transition active:scale-95 flex items-center gap-1" title="View Pro Plans &amp; Unlock Early Access">
+                    <span aria-hidden="true">✨</span>
+                    <span id="topUpgradeLabel">Upgrade</span>
                 </button>
                 <button type="button" id="topProfileBtn" onclick="openProfileModal()" class="relative w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-slate-100 hover:bg-violet-50 border border-slate-300 hover:border-violet-300 text-slate-700 hover:text-violet-700 flex items-center justify-center transition shadow-2xs cursor-pointer group shrink-0" title="Candidate Profile & Settings" aria-label="Candidate Profile">
                     <i id="topProfileIcon" data-lucide="user" class="w-4 h-4 group-hover:scale-110 transition-transform"></i>
@@ -916,28 +920,11 @@
                         Apply directly to company career pages
                     </h1>
 
-                    <!-- Short Minimal Subtitle -->
+                    <!-- Short Minimal Subtitle + Quick Video Anchor -->
                     <p class="text-xs sm:text-sm text-slate-500 font-medium max-w-md mx-auto mb-5 leading-normal text-center">
                         Zero brokers &bull; Zero recruiter fees &bull; 100% direct company applications
+                        <a href="#heroExplainerVideoCard" class="inline-flex items-center gap-1 ml-2 text-violet-700 hover:text-violet-900 font-bold underline underline-offset-2 whitespace-nowrap">▶ 45s Demo</a>
                     </p>
-
-                    <!-- OPTION A: CENTERED LANDSCAPE EXPLAINER VIDEO DIRECTLY BELOW TAGLINE -->
-                    <div id="heroExplainerVideoCard" class="w-full max-w-2xl mx-auto mb-6 rounded-2xl bg-white/95 border border-slate-200/90 shadow-md overflow-hidden text-left">
-                        <div class="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/80">
-                            <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
-                                <span class="w-2 h-2 rounded-full bg-violet-600"></span>
-                                <span>Why Almond Jobs? (Direct Portals vs. Crowded Job Boards)</span>
-                            </span>
-                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">0% Brokers</span>
-                        </div>
-                        <div class="relative w-full aspect-video bg-slate-950">
-                            <video id="heroExplainerVideo" controls playsinline preload="metadata" width="1280" height="720" poster="/static/almond_explainer_poster.jpg?v=3" class="w-full h-full object-cover">
-                                <source src="/static/almond_explainer_16x9.mp4?v=3" type="video/mp4">
-                                <track id="heroExplainerTrack" kind="captions" srclang="en" label="English" src="/static/almond_explainer_16x9.vtt?v=3" default>
-                                Your browser does not support HTML5 video.
-                            </video>
-                        </div>
-                    </div>
 
                     <!-- UNIFIED OMNI-SEARCH & RESUME BAR (CLEAN HIERARCHY) -->
                     <div id="omniSearchBarContainer" class="w-full max-w-3xl mx-auto mb-7 space-y-2.5">
@@ -990,6 +977,10 @@
                         <button type="button" data-quick-filter="remote" onclick="applyQuickJobFilter('remote', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
                             <i data-lucide="globe" class="w-3.5 h-3.5 text-slate-400"></i>
                             <span>Remote</span>
+                        </button>
+                        <button type="button" data-quick-filter="product" onclick="applyQuickJobFilter('product', this)" class="omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5">
+                            <i data-lucide="briefcase" class="w-3.5 h-3.5 text-slate-400"></i>
+                            <span>Product &amp; Business</span>
                         </button>
                     </div>
 
@@ -1069,6 +1060,12 @@
                                         <option value="mumbai">Mumbai</option>
                                         <option value="chennai">Chennai</option>
                                         <option value="remote">Remote</option>
+                                        <option value="United States">United States</option>
+                                        <option value="United Kingdom">United Kingdom</option>
+                                        <option value="Germany">Germany</option>
+                                        <option value="Canada">Canada</option>
+                                        <option value="Singapore">Singapore</option>
+                                        <option value="Europe">Europe</option>
                                     </select>
                                     <span class="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-[10px]">▼</span>
                                 </div>
@@ -1162,14 +1159,30 @@
                         </div>
                     </div>
 
-
+                    <!-- EXPLAINER VIDEO (Positioned below search & live results so jobs appear above the fold) -->
+                    <div id="heroExplainerVideoCard" class="w-full max-w-2xl mx-auto mb-7 rounded-2xl bg-white/95 border border-slate-200/90 shadow-md overflow-hidden text-left scroll-mt-24">
+                        <div class="px-3.5 py-2 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/80">
+                            <span class="text-[11px] font-bold text-slate-800 flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-violet-600"></span>
+                                <span>Why Almond Jobs? (Direct Portals vs. Crowded Job Boards)</span>
+                            </span>
+                            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">0% Brokers</span>
+                        </div>
+                        <div class="relative w-full aspect-video bg-slate-950">
+                            <video id="heroExplainerVideo" controls playsinline preload="metadata" width="1280" height="720" poster="/static/almond_explainer_poster.jpg?v=3" class="w-full h-full object-cover">
+                                <source src="/static/almond_explainer_16x9.mp4?v=3" type="video/mp4">
+                                <track id="heroExplainerTrack" kind="captions" srclang="en" label="English" src="/static/almond_explainer_16x9.vtt?v=3" default>
+                                Your browser does not support HTML5 video.
+                            </video>
+                        </div>
+                    </div>
 
                     <!-- Live Ingestion Infrastructure & Proof Metrics Strip (3 Clean Pillars) -->
                     <div class="w-full max-w-4xl mx-auto bg-white/90 rounded-2xl sm:rounded-3xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm backdrop-blur-md">
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 text-center divide-x-0 md:divide-x divide-slate-100">
                             <div class="px-1 py-1">
                                 <div class="text-lg sm:text-2xl font-black text-slate-950 tracking-tight">3,315,000+</div>
-                                <div class="text-[10px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider mt-0.5">Live Corporate Feeds</div>
+                                <div class="text-[10px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider mt-0.5">Company Portals Indexed</div>
                             </div>
                             <div class="px-1 py-1">
                                 <div class="text-lg sm:text-2xl font-black text-emerald-600 tracking-tight">0% Spread</div>
@@ -1229,10 +1242,10 @@
                                     <span class="text-[11px] font-mono font-bold text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full border border-slate-200">Real-Time Ingestion</span>
                                 </div>
                                 <h3 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight mb-1.5">
-                                    3.3M+ Live Jobs
+                                    3.3M+ Corporate Portal Pages
                                 </h3>
                                 <p class="text-xs sm:text-sm text-slate-500 font-medium leading-relaxed mb-4">
-                                    Target unadvertised engineering &amp; corporate seats straight from internal company hiring pipelines.
+                                    9,300+ active direct openings synced continuously from internal company hiring pipelines.
                                 </p>
                                 
                                 <!-- Active Direct Feed Channels -->
@@ -1596,7 +1609,7 @@
                     </div>
                     <div>
                         <h3 class="text-base sm:text-lg font-black text-slate-950 tracking-tight">Application Kanban Tracker</h3>
-                        <p class="text-xs text-slate-500 font-medium">100% private in-browser application workflow &bull; Auto-tracks when you click &ldquo;Apply Direct&rdquo;</p>
+                        <p class="text-xs text-slate-500 font-medium">Instant local browser tracking &bull; Syncs to your account when signed in</p>
                     </div>
                 </div>
                 <button type="button" onclick="closeKanbanModal()" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-sm font-bold cursor-pointer transition">✕</button>
@@ -1604,13 +1617,13 @@
 
             <!-- Scrollable Modal Body -->
             <div class="p-4 sm:p-6 overflow-y-auto space-y-4">
-                <!-- Tab View 3: Application Kanban Tracker (100% Client-Side LocalStorage Tracker) -->
+                <!-- Tab View 3: Application Kanban Tracker -->
         <div id="kanbanBoardContainer" class="hidden space-y-4">
-            <!-- Privacy notice pill -->
+            <!-- Privacy & Sync notice pill -->
             <div class="p-3.5 rounded-2xl bg-violet-50/80 border border-violet-200 text-xs text-violet-900 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div class="flex items-center space-x-2.5">
                     <i data-lucide="lock" class="w-4 h-4 text-violet-600 flex-shrink-0"></i>
-                    <span class="font-medium"><strong>Zero Server Overhead:</strong> Your tracker is stored privately in your browser's local memory. Clicks on "Direct Apply" auto-track into "Applied".</span>
+                    <span class="font-medium"><strong>Private &amp; Synced:</strong> Saved locally in your browser right away and synced across devices when you sign in. Clicks on &ldquo;Apply Direct&rdquo; auto-track into &ldquo;Applied&rdquo;.</span>
                 </div>
                 <button type="button" id="clearKanbanBtn" class="text-[11px] font-bold text-slate-500 hover:text-red-600 transition underline cursor-pointer">Reset Local Tracker</button>
             </div>
@@ -1995,18 +2008,6 @@
         </footer>
     </div>
 
-        <script>
-    (function() {
-        try {
-            var isAuth = Boolean(localStorage.getItem("almond_user_id") && (localStorage.getItem("almond_session_token") || localStorage.getItem("almond_auth_token")));
-            var modal = document.getElementById("superOnboardingModal");
-            if (modal && !isAuth) {
-                modal.classList.remove("hidden");
-            }
-        } catch(e) {}
-    })();
-    </script>
-
     <!-- 5. MODAL: TAILORED STAR APPLICATION PITCH -->
     <div id="pitchModal" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-md z-50 flex items-center justify-center p-4">
         <div class="bg-white rounded-3xl max-w-3xl w-full p-6 sm:p-7 shadow-2xl border-2 border-slate-200 relative animate-in fade-in zoom-in-95 duration-200 text-slate-900">
@@ -2298,7 +2299,7 @@
                         <span class="font-bold text-slate-600">Multi-Currency Checkout</span>
                     </div>
                     <p class="text-[10.5px] text-slate-500 text-center font-medium pt-0.5">
-                        This is a voluntary community contribution to fuel our independent, zero-broker search mission. To access fresh priority corporate postings the second they open, explore the <button type="button" onclick="closeVipPricingModal(); openVipPassModal();" class="text-violet-700 font-extrabold underline cursor-pointer">VIP Pass</button>.
+                        This is a voluntary community contribution to fuel our independent, zero-broker search mission. To access fresh priority corporate postings the second they open, explore <button type="button" onclick="closeVipPricingModal(); openVipPassModal();" class="text-violet-700 font-extrabold underline cursor-pointer">Almond Jobs Pro</button>.
                     </p>
                 </div>
 
@@ -2806,23 +2807,23 @@
 
             <!-- VIEW 1: TRADINGVIEW-INSPIRED EDITORIAL COMPARISON MATRIX -->
             <div id="vipModalPurchaseView" class="overflow-y-auto px-4 sm:px-8 py-6 space-y-6 custom-scrollbar flex-1">
-                <!-- Active VIP/Pro Member Status Banner (Shown only when user is already VIP) -->
+                <!-- Active Pro Member Status Banner (Shown only when user is already Pro) -->
                 <div id="vipActiveMemberBanner" class="hidden p-4 rounded-2xl bg-gradient-to-br from-emerald-950/90 via-[#11141c] to-[#0f1117] text-white space-y-2 shadow-md border border-emerald-500/40">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <div class="flex items-center gap-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400" id="legacyVipActiveMemberPlanBadge">Active VIP Member</span>
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400" id="legacyVipActiveMemberPlanBadge">Active Pro Member</span>
                         </div>
                         <span id="legacyVipActiveExpiryBadge" class="text-[11px] font-bold text-emerald-300 bg-emerald-900/60 border border-emerald-600/60 px-2.5 py-0.5 rounded-full">Valid</span>
                     </div>
                     <div class="flex items-baseline justify-between gap-3 flex-wrap">
                         <div>
-                            <h4 id="vipActiveMemberPlanTitle" class="text-base sm:text-lg font-bold text-white">1-Month VIP Pass Active</h4>
+                            <h4 id="vipActiveMemberPlanTitle" class="text-base sm:text-lg font-bold text-white">1-Month Pro Plan Active</h4>
                             <p id="vipActiveMemberExpiryDetail" class="text-xs text-zinc-300 font-medium">Valid until Dec 13, 2026 &bull; 30 days left</p>
                         </div>
                         <div class="text-right">
                             <span class="text-xs text-emerald-400 font-bold">100% Direct Ingestion</span>
-                            <p class="text-[11px] text-zinc-400">Extending stacks days onto your current pass</p>
+                            <p class="text-[11px] text-zinc-400">Extending stacks days onto your current plan</p>
                         </div>
                     </div>
                 </div>
@@ -2889,7 +2890,7 @@
                             </div>
 
                             <button type="button" id="freeTierCurrentPlanBtn" disabled class="w-full py-2.5 px-4 rounded-lg bg-white/5 border border-white/12 text-zinc-400 font-semibold text-xs cursor-default">
-                                Current Free Plan
+                                Current Plan
                             </button>
 
                             <!-- Categorized Features (Free Tier: Included vs Restricted) -->
@@ -3040,20 +3041,20 @@
 
             </div>
 
-            <!-- VIEW 2: ACTIVE VIP MEMBER VIEW (Displayed when user is already VIP) -->
+            <!-- VIEW 2: ACTIVE PRO MEMBER VIEW (Displayed when user is already Pro) -->
             <div id="vipModalActiveMemberView" class="hidden overflow-y-auto p-5 sm:p-6 space-y-4 custom-scrollbar flex-1">
                 <!-- Active Member Dossier Card -->
                 <div class="p-4 rounded-2xl bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 text-white space-y-2.5 shadow-md border border-emerald-500/40">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
                         <div class="flex items-center gap-2">
                             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            <span class="text-xs font-black uppercase tracking-wider text-emerald-400" id="vipActiveMemberPlanBadge">Active VIP Member</span>
+                            <span class="text-xs font-black uppercase tracking-wider text-emerald-400" id="vipActiveMemberPlanBadge">Active Pro Member</span>
                         </div>
                         <span id="vipActiveExpiryBadge" class="text-[11px] font-extrabold text-emerald-300 bg-emerald-900/60 border border-emerald-600/60 px-2.5 py-0.5 rounded-full">Valid</span>
                     </div>
                     <div class="flex items-baseline justify-between gap-3 flex-wrap">
                         <div>
-                            <h4 id="legacyVipActiveMemberPlanTitle" class="text-lg font-black text-white">1-Month VIP Pass Active</h4>
+                            <h4 id="legacyVipActiveMemberPlanTitle" class="text-lg font-black text-white">1-Month Pro Plan Active</h4>
                             <p id="legacyVipActiveMemberExpiryDetail" class="text-xs text-slate-300 font-medium">Valid until Dec 13, 2026 &bull; 30 days left</p>
                         </div>
                         <div class="text-right">
@@ -3066,7 +3067,7 @@
                 <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/90 space-y-2.5 text-xs text-amber-950">
                     <div class="flex items-center gap-2 font-black text-amber-900 text-xs uppercase tracking-wide">
                         <span>⚡</span>
-                        <span>Your Unlocked VIP Advantages (vs Standard Feed)</span>
+                        <span>Your Unlocked Pro Advantages (vs Free Plan)</span>
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[11px]">
                         <div class="flex items-start gap-2 bg-white/80 p-2.5 rounded-xl border border-amber-200/60">
@@ -3176,7 +3177,7 @@
                     <button type="button" id="vipUpgradeCheckoutBtn" onclick="executeVipUpgradeCheckout()" class="w-full py-3 px-5 rounded-xl bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs sm:text-sm tracking-wide shadow-md transition cursor-pointer flex items-center justify-center gap-2">
                         <span id="vipUpgradeCheckoutBtnLabel">🚀 Continue: 3-Month Sprint &mdash; &#8377;599/mo</span>
                     </button>
-                    <p class="text-[10px] text-slate-400 text-center">New duration is seamlessly stacked onto your existing VIP expiration date.</p>
+                    <p class="text-[10px] text-slate-400 text-center">New duration is seamlessly stacked onto your existing Pro expiration date.</p>
                 </div>
             </div>
         </div>
@@ -3375,27 +3376,27 @@
                     </div>
                 </div>
 
-                <!-- If Unpaid: Show Unlock VIP Section -->
+                <!-- If Unpaid: Show Upgrade to Pro Section -->
                 <div id="profileUpgradeSection" class="p-4 rounded-2xl bg-gradient-to-br from-violet-50 to-indigo-50 border border-violet-200 text-center space-y-2">
                     <div class="flex items-center justify-center gap-1.5 text-xs font-black text-violet-950">
                         <i data-lucide="crown" class="w-4 h-4 text-amber-600"></i>
-                        <span>Priority Candidate Access (VIP Pass)</span>
+                        <span>Almond Jobs Pro (Early Access)</span>
                     </div>
                     <p class="text-[11px] text-violet-800 leading-snug">Unlock first-wave corporate postings, direct corporate links, unredacted exports, and zero-broker application pipelines.</p>
                     <button type="button" onclick="closeProfileModal(); openVipPassModal();" class="w-full mt-1 py-2.5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs rounded-xl shadow-md transition cursor-pointer">
-                        👑 Unlock VIP Pass
+                        👑 Upgrade to Pro
                     </button>
                 </div>
 
-                <!-- If Paid: Show Active VIP Member Dashboard Card -->
+                <!-- If Paid: Show Active Pro Member Dashboard Card -->
                 <div id="profileActiveVipSection" class="hidden p-4 rounded-2xl bg-gradient-to-br from-amber-50/90 via-yellow-50/70 to-emerald-50/80 border border-amber-300 text-center space-y-2">
                     <div class="flex items-center justify-center gap-1.5 text-xs font-black text-slate-950">
                         <span class="text-base">👑</span>
-                        <span id="profileActiveVipBadgeLabel">Active VIP Member Pass</span>
+                        <span id="profileActiveVipBadgeLabel">Almond Jobs Pro Active</span>
                     </div>
                     <p id="profileActiveVipDetail" class="text-[11px] text-slate-700 leading-snug font-medium">Valid until Dec 13, 2026 &bull; 30 days left &bull; 100% Unlocked</p>
                     <button type="button" onclick="closeProfileModal(); openVipPassModal();" class="w-full mt-1 py-2.5 bg-gradient-to-r from-amber-500 via-yellow-500 to-amber-600 hover:from-amber-400 hover:to-yellow-400 text-slate-950 font-black text-xs rounded-xl shadow-sm transition cursor-pointer flex items-center justify-center gap-1.5">
-                        <span>👑 Manage VIP &amp; Upgrade Tier</span>
+                        <span>👑 Manage Pro &amp; Extend Plan</span>
                     </button>
                 </div>
 
@@ -3467,7 +3468,7 @@
             <div id="profileBottomContributeSection" class="hidden mt-5 pt-3.5 border-t border-slate-200/80 flex items-center justify-between gap-3">
                 <div class="text-left min-w-0">
                     <div class="text-[11px] font-black text-slate-800">Support Almond Jobs</div>
-                    <div class="text-[10px] text-slate-500 font-medium truncate">Voluntary reward (separate from VIP Pass)</div>
+                    <div class="text-[10px] text-slate-500 font-medium truncate">Voluntary reward (separate from Pro)</div>
                 </div>
                 <button type="button" onclick="closeProfileModal(); openContributeModal();" class="shrink-0 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-200 font-extrabold text-[11px] transition cursor-pointer flex items-center gap-1.5">
                     <span>☕</span>
@@ -3524,7 +3525,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261207_v51_ux_audit_polish"></script>
+    <script src="/static/app.js?v=20261208_v53_unified_pro"></script>
     <script>
         lucide.createIcons();
     </script>
@@ -3965,10 +3966,10 @@
 
 
       window.VIP_PLANNED_PARITY = {
-          INR: { symbol: "₹", planned: "₹699", inr_amount: 699, note: "Standard 1-Month VIP Pass rate: ₹699 INR." },
-          USD: { symbol: "$", planned: "$9.99", inr_amount: 699, note: "Standard 1-Month VIP Pass rate: $9.99 USD." },
-          EUR: { symbol: "€", planned: "€9.99", inr_amount: 699, note: "Standard 1-Month VIP Pass rate: €9.99 EUR." },
-          GBP: { symbol: "£", planned: "£9.99", inr_amount: 699, note: "Standard 1-Month VIP Pass rate: £9.99 GBP." }
+          INR: { symbol: "₹", planned: "₹699", inr_amount: 699, note: "Standard 1-Month Pro plan rate: ₹699 INR." },
+          USD: { symbol: "$", planned: "$9.99", inr_amount: 699, note: "Standard 1-Month Pro plan rate: $9.99 USD." },
+          EUR: { symbol: "€", planned: "€9.99", inr_amount: 699, note: "Standard 1-Month Pro plan rate: €9.99 EUR." },
+          GBP: { symbol: "£", planned: "£9.99", inr_amount: 699, note: "Standard 1-Month Pro plan rate: £9.99 GBP." }
       };
 
       window.openVipPricingModal = function() {
@@ -4178,25 +4179,26 @@
                 <!-- 4. Minimum Expected Package & Job Freshness Filter -->
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
-                        <label class="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">Minimum Expected Package</label>
+                        <label for="omniCriteriaPackageSelect" class="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1">Minimum Expected Package</label>
                         <div class="relative">
                             <select id="omniCriteriaPackageSelect" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs sm:text-sm font-bold text-slate-900 bg-slate-50 focus:bg-white focus:border-violet-500 focus:outline-hidden cursor-pointer appearance-none pr-8">
-                                <option value="0">No Minimum (All bands)</option>
-                                <option value="1">1 LPA (Entry / Intern)</option>
-                                <option value="3">3 LPA</option>
-                                <option value="5">5 LPA</option>
-                                <option value="7" selected>7 LPA+ (Includes 6 LPA to Max)</option>
-                                <option value="10">10 LPA</option>
-                                <option value="12">12 LPA</option>
-                                <option value="15">15 LPA</option>
-                                <option value="18">18 LPA</option>
-                                <option value="20">20 LPA</option>
-                                <option value="25">25 LPA</option>
-                                <option value="30">30+ LPA</option>
+                                <option value="0" selected data-inr-label="No Minimum (All bands)" data-global-label="No Minimum (All bands)">No Minimum (All bands)</option>
+                                <option value="1" data-inr-label="1 LPA (Entry / Intern)" data-global-label="Entry / Internship">1 LPA (Entry / Intern)</option>
+                                <option value="3" data-inr-label="3 LPA+" data-global-label="$30k+ / year">3 LPA</option>
+                                <option value="5" data-inr-label="5 LPA+" data-global-label="$45k+ / year">5 LPA</option>
+                                <option value="7" data-inr-label="7 LPA+ (Includes 6 LPA to Max)" data-global-label="$60k+ / year">7 LPA+ (Includes 6 LPA to Max)</option>
+                                <option value="10" data-inr-label="10 LPA+" data-global-label="$80k+ / year">10 LPA</option>
+                                <option value="12" data-inr-label="12 LPA+" data-global-label="$100k+ / year">12 LPA</option>
+                                <option value="15" data-inr-label="15 LPA+" data-global-label="$120k+ / year">15 LPA</option>
+                                <option value="18" data-inr-label="18 LPA+" data-global-label="$145k+ / year">18 LPA</option>
+                                <option value="20" data-inr-label="20 LPA+" data-global-label="$160k+ / year">20 LPA</option>
+                                <option value="25" data-inr-label="25 LPA+" data-global-label="$185k+ / year">25 LPA</option>
+                                <option value="30" data-inr-label="30+ LPA" data-global-label="$210k+ / year">30+ LPA</option>
+                                <option value="35" data-inr-label="35+ LPA (Staff / Leadership)" data-global-label="$240k+ / year (Staff / Lead)">35+ LPA</option>
                             </select>
                             <span class="absolute right-3.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 text-xs">▼</span>
                         </div>
-                        <input type="hidden" id="omniCriteriaExpectedPackage" value="7 LPA">
+                        <input type="hidden" id="omniCriteriaExpectedPackage" value="Any">
                     </div>
 
                     <div>
@@ -4360,7 +4362,7 @@
 
 
     <!-- PWA Mobile / Desktop Install Prompt Card -->
-    <div id="pwaInstallPrompt" class="hidden fixed bottom-5 right-5 z-40 max-w-xs sm:max-w-sm rounded-2xl bg-slate-900/95 backdrop-blur-md border border-indigo-500/30 shadow-2xl p-4 text-slate-200 transition-all duration-300">
+    <div id="pwaInstallPrompt" class="hidden fixed bottom-16 sm:bottom-16 right-3 sm:right-5 z-40 max-w-xs sm:max-w-sm rounded-2xl bg-slate-900/95 backdrop-blur-md border border-indigo-500/30 shadow-2xl p-4 text-slate-200 transition-all duration-300">
         <div class="flex items-start gap-3">
             <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shrink-0 shadow-lg shadow-indigo-500/25">
                 <img src="/static/logo.png" alt="Almond Jobs Logo" class="w-7 h-7 object-contain rounded-lg">

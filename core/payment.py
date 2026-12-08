@@ -109,7 +109,7 @@ def apply_vip_latest_feed_lock(
             if vip_locked:
                 # KEEP BOTH COMPANY NAME AND ROLE TITLE VISIBLE; only lock the direct application URL & full text
                 if "summary" in job:
-                    job["summary"] = "Unlock VIP Pass to view full designation details and direct application portal link."
+                    job["summary"] = "Unlock Almond Jobs Pro to view full designation details and direct application portal link."
                 if "full_text" in job:
                     job["full_text"] = ""
                 if "matched_skills" in job:
@@ -316,7 +316,7 @@ def verify_razorpay_signature(
             reg_uid = registered_user["id"]
             if not effective_email and registered_user["email"]:
                 effective_email = registered_user["email"].strip().lower()
-            record_successful_payment(reg_uid, payment_id, order_id, amount_inr, plan_name or "Almond Jobs VIP Pass")
+            record_successful_payment(reg_uid, payment_id, order_id, amount_inr, plan_name or "Almond Jobs Pro")
             if effective_email:
                 try:
                     from core.auth_db import get_db, sync_supabase_vip_metadata
@@ -339,7 +339,7 @@ def verify_razorpay_signature(
         else:
             # Guest or unauthenticated candidate checkout
             target = effective_email or user_id or "guest"
-            record_successful_payment(target, payment_id, order_id, amount_inr, plan_name or "Almond Jobs VIP Pass")
+            record_successful_payment(target, payment_id, order_id, amount_inr, plan_name or "Almond Jobs Pro")
             if effective_email:
                 try:
                     from core.auth_db import grant_vip_to_email
@@ -355,7 +355,7 @@ def verify_razorpay_signature(
             "plan_tier": prof.get("plan_tier", "1m"),
             "remaining_str": prof.get("remaining_str", ""),
             "paid_until_formatted": prof.get("paid_until_formatted", ""),
-            "message": "VIP Pass verified and activated! Latest feed (0-6 days) is now unlocked."
+            "message": "Almond Jobs Pro verified and activated! Latest feed (0-4 days) is now unlocked."
         }
 
     # Live / Configured Mode: strictly verify HMAC-SHA256 signature with KEY_SECRET

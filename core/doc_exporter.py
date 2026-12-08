@@ -58,7 +58,7 @@ def add_hyperlink(paragraph, url, text, color="B47B38", underline=True):
 
 from core.payment import get_job_age_days, VIP_LATEST_FEED_MAX_DAYS
 
-VIP_PORTAL_URL = "https://almondjobs.com/?action=vip"
+VIP_PORTAL_URL = "https://almondjobs.com/?action=pro"
 
 def is_export_job_locked(job: dict, is_paid: bool = False) -> bool:
     """Determine if a job link must be locked/redacted in exported documents."""
@@ -117,7 +117,7 @@ def export_to_docx(candidate_profile, jobs, output_path, is_paid: bool = False):
     doc.add_heading("2. Verified Direct Corporate Postings", level=1)
     for i, j in enumerate(jobs, 1):
         is_locked = is_export_job_locked(j, is_paid=is_paid)
-        job_title = "Confidential Role (VIP Pass Required)" if is_locked else (j.get('title') or 'Verified Role')
+        job_title = "Confidential Role (Pro Required)" if is_locked else (j.get('title') or 'Verified Role')
 
         p_job = doc.add_paragraph()
         r_num = p_job.add_run(f"#{i}: {job_title}\n")
@@ -143,7 +143,7 @@ def export_to_docx(candidate_profile, jobs, output_path, is_paid: bool = False):
 
         if is_locked:
             p_job.add_run("Direct Corporate Portal: ").bold = True
-            add_hyperlink(p_job, VIP_PORTAL_URL, "[VIP LOCKED] Unlock Direct Portal (VIP Pass Required) ->", color="7C3AED")
+            add_hyperlink(p_job, VIP_PORTAL_URL, "[PRO LOCKED] Unlock Direct Portal (Pro Required) ->", color="7C3AED")
         else:
             p_job.add_run("Direct Corporate Portal: ").bold = True
             apply_url = j.get("url") or j.get("apply_url") or "#"
@@ -201,7 +201,7 @@ async def export_to_pdf_async(candidate_profile, jobs, output_path, is_paid: boo
 """
     for i, j in enumerate(jobs, 1):
         is_locked = is_export_job_locked(j, is_paid=is_paid)
-        raw_title = "Confidential Role (VIP Pass Required)" if is_locked else (j.get('title') or 'Direct Role')
+        raw_title = "Confidential Role (Pro Required)" if is_locked else (j.get('title') or 'Direct Role')
         j_title_esc = htmllib.escape(str(raw_title))
         j_comp_esc = htmllib.escape(str(j.get('company', '')))
         j_loc_esc = htmllib.escape(str(j.get('location_tag', j.get('location', 'Remote'))))
@@ -212,7 +212,7 @@ async def export_to_pdf_async(candidate_profile, jobs, output_path, is_paid: boo
 
         if is_locked:
             j_src_esc = "Enterprise Career Portal"
-            btn_html = f'<a href="{VIP_PORTAL_URL}" class="apply-btn-locked" target="_blank">[VIP LOCKED] Unlock Direct Portal (VIP Pass Required) &rarr;</a>'
+            btn_html = f'<a href="{VIP_PORTAL_URL}" class="apply-btn-locked" target="_blank">[PRO LOCKED] Unlock Direct Portal (Pro Required) &rarr;</a>'
         else:
             j_src_esc = htmllib.escape(str(j.get('source', 'Corporate Feed')))
             btn_html = f'<a href="{j_url_esc}" class="apply-btn" target="_blank">Direct Application Portal &rarr;</a>'
@@ -299,7 +299,7 @@ def _export_pdf_pure_python(candidate_profile, jobs, output_path, is_paid: bool 
             pdf.add_page()
 
         is_locked = is_export_job_locked(j, is_paid=is_paid)
-        display_title = "Confidential Role (VIP Pass Required)" if is_locked else (j.get('title') or 'Direct Role')
+        display_title = "Confidential Role (Pro Required)" if is_locked else (j.get('title') or 'Direct Role')
 
         pdf.set_font('Helvetica', 'B', 10)
         pdf.set_text_color(30, 58, 138)
@@ -321,7 +321,7 @@ def _export_pdf_pure_python(candidate_profile, jobs, output_path, is_paid: bool 
         if is_locked:
             pdf.set_font('Helvetica', 'B', 8)
             pdf.set_text_color(124, 58, 237)
-            pdf.cell(0, 4.5, '[VIP LOCKED] Upgrade to VIP to Unlock Direct Portal -> Click to Open', link=VIP_PORTAL_URL, new_x='LMARGIN', new_y='NEXT')
+            pdf.cell(0, 4.5, '[PRO LOCKED] Upgrade to Pro to Unlock Direct Portal -> Click to Open', link=VIP_PORTAL_URL, new_x='LMARGIN', new_y='NEXT')
         else:
             url = j.get('url', '')
             if url and url.startswith('http'):
@@ -353,9 +353,9 @@ def export_to_csv(jobs, output_path, is_paid: bool = False):
         for idx, j in enumerate(jobs):
             is_locked = is_export_job_locked(j, is_paid=is_paid)
             if is_locked:
-                apply_url = f"[VIP LOCKED] LOCKED (VIP Required: {VIP_PORTAL_URL})"
-                status_str = "VIP Locked Portal (0-6d)"
-                role_str = "Confidential Role (VIP Pass Required)"
+                apply_url = f"[PRO LOCKED] LOCKED (Pro Required: {VIP_PORTAL_URL})"
+                status_str = "Pro Locked Portal (0-4d)"
+                role_str = "Confidential Role (Pro Required)"
                 source_str = "Enterprise Career Portal"
             else:
                 apply_url = j.get("url", "")

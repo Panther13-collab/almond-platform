@@ -347,11 +347,16 @@ def init_db():
                     discount_pct, discount_label, badge_text,
                     is_active, updated_at
                 ) VALUES 
-                ('1m', 'vip_pass_30d', '1-Month VIP Pass', 30, 699, 699, 19.99, 19.99, 18.99, 18.99, 15.99, 15.99, 0, '', 'Standard VIP', 1, ?),
-                ('3m', 'vip_pass_90d', '3-Month Career Sprint Pass', 90, 1799, 2599, 49.99, 69.99, 46.99, 64.99, 39.99, 54.99, 30, '30% OFF Limited Offer', 'Career Sprint', 1, ?),
-                ('6m', 'vip_pass_180d', '6-Month Career Dominance Pass', 180, 2799, 4299, 79.99, 119.99, 74.99, 114.99, 64.99, 99.99, 35, '35% OFF Limited Offer', 'Best Value', 1, ?);
+                ('1m', 'vip_pass_30d', '1-Month Pro Plan', 30, 699, 699, 19.99, 19.99, 18.99, 18.99, 15.99, 15.99, 0, '', 'Standard Pro', 1, ?),
+                ('3m', 'vip_pass_90d', '3-Month Pro Sprint', 90, 1799, 2599, 49.99, 69.99, 46.99, 64.99, 39.99, 54.99, 30, '30% OFF Limited Offer', 'Career Sprint', 1, ?),
+                ('6m', 'vip_pass_180d', '6-Month Pro Dominance', 180, 2799, 4299, 79.99, 119.99, 74.99, 114.99, 64.99, 99.99, 35, '35% OFF Limited Offer', 'Best Value', 1, ?);
             ''', (now_ts, now_ts, now_ts))
         else:
+            # Unify legacy VIP tier labels to Pro
+            cursor.execute("UPDATE pricing_config SET name = '1-Month Pro Plan' WHERE tier_id = '1m' AND name = '1-Month VIP Pass';")
+            cursor.execute("UPDATE pricing_config SET badge_text = 'Standard Pro' WHERE tier_id = '1m' AND badge_text = 'Standard VIP';")
+            cursor.execute("UPDATE pricing_config SET name = '3-Month Pro Sprint' WHERE tier_id = '3m' AND name = '3-Month Career Sprint Pass';")
+            cursor.execute("UPDATE pricing_config SET name = '6-Month Pro Dominance' WHERE tier_id = '6m' AND name = '6-Month Career Dominance Pass';")
             # Upgrade existing rows with foreign purchasing power parity pricing if previously lower
             cursor.execute("SELECT usd_price FROM pricing_config WHERE tier_id = '1m';")
             r1m = cursor.fetchone()
@@ -1617,16 +1622,16 @@ def grant_vip_to_email(email: str, duration_days: int = 30, granted_by: str = "a
 
     if duration_days >= 150:
         plan_code = "vip_pass_180d"
-        plan_label = "6-Month VIP Dominance"
+        plan_label = "6-Month Pro Dominance"
     elif duration_days >= 60:
         plan_code = "vip_pass_90d"
-        plan_label = "3-Month Career Sprint"
+        plan_label = "3-Month Pro Sprint"
     elif duration_days <= 2:
         plan_code = "day_sprint_24h"
         plan_label = "24-Hour Day Sprint"
     else:
         plan_code = "vip_pass_30d"
-        plan_label = "1-Month VIP Pass"
+        plan_label = "1-Month Pro Plan"
 
     with get_db() as conn:
         cursor = conn.cursor()
@@ -1660,16 +1665,16 @@ def grant_vip_to_email(email: str, duration_days: int = 30, granted_by: str = "a
             INSERT INTO payments (id, user_id, payment_id, order_id, amount_inr, plan_name, status, created_at, supporter_name, supporter_message)
             VALUES (?, ?, ?, ?, 0, ?, 'captured', ?, 'Admin Grant', ?)
             """,
-            (pay_id, user_id or clean_email, f"adm_{secrets.token_hex(4)}", f"order_adm_{secrets.token_hex(4)}", f"Almond Jobs {plan_label} (Admin Grant)", now, f"VIP granted to {clean_email} by {granted_by}")
+            (pay_id, user_id or clean_email, f"adm_{secrets.token_hex(4)}", f"order_adm_{secrets.token_hex(4)}", f"Almond Jobs {plan_label} (Admin Grant)", now, f"Pro access granted to {clean_email} by {granted_by}")
         )
         conn.commit()
 
     sync_supabase_vip_metadata(clean_email, True, plan_code, valid_until, user_id or "")
 
-    print(f"[AUTH_DB] Granted 1-Month VIP Pass to {clean_email} valid until {valid_until_str}.")
+    print(f"[AUTH_DB] Granted Pro access ({plan_label}) to {clean_email} valid until {valid_until_str}.")
     return {
         "status": "success",
-        "message": f"Successfully granted 1-Month VIP Pass to {clean_email}.",
+        "message": f"Successfully granted {plan_label} to {clean_email}.",
         "email": clean_email,
         "valid_until": valid_until,
         "valid_until_str": valid_until_str,
@@ -1681,7 +1686,7 @@ grant_vip_to_user = grant_vip_to_email
 
 
 def revoke_vip_from_email(email: str) -> dict:
-    """Revoke VIP Pass from an email address, reverting account to free tier."""
+    """Revoke Pro access from an email address, reverting account to free tier."""
     clean_email = (email or "").strip().lower()
     if not clean_email:
         return {"status": "error", "message": "Email is required."}
@@ -1708,10 +1713,10 @@ def revoke_vip_from_email(email: str) -> dict:
         except Exception:
             pass
 
-    print(f"[AUTH_DB] Revoked VIP Pass from {clean_email}.")
+    print(f"[AUTH_DB] Revoked Pro access from {clean_email}.")
     return {
         "status": "success",
-        "message": f"Successfully revoked VIP Pass from {clean_email}.",
+        "message": f"Successfully revoked Pro access from {clean_email}.",
         "email": clean_email,
         "is_paid": False
     }
@@ -1820,13 +1825,13 @@ def is_user_paid(user_id: str) -> bool:
             elif row["is_paid"] == 1 and paid_until <= now:
                 cursor.execute("UPDATE users SET is_paid = 0, plan = 'free' WHERE id = ?", (row["id"],))
                 conn.commit()
-                print(f"[AUTH_DB] VIP Pass expired for user {row['id']} ({row['email']}). Reverted to free tier.")
+                print(f"[AUTH_DB] Pro membership expired for user {row['id']} ({row['email']}). Reverted to free tier.")
 
             # 3. Check payments ledger for active captured VIP purchase
             cursor.execute(
                 """
                 SELECT created_at, plan_name FROM payments
-                WHERE (user_id = ? OR LOWER(user_id) = ?) AND status = 'captured' AND (LOWER(plan_name) LIKE '%vip%' OR LOWER(plan_name) LIKE '%dominance%' OR LOWER(plan_name) LIKE '%sprint%')
+                WHERE (user_id = ? OR LOWER(user_id) = ?) AND status = 'captured' AND (LOWER(plan_name) LIKE '%vip%' OR LOWER(plan_name) LIKE '%almond jobs pro%' OR LOWER(plan_name) LIKE '%pro plan%' OR LOWER(plan_name) LIKE '%dominance%' OR LOWER(plan_name) LIKE '%sprint%')
                 ORDER BY created_at DESC LIMIT 1
                 """,
                 (row["id"], user_email)
@@ -1853,7 +1858,7 @@ def is_user_paid(user_id: str) -> bool:
             cursor.execute(
                 """
                 SELECT created_at, plan_name FROM payments
-                WHERE LOWER(user_id) = ? AND status = 'captured' AND (LOWER(plan_name) LIKE '%vip%' OR LOWER(plan_name) LIKE '%dominance%' OR LOWER(plan_name) LIKE '%sprint%')
+                WHERE LOWER(user_id) = ? AND status = 'captured' AND (LOWER(plan_name) LIKE '%vip%' OR LOWER(plan_name) LIKE '%almond jobs pro%' OR LOWER(plan_name) LIKE '%pro plan%' OR LOWER(plan_name) LIKE '%dominance%' OR LOWER(plan_name) LIKE '%sprint%')
                 ORDER BY created_at DESC LIMIT 1
                 """,
                 (clean_email,)
@@ -2514,7 +2519,7 @@ def record_successful_payment(user_id: str, payment_id: str, order_id: str, amou
     elif "day" in plan_lower or "24" in plan_lower:
         duration_seconds = 24 * 3600 # 24 hours
         plan_code = "day_sprint_24h"
-    elif "vip" in plan_lower:
+    elif "vip" in plan_lower or "pro" in plan_lower:
         duration_seconds = 30 * 86400 # 30 days VIP Pass
         plan_code = "vip_pass_30d"
     else:
@@ -3922,7 +3927,7 @@ def get_all_users_admin() -> list:
             candidates_by_email[g_email] = {
                 "id": f"grant_{g_email}",
                 "email": g_email,
-                "full_name": "VIP Pre-Approved (Awaiting Sign-in)",
+                "full_name": "Pro Pre-Approved (Awaiting Sign-in)",
                 "plan": "vip_pass_30d",
                 "is_paid": True,
                 "paid_until": grant["valid_until"],
@@ -4138,7 +4143,7 @@ def get_dynamic_pricing() -> dict:
             tiers[t_id] = {
                 "id": t_id,
                 "plan_code": cfg.get("plan_code", f"vip_pass_{cfg.get('duration_days', 30)}d"),
-                "name": cfg.get("name", "VIP Pass"),
+                "name": cfg.get("name", "Almond Jobs Pro"),
                 "duration_days": cfg.get("duration_days", 30),
                 "inr_price": inr,
                 "inr_original": orig_inr,
@@ -4427,8 +4432,8 @@ def get_revenue_analytics() -> dict:
                     "amount": amt,
                     "currency": curr,
                     "amount_formatted": f"{curr_sym}{amt:,.0f}" if amt == int(amt) else f"{curr_sym}{amt:,.2f}",
-                    "plan_name": r["plan_name"] or ("Coffee Support" if is_coffee else "VIP Pass"),
-                    "product_type": "Coffee Support" if is_coffee else "VIP Pass",
+                    "plan_name": r["plan_name"] or ("Coffee Support" if is_coffee else "Almond Jobs Pro"),
+                    "product_type": "Coffee Support" if is_coffee else "Almond Jobs Pro",
                     "supporter_name": r["supporter_name"] or r["user_email"] or r["user_id"] or "Candidate",
                     "supporter_message": r["supporter_message"] or "",
                     "created_at": ts,
@@ -4965,8 +4970,8 @@ def get_live_session_journeys(date_str: str = "", limit: int = 100, filter_mode:
                         has_vip_open = True
                         click_trail.append({
                             "time_str": time_s,
-                            "action": "Opened VIP Pass Modal",
-                            "badge": "VIP Pricing",
+                            "action": "Opened Pro Pricing Modal",
+                            "badge": "Pro Pricing",
                             "badge_color": "purple",
                             "icon": "👑"
                         })
@@ -4974,8 +4979,8 @@ def get_live_session_journeys(date_str: str = "", limit: int = 100, filter_mode:
                         has_vip_close = True
                         click_trail.append({
                             "time_str": time_s,
-                            "action": "Closed VIP Modal without purchase",
-                            "badge": "VIP Abandon",
+                            "action": "Closed Pro Modal without purchase",
+                            "badge": "Pro Abandon",
                             "badge_color": "orange",
                             "icon": "⚠️"
                         })
@@ -5000,8 +5005,8 @@ def get_live_session_journeys(date_str: str = "", limit: int = 100, filter_mode:
                         has_purchase = True
                         click_trail.append({
                             "time_str": time_s,
-                            "action": f"Completed VIP Pro Payment (₹{ev['amount_inr']})",
-                            "badge": "VIP Member",
+                            "action": f"Completed Pro Payment (₹{ev['amount_inr']})",
+                            "badge": "Pro Member",
                             "badge_color": "emerald",
                             "icon": "💎"
                         })
@@ -5024,9 +5029,9 @@ def get_live_session_journeys(date_str: str = "", limit: int = 100, filter_mode:
 
                 if has_purchase:
                     exit_code = "vip_paid"
-                    exit_label = "VIP Active Member"
+                    exit_label = "Pro Active Member"
                     exit_badge = "emerald"
-                    drop_desc = "Successfully upgraded to VIP Pro membership"
+                    drop_desc = "Successfully upgraded to Almond Jobs Pro membership"
                 elif is_auth:
                     exit_code = "signed_up"
                     exit_label = f"Logged-in: {user_email}"
@@ -5034,9 +5039,9 @@ def get_live_session_journeys(date_str: str = "", limit: int = 100, filter_mode:
                     drop_desc = "Authenticated candidate actively using platform"
                 elif has_vip_close or (has_vip_open and not has_purchase):
                     exit_code = "vip_abandoned"
-                    exit_label = "Dropped at VIP Pricing"
+                    exit_label = "Dropped at Pro Pricing"
                     exit_badge = "purple"
-                    drop_desc = "Viewed VIP pricing tier but left without paying"
+                    drop_desc = "Viewed Pro pricing tier but left without paying"
                 elif has_auth_close or (has_auth_open and not is_auth):
                     exit_code = "auth_abandoned"
                     exit_label = "Dropped at Sign-Up Modal"

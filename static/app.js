@@ -2867,13 +2867,13 @@ function renderJobCards(jobs, containerId = "jobListContainer", isThirdParty = f
         let countdownStr = "4d 12h";
         const postTs = job.posted_at || job.created_at || (job.date_posted_ts ? job.date_posted_ts : 0);
         if (postTs > 0) {
-            const unlockTs = postTs + (7 * 86400);
+            const unlockTs = postTs + (5 * 86400);
             const diffSec = Math.max(0, unlockTs - Math.floor(Date.now() / 1000));
             const diffDays = Math.floor(diffSec / 86400);
             const diffHours = Math.floor((diffSec % 86400) / 3600);
             countdownStr = diffDays > 0 ? `${diffDays}d ${diffHours}h` : `${diffHours}h ${Math.floor((diffSec % 3600)/60)}m`;
         } else {
-            const daysLeft = Math.max(1, 7 - (job.days_ago !== undefined ? job.days_ago : 0));
+            const daysLeft = Math.max(1, 5 - (job.days_ago !== undefined ? job.days_ago : 0));
             countdownStr = `${daysLeft}d 12h`;
         }
 
@@ -2884,14 +2884,14 @@ function renderJobCards(jobs, containerId = "jobListContainer", isThirdParty = f
             <div class="my-2.5 p-3 rounded-xl bg-gradient-to-r from-amber-50 via-violet-50 to-indigo-50 border border-violet-200/90 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 shadow-2xs">
                 <div class="flex items-center gap-2.5 flex-wrap text-xs font-extrabold text-slate-900">
                     <span class="w-6 h-6 rounded-lg bg-violet-600 text-white flex items-center justify-center shrink-0">🔒</span>
-                    <span>Designation blurred &bull; Unlocked with VIP Pass (${dateInfo.label})</span>
+                    <span>Designation blurred &bull; Unlocked with Pro (${dateInfo.label})</span>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-950 border border-amber-300 font-extrabold text-[11px] animate-pulse">
                         <span>⏳</span>
-                        <span>Unlocks for public in ${countdownStr} (VIPs are applying now)</span>
+                        <span>Unlocks for public in ${countdownStr} (Pro members are applying now)</span>
                     </span>
                 </div>
                 <button type="button" onclick="openVipPassModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs shadow-sm hover:scale-105 active:scale-95 transition cursor-pointer shrink-0">
-                    👑 Unlock VIP for Latest Feed
+                    👑 Unlock Pro for Latest Feed
                 </button>
             </div>
         ` : "";
@@ -2927,7 +2927,7 @@ function renderJobCards(jobs, containerId = "jobListContainer", isThirdParty = f
 
                 <!-- Always crisp & unblurred Freshness / Match Header -->
                 <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap flex-shrink-0">
-                    ${isLocked ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300 text-[10px] font-black uppercase tracking-wider">🔒 VIP Latest</span>` : atsPill}
+                    ${isLocked ? `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-950 border border-amber-300 text-[10px] font-black uppercase tracking-wider">🔒 Pro Latest</span>` : atsPill}
                     ${liveBadgeHtml}
                     ${urgentBadgeHtml}
                     ${dateBadgeHtml}
@@ -3735,7 +3735,7 @@ function renderFounderCards(founderJobs) {
 
                         ${isFounderLocked
                             ? `<button type="button" onclick="openVipPassModal()" class="w-full py-3.5 px-5 bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs sm:text-sm rounded-xl flex items-center justify-center space-x-2 shadow-lg transition cursor-pointer">
-                                <span>👑 Unlock VIP for Latest Feed</span>
+                                <span>👑 Unlock Pro for Latest Feed</span>
                                </button>`
                             : `<a href="${job.url}" target="_blank" rel="noopener noreferrer" class="direct-apply-link w-full py-3.5 px-5 bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-black text-xs sm:text-sm rounded-xl flex items-center justify-center space-x-2 shadow-lg shadow-orange-500/25 transition transform active:scale-98" data-container="founderCardsWrapper" data-idx="${idx}">
                                 <span>Direct Apply to Founder →</span>
@@ -4692,8 +4692,8 @@ window.openContributeModal = function() {
 window.VIP_DYNAMIC_TIERS = {
     "1m": {
         id: "1m",
-        name: "1-Month VIP Pass",
-        title: "1-Month VIP Pass",
+        name: "1-Month Pro Plan",
+        title: "1-Month Pro Plan",
         duration_days: 30,
         inr_price: 699, inr_original: 699,
         usd_price: 19.99, usd_original: 19.99,
@@ -4701,11 +4701,11 @@ window.VIP_DYNAMIC_TIERS = {
         gbp_price: 15.99, gbp_original: 15.99,
         discount_pct: 0,
         discount_label: "",
-        badge_text: "Standard VIP"
+        badge_text: "Standard Pro"
     },
     "3m": {
         id: "3m",
-        name: "3-Month Career Sprint Pass",
+        name: "3-Month Pro Sprint",
         title: "3-Month Career Sprint",
         duration_days: 90,
         inr_price: 1799, inr_original: 2599,
@@ -4718,7 +4718,7 @@ window.VIP_DYNAMIC_TIERS = {
     },
     "6m": {
         id: "6m",
-        name: "6-Month Career Dominance Pass",
+        name: "6-Month Pro Dominance",
         title: "6-Month Career Dominance",
         duration_days: 180,
         inr_price: 2799, inr_original: 4399,
@@ -5255,7 +5255,7 @@ window.executeVipPassCheckout = function() {
 
     const price = curr === "INR" ? (tierData.inr_price || 1799) : (tierData[`${curr.toLowerCase()}_price`] || tierData.usd_price || 49.99);
     const inrAmount = tierData.inr_price || (selTierKey === "1m" ? 699 : (selTierKey === "6m" ? 2799 : 1799));
-    const planTitle = `Almond Jobs ${tierData.name || "VIP Pass"} (${sym}${price})`;
+    const planTitle = `Almond Jobs ${tierData.name || "Pro Plan"} (${sym}${price})`;
 
     if (typeof triggerRazorpayCheckout === "function") {
         triggerRazorpayCheckout(inrAmount, planTitle, {
@@ -5396,7 +5396,7 @@ window.executeVipUpgradeCheckout = function() {
 
     const price = curr === "INR" ? (tierData.inr_price || (tierKey === "1m" ? 699 : (tierKey === "6m" ? 2799 : 1799))) : (tierData[`${curr.toLowerCase()}_price`] || tierData.usd_price || (tierKey === "1m" ? 19.99 : (tierKey === "6m" ? 79.99 : 49.99)));
     const inrAmount = tierData.inr_price || (tierKey === "1m" ? 699 : (tierKey === "6m" ? 2799 : 1799));
-    const planName = tierData.name || (tierKey === "1m" ? "1-Month VIP Pass" : (tierKey === "6m" ? "6-Month Dominance" : "3-Month Career Sprint"));
+    const planName = tierData.name || (tierKey === "1m" ? "1-Month Pro Plan" : (tierKey === "6m" ? "6-Month Pro Dominance" : "3-Month Pro Sprint"));
     const planTitle = `Almond Jobs ${planName} (${sym}${price})`;
 
     if (typeof triggerRazorpayCheckout === "function") {
@@ -5440,7 +5440,7 @@ window.openVipPassModal = function() {
     if (purchaseView) purchaseView.classList.remove("hidden");
     if (activeView) activeView.classList.add("hidden");
     if (headerTitle) headerTitle.textContent = "Almond Jobs Pro";
-    if (headerSub) headerSub.textContent = "Direct Company Ingestion ? Apply before public platforms saturate the applicant pool";
+    if (headerSub) headerSub.textContent = "Direct Company Ingestion — Apply before public platforms saturate the applicant pool";
 
     const paid = isUserPaid();
     if (!paid && typeof window.almondTrackFunnel === "function") {
@@ -5450,7 +5450,7 @@ window.openVipPassModal = function() {
     if (paid) {
         if (activeBanner) activeBanner.classList.remove("hidden");
         if (headerBadge) {
-            headerBadge.textContent = "Active Pro Member ?";
+            headerBadge.textContent = "Active Pro Member ✓";
             headerBadge.className = "text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/30";
         }
         if (freePlanBtn) freePlanBtn.textContent = "Free Plan";
@@ -5458,24 +5458,24 @@ window.openVipPassModal = function() {
             proTierBadge.textContent = "Active Pro Plan";
             proTierBadge.className = "text-[10px] font-semibold text-emerald-200 bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 rounded-md";
         }
-        if (proBtnPrefix) proBtnPrefix.textContent = "Extend Pro ? ";
+        if (proBtnPrefix) proBtnPrefix.textContent = "Extend Pro — ";
         if (proBottomBtnLabel) proBottomBtnLabel.textContent = "Extend Pro Coverage";
 
         const planTier = (localStorage.getItem("almond_plan_tier") || localStorage.getItem("almond_plan") || "").toLowerCase();
         const remainingStr = localStorage.getItem("almond_remaining_str") || "";
         const paidUntilFormatted = localStorage.getItem("almond_paid_until_formatted") || "";
 
-        let tierName = "1-Month VIP Pass Active";
-        let tierBadge = "Standard VIP Active";
+        let tierName = "1-Month Pro Plan Active";
+        let tierBadge = "Pro Active";
         let defaultUpgradeTier = "3m";
 
         if (planTier.includes("180") || planTier.includes("6m") || planTier.includes("6-month") || planTier.includes("dominance")) {
-            tierName = "6-Month Career Dominance Pass Active";
-            tierBadge = "Dominance Tier Unlocked";
+            tierName = "6-Month Pro Dominance Active";
+            tierBadge = "Dominance Pro Unlocked";
             defaultUpgradeTier = "6m";
         } else if (planTier.includes("90") || planTier.includes("3m") || planTier.includes("3-month") || planTier.includes("sprint")) {
-            tierName = "3-Month Career Sprint Pass Active";
-            tierBadge = "Career Sprint Unlocked";
+            tierName = "3-Month Pro Sprint Active";
+            tierBadge = "Career Sprint Pro Unlocked";
             defaultUpgradeTier = "6m";
         }
 
@@ -5489,9 +5489,9 @@ window.openVipPassModal = function() {
         if (expiryEl) {
             let detail = "Direct Corporate Ingestion Active";
             if (paidUntilFormatted && remainingStr) {
-                detail = `Valid until ${paidUntilFormatted} ? ${remainingStr}`;
+                detail = `Valid until ${paidUntilFormatted} • ${remainingStr}`;
             } else if (remainingStr) {
-                detail = `Valid ? ${remainingStr}`;
+                detail = `Valid • ${remainingStr}`;
             } else if (paidUntilFormatted) {
                 detail = `Valid until ${paidUntilFormatted}`;
             }
@@ -5506,12 +5506,12 @@ window.openVipPassModal = function() {
             headerBadge.textContent = "Direct Company Feeds";
             headerBadge.className = "text-[10px] font-semibold text-zinc-300 bg-white/8 px-2 py-0.5 rounded-full border border-white/10";
         }
-        if (freePlanBtn) freePlanBtn.textContent = "Current Free Plan";
+        if (freePlanBtn) freePlanBtn.textContent = "Current Plan";
         if (proTierBadge) {
             proTierBadge.textContent = "Full Early Access";
             proTierBadge.className = "text-[10px] font-semibold text-violet-200 bg-violet-500/20 border border-violet-400/30 px-2 py-0.5 rounded-md";
         }
-        if (proBtnPrefix) proBtnPrefix.textContent = "Start Pro now ? ";
+        if (proBtnPrefix) proBtnPrefix.textContent = "Start Pro now — ";
         if (proBottomBtnLabel) proBottomBtnLabel.textContent = "Start Pro now";
 
         window.selectVipPurchaseTier("6m");
@@ -5751,17 +5751,17 @@ window.openProfileModal = function(contextReason = "") {
         const remainingStr = localStorage.getItem("almond_remaining_str") || "";
         if (statusBadge) {
             if (paid) {
-                statusBadge.textContent = remainingStr ? `VIP Active (${remainingStr}) ✓` : "VIP Active ✓";
+                statusBadge.textContent = remainingStr ? `Pro Active (${remainingStr}) ✓` : "Pro Active ✓";
                 statusBadge.className = "px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-300 shadow-2xs";
             } else {
-                statusBadge.textContent = "Standard (7+ Days Open)";
+                statusBadge.textContent = "Standard (5+ Days Open)";
                 statusBadge.className = "px-2.5 py-1 rounded-full text-[11px] font-black bg-slate-200 text-slate-700";
             }
         }
 
         const accessLevel = document.getElementById("profileAccessLevel");
         if (accessLevel) {
-            accessLevel.textContent = paid ? "100% Unlocked (All Portals + Priority VIP)" : "Standard Access • Priority VIP Locked";
+            accessLevel.textContent = paid ? "100% Unlocked (All Portals + Pro Early Access)" : "Free Plan • Latest 0–4d Jobs Locked";
             accessLevel.className = paid ? "font-bold text-emerald-700" : "font-bold text-violet-700";
         }
 
@@ -5777,9 +5777,9 @@ window.openProfileModal = function(contextReason = "") {
                 const badgeLbl = document.getElementById("profileActiveVipBadgeLabel");
                 const detailEl = document.getElementById("profileActiveVipDetail");
                 const planTier = (localStorage.getItem("almond_plan_tier") || localStorage.getItem("almond_plan") || "").toLowerCase();
-                let tierText = "1-Month VIP Pass Active";
-                if (planTier.includes("6m") || planTier.includes("180") || planTier.includes("dominance")) tierText = "6-Month Career Dominance Pass";
-                else if (planTier.includes("3m") || planTier.includes("90") || planTier.includes("sprint")) tierText = "3-Month Career Sprint Pass";
+                let tierText = "Almond Jobs Pro (1-Month)";
+                if (planTier.includes("6m") || planTier.includes("180") || planTier.includes("dominance")) tierText = "Almond Jobs Pro (6-Month Dominance)";
+                else if (planTier.includes("3m") || planTier.includes("90") || planTier.includes("sprint")) tierText = "Almond Jobs Pro (3-Month Sprint)";
 
                 if (badgeLbl) badgeLbl.textContent = `${tierText} ✓`;
                 const formatted = localStorage.getItem("almond_paid_until_formatted") || "";
@@ -6580,9 +6580,18 @@ window.updateTopProfileBar = function() {
         }
     }
 
-    if (vipLbl) vipLbl.textContent = paid ? "VIP Active ✓" : "VIP Pass";
+    if (vipLbl) vipLbl.textContent = paid ? "Pro Active ✓" : "Almond Jobs Pro";
+    const upgradeBtn = document.getElementById("topUpgradeBtn");
     const upgradeLbl = document.getElementById("topUpgradeLabel");
     if (upgradeLbl) upgradeLbl.textContent = paid ? "Pro Active ✓" : "Upgrade";
+    if (upgradeBtn) {
+        upgradeBtn.classList.toggle("hidden", !loggedIn);
+        if (paid) {
+            upgradeBtn.className = `${loggedIn ? "" : "hidden "}px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-[11px] sm:text-xs shadow-2xs whitespace-nowrap cursor-pointer transition active:scale-95 flex items-center gap-1`;
+        } else {
+            upgradeBtn.className = `${loggedIn ? "" : "hidden "}px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-[11px] sm:text-xs shadow-xs whitespace-nowrap cursor-pointer transition active:scale-95 flex items-center gap-1`;
+        }
+    }
 
     if (topBtn) {
         if (paid) {
@@ -6619,7 +6628,7 @@ window.updateTopProfileBar = function() {
             initialsSpan.classList.remove("hidden");
         }
         if (topIcon) topIcon.classList.add("hidden");
-        if (topBtn) topBtn.title = `${name} (${getCandidateUserEmail()}) ${paid ? '👑 [VIP PRO ACTIVE]' : ''} - Profile`;
+        if (topBtn) topBtn.title = `${name} (${getCandidateUserEmail()}) ${paid ? '👑 [PRO ACTIVE]' : ''} - Profile`;
     } else {
         if (initialsSpan) initialsSpan.classList.add("hidden");
         if (topIcon) topIcon.classList.remove("hidden");
@@ -6732,7 +6741,7 @@ function loadRazorpaySdk() {
 
 // 9. Razorpay Pro Checkout Flow
 
-window.triggerRazorpayCheckout = async function(amountInr = 699, planName = 'Almond Jobs 1-Month VIP Pass', optionsConfig = {}) {
+window.triggerRazorpayCheckout = async function(amountInr = 699, planName = 'Almond Jobs 1-Month Pro Plan', optionsConfig = {}) {
     const parsedInr = parseInt(amountInr, 10);
     const finalAmount = Number.isFinite(parsedInr) ? parsedInr : 1;
     const amountPaise = finalAmount * 100;
@@ -6884,11 +6893,11 @@ window.triggerRazorpayCheckout = async function(amountInr = 699, planName = 'Alm
                             if (typeof window.syncAiQuotaDisplay === "function") window.syncAiQuotaDisplay();
                             if (typeof window.closeVipPassModal === "function") window.closeVipPassModal();
                             const vipLbl = document.getElementById("topVipPassLabel");
-                            if (vipLbl) vipLbl.textContent = "VIP Active ✓";
+                            if (vipLbl) vipLbl.textContent = "Pro Active ✓";
                             const topUpgLbl = document.getElementById("topUpgradeLabel");
                             if (topUpgLbl) topUpgLbl.textContent = "Pro Active ✓";
                             const validMsg = verifyData.paid_until_formatted ? ` (Valid until ${verifyData.paid_until_formatted})` : "";
-                            alert(`${planName || "Almond Jobs Pro Pass"} Activated!${validMsg} All priority corporate postings and direct application portals are now fully unlocked.`);
+                            alert(`${planName || "Almond Jobs Pro"} Activated!${validMsg} All priority corporate postings and direct application portals are now fully unlocked.`);
                             const searchBtn = document.getElementById("searchJobsBtn");
                             if (searchBtn && currentProfile) {
                                 searchBtn.click();
@@ -7108,10 +7117,10 @@ window.openPaymentExitIntent = function(planName = "Career Sprint", displayPrice
     if (is1m) {
         // 1-Month Plan: Movie ticket comparison
         if (emojiEl) emojiEl.textContent = "🎬";
-        if (badgeEl) badgeEl.textContent = "1-Month VIP Career Pass";
+        if (badgeEl) badgeEl.textContent = "1-Month Pro Plan";
         if (titleEl) titleEl.textContent = "A Career Upgrade Costs Less Than a Movie Ticket.";
         if (msgEl) msgEl.textContent = `Your career leap deserves at least the price of a movie ticket. For just ${currencySymbol}${displayPrice}, unlock 30 full days of direct corporate career postings, live founder feeds, and tailored application pitches.`;
-        if (planNameEl) planNameEl.textContent = "1-Month VIP Pass (30 Days)";
+        if (planNameEl) planNameEl.textContent = "1-Month Pro Plan (30 Days)";
         if (planSubEl) planSubEl.textContent = "30 Days of Unlimited Direct Applications & Zero Recruiter Ghosting";
         if (discountEl) discountEl.textContent = "Standard Pricing";
     } else if (is3m) {
@@ -7573,10 +7582,17 @@ window.generatePitchWithGaps = function(containerId, idx) {
 window.openTechDossierModal = function() {
     const modal = document.getElementById('techDossierModal');
     if (!modal) return;
-    if (!currentProfile) {
-        alert("Please upload your resume first on Slide 3 to generate your verified 1-Page Tech Dossier.");
-        window.goToSlide(2);
+    if (!currentProfile && !window.omniCurrentProfile) {
+        if (typeof window.triggerOmniResumeUpload === "function") {
+            window.triggerOmniResumeUpload();
+        } else {
+            const bar = document.getElementById("omniSearchBarContainer");
+            if (bar) bar.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
         return;
+    }
+    if (!currentProfile && window.omniCurrentProfile) {
+        currentProfile = window.omniCurrentProfile;
     }
     modal.classList.remove('hidden');
 };
@@ -7627,11 +7643,12 @@ window.downloadTechDossier = async function() {
     }
 };
 
-// Auto-open VIP modal if URL has ?action=vip (from exported PDF/Word/Tracker)
+// Auto-open Pro modal if URL has ?action=pro or ?action=vip (from exported PDF/Word/Tracker)
 document.addEventListener("DOMContentLoaded", () => {
     try {
         const params = new URLSearchParams(window.location.search);
-        if (params.get("action") === "vip") {
+        const actionParam = params.get("action");
+        if (actionParam === "pro" || actionParam === "vip") {
             setTimeout(() => {
                 if (typeof openVipPricingModal === "function") {
                     openVipPricingModal();
@@ -8338,7 +8355,7 @@ window.executeOmniSearch = async function(query = "", append = false, forceRefre
         oldest: "Oldest First",
         package_desc: "Package: High to Low",
         package_asc: "Package: Low to High",
-        free_jobs: "Free Jobs (6+ Days Old)"
+        free_jobs: "Free Jobs (5+ Days Old)"
     };
     const sortText = sortLabels[window.omniSortMode || "best_match"] || "Best Match";
     if (loadHead && loadCtx) {
@@ -8972,6 +8989,15 @@ window.renderOmniResults = function(result, query, append) {
             : "";
         const letter = window.escapeClean(displayComp.charAt(0).toUpperCase());
         const safeUrl = (job.url && /^(https?:\/\/)/i.test(job.url)) ? encodeURI(job.url) : "#";
+        let portalHost = "";
+        if (safeUrl && safeUrl !== "#") {
+            try {
+                portalHost = new URL(safeUrl).hostname.replace(/^www\./i, "");
+            } catch (_) {}
+        }
+        const portalHostBadgeHtml = (!isBlurredVip && portalHost)
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-violet-50 text-violet-700 border border-violet-200/70" title="Direct corporate application portal">${window.escapeClean(portalHost)}</span>`
+            : "";
 
         const jobObj = {
             id: job.id || (compName + "_" + roleName),
@@ -8991,25 +9017,20 @@ window.renderOmniResults = function(result, query, append) {
 
         let applyActionHtml = "";
         if (isFreeJob) {
-            let targetUrl = safeUrl;
-            if (!targetUrl || targetUrl === "#" || targetUrl === "#signup-required") {
-                const cSlug = compName.toLowerCase().replace(/[^a-z0-9]/g, '');
-                if (portalProvider && portalProvider.toLowerCase().includes("lever")) {
-                    targetUrl = `https://jobs.lever.co/${cSlug}`;
-                } else if (portalProvider && portalProvider.toLowerCase().includes("greenhouse")) {
-                    targetUrl = `https://boards.greenhouse.io/${cSlug}`;
-                } else if (portalProvider && portalProvider.toLowerCase().includes("ashby")) {
-                    targetUrl = `https://jobs.ashbyhq.com/${cSlug}`;
-                } else {
-                    targetUrl = `https://${cSlug}.com/careers`;
-                }
+            if (safeUrl && safeUrl !== "#" && safeUrl !== "#signup-required") {
+                applyActionHtml = `
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="omni-apply-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                        <span>Apply Direct</span>
+                        <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                    </a>
+                `;
+            } else {
+                applyActionHtml = `
+                    <span class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 font-semibold text-xs flex items-center justify-center whitespace-nowrap">
+                        Direct Link Unavailable
+                    </span>
+                `;
             }
-            applyActionHtml = `
-                <a href="${targetUrl}" target="_blank" rel="noopener noreferrer" class="omni-apply-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
-                    <span>Apply Direct</span>
-                    <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
-                </a>
-            `;
         } else if (isBlurredVip) {
             const lockLabel = !userLoggedIn ? "Sign Up Free" : "Unlock with Pro";
             const lockClick = !userLoggedIn
@@ -9098,6 +9119,7 @@ window.renderOmniResults = function(result, query, append) {
                                 ${displayComp}
                             </h4>
                             ${matchBadgeHtml}
+                            ${portalHostBadgeHtml}
                         </div>
                         ${dateInlineHtml}
                     </div>
@@ -9167,8 +9189,25 @@ window.renderOmniResults = function(result, query, append) {
     }
 
     if (loadMoreContainer) {
-        if (total > (window.omniCurrentItems || []).length) {
+        const isFreeBrowseMode = !userPaid && window.omniSortMode !== "free_jobs";
+        if (isFreeBrowseMode && total > freeLimit) {
             loadMoreContainer.classList.remove("hidden");
+            const remainingMatches = Math.max(0, total - freeLimit);
+            loadMoreContainer.innerHTML = userLoggedIn
+                ? `<button type="button" id="omniLoadMoreBtn" onclick="window.openUpgradeModal()" class="px-6 py-2.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
+                        <i data-lucide="crown" class="w-3.5 h-3.5"></i>
+                        <span>Unlock All ${remainingMatches.toLocaleString()} Remaining Matches</span>
+                   </button>`
+                : `<button type="button" id="omniLoadMoreBtn" onclick="window.openAuthModal('signup', 'signup_links', '')" class="px-6 py-2.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
+                        <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+                        <span>Sign Up Free to Unlock ${remainingMatches.toLocaleString()} More Jobs</span>
+                   </button>`;
+        } else if (total > (window.omniCurrentItems || []).length) {
+            loadMoreContainer.classList.remove("hidden");
+            loadMoreContainer.innerHTML = `
+                <button type="button" id="omniLoadMoreBtn" onclick="loadMoreOmniResults()" class="px-5 py-2.5 rounded-full bg-white hover:bg-slate-50 text-slate-800 hover:text-violet-700 font-bold text-xs border border-slate-200 shadow-2xs hover:shadow-xs transition cursor-pointer inline-flex items-center gap-1.5">
+                    <span>Show More Direct Jobs (+5)</span>
+                </button>`;
         } else {
             loadMoreContainer.classList.add("hidden");
         }
@@ -9792,14 +9831,14 @@ window.handleOmniResumeSelected = async function(event) {
             roleField.value = profile.current_role || (profile.skills && profile.skills[0]) || "";
         }
 
-        // 5. Minimum Expected Package Dropdown
+        // 5. Minimum Expected Package Dropdown (Default to "0" = No Minimum so freshers/global users aren't excluded)
         const pkgSelect = document.getElementById("omniCriteriaPackageSelect");
         if (pkgSelect) {
-            pkgSelect.value = "7";
+            pkgSelect.value = "0";
         }
         const pkgField = document.getElementById("omniCriteriaExpectedPackage");
         if (pkgField) {
-            pkgField.value = "7 LPA";
+            pkgField.value = "Any";
         }
 
         // 6. Preferred Locations: Pre-seed detected country (e.g. India) for 1-tap matching while still editable
@@ -9820,9 +9859,27 @@ window.handleOmniResumeSelected = async function(event) {
     }
 };
 
+window.syncCriteriaPackageCurrencyOptions = function() {
+    const pkgSelect = document.getElementById("omniCriteriaPackageSelect");
+    if (!pkgSelect) return;
+    const curr = (window.selectedVipCurrency || (typeof detectUserTimezoneCurrency === "function" ? detectUserTimezoneCurrency() : "INR") || "INR").toUpperCase();
+    const isInr = curr === "INR";
+    const sym = curr === "EUR" ? "€" : (curr === "GBP" ? "£" : "$");
+    Array.from(pkgSelect.options).forEach(opt => {
+        const inrLbl = opt.getAttribute("data-inr-label");
+        const globLbl = opt.getAttribute("data-global-label");
+        if (isInr && inrLbl) {
+            opt.textContent = inrLbl;
+        } else if (!isInr && globLbl) {
+            opt.textContent = globLbl.replace(/\$/g, sym);
+        }
+    });
+};
+
 window.openOmniCriteriaModal = function(profile) {
     const modal = document.getElementById("omniCriteriaModal");
     if (modal) {
+        window.syncCriteriaPackageCurrencyOptions();
         modal.classList.remove("hidden");
         window.updateOmniPillStyles();
     }
@@ -10012,6 +10069,8 @@ window.applyQuickJobFilter = function(preset, clickedBtn) {
         window.omniActiveContractType = "internship";
     } else if (preset === "remote") {
         window.omniActiveWorkMode = "remote";
+    } else if (preset === "product") {
+        window.omniActiveCategory = "Product";
     } else if (preset === "free") {
         window.omniSortMode = "free_jobs";
         const sortSel = document.getElementById("omniSortSelect");
@@ -10147,16 +10206,9 @@ function showNextSocialToast() {
 }
 
 function initSocialProofToasts() {
-    try {
-        if (sessionStorage.getItem("almond_social_toast_dismissed") === "true") return;
-    } catch (e) {}
-
-    // First display delayed by 7 seconds to let the user absorb the hero fold
-    setTimeout(() => {
-        showNextSocialToast();
-        // Subsequent rotations every 24 seconds
-        _socialToastTimer = setInterval(showNextSocialToast, 24000);
-    }, 7000);
+    // Disabled synthetic rotating toast popups to keep viewport uncluttered and trustworthy.
+    const toast = document.getElementById("socialProofToast");
+    if (toast) toast.classList.add("hidden");
 }
 window.initSocialProofToasts = initSocialProofToasts;
 
@@ -10806,6 +10858,9 @@ window.openSuperOnboarding = function(startStep = 0) {
 window.closeSuperOnboarding = function() {
     const modal = document.getElementById("superOnboardingModal");
     if (modal) modal.classList.add("hidden");
+    try {
+        localStorage.setItem("almond_onboarding_dismissed", "true");
+    } catch (_) {}
     if (typeof window.almondTrackFunnel === "function") {
         window.almondTrackFunnel("onboarding_dismissed");
     }
@@ -11350,22 +11405,8 @@ window.completeOnboardingHandoff = function() {
     }
 };
 
-// AUTO-TRIGGER ONBOARDING:
-// If the user is NOT logged in, no matter how many times they refresh, ALWAYS start from onboarding!
-// If the user IS logged in, refresh stays on the dashboard.
-document.addEventListener("DOMContentLoaded", () => {
-    try {
-        const loggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn()) ||
-                         (window.__ALMOND_INITIAL_FEED__ && window.__ALMOND_INITIAL_FEED__.logged_in);
-
-        if (!loggedIn) {
-            // Unconditionally show onboarding on load / refresh for unauthenticated users
-            if (typeof window.openSuperOnboarding === "function") {
-                window.openSuperOnboarding();
-            }
-        }
-    } catch (_) {}
-});
+// Onboarding modal opens on demand via "Edit Preferences" or "Take 30-Sec Match Quiz"
+// so first-time visitors land directly on the search bar and live corporate jobs.
 
 
 

@@ -24,8 +24,8 @@ class Config:
     VIP_TIERS = {
         "1m": {
             "id": "1m",
-            "name": "1-Month VIP Pass",
-            "tag": "Standard VIP",
+            "name": "1-Month Pro Plan",
+            "tag": "Standard Pro",
             "duration_days": 30,
             "duration_seconds": 30 * 86400,
             "plan_code": "vip_pass_30d",
@@ -36,7 +36,7 @@ class Config:
         },
         "3m": {
             "id": "3m",
-            "name": "3-Month Career Sprint Pass",
+            "name": "3-Month Pro Sprint",
             "tag": "Career Sprint",
             "duration_days": 90,
             "duration_seconds": 90 * 86400,
@@ -48,7 +48,7 @@ class Config:
         },
         "6m": {
             "id": "6m",
-            "name": "6-Month Career Dominance Pass",
+            "name": "6-Month Pro Dominance",
             "tag": "Career Dominance",
             "duration_days": 180,
             "duration_seconds": 180 * 86400,

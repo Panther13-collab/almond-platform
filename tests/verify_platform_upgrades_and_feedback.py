@@ -200,7 +200,7 @@ class TestPlatformUpgradesAndFeedback(unittest.TestCase):
         full_text = "\n".join([p.text for p in doc.paragraphs])
         self.assertNotIn("boards.greenhouse.io", full_text)
         self.assertNotIn("github", full_text.lower())
-        self.assertIn("Confidential Role (VIP Pass Required)", full_text)
+        self.assertIn("Confidential Role (Pro Required)", full_text)
 
         # 2. Pure Python PDF fallback
         pdf_path = os.path.join(out_dir, "test_dossier.pdf")
@@ -215,7 +215,7 @@ class TestPlatformUpgradesAndFeedback(unittest.TestCase):
             csv_content = f.read()
         self.assertNotIn("boards.greenhouse.io", csv_content)
         self.assertIn(VIP_PORTAL_URL, csv_content)
-        self.assertIn("[VIP LOCKED]", csv_content)
+        self.assertIn("[PRO LOCKED]", csv_content)
         self.assertNotIn("github", csv_content.lower())
 
     def test_04_templates_and_static_app_js_invariants(self):

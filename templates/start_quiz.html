@@ -342,7 +342,7 @@
                 <!-- Link to Main Board -->
                 <div class="text-center pt-2">
                     <a href="/" class="text-xs font-bold text-slate-500 hover:text-violet-700 underline transition">
-                        Or explore all 9,000+ direct jobs on the main board &rarr;
+                        Or explore 9,000+ active openings across 3.3M+ company portals &rarr;
                     </a>
                 </div>
             </div>
@@ -539,8 +539,10 @@
             }
 
             try {
-                // Auto create candidate account with temporary pass
-                const tempPass = "AlmondPass2026!";
+                // Generate a unique cryptographic password for instant account creation
+                const randBytes = new Uint8Array(12);
+                (window.crypto || window.msCrypto).getRandomValues(randBytes);
+                const tempPass = "Alm!" + Array.from(randBytes, b => b.toString(16).padStart(2, "0")).join("");
                 const fullName = email.split("@")[0].replace(/[._-]+/g, " ");
 
                 const resp = await fetch("/api/auth/signup", {
@@ -568,7 +570,10 @@
                     });
                 }
 
-                if (successEl) successEl.classList.remove("hidden");
+                if (successEl) {
+                    successEl.textContent = "✓ Matches saved! Use 'Continue with Google' on future visits for 1-tap login. Redirecting...";
+                    successEl.classList.remove("hidden");
+                }
 
                 setTimeout(() => {
                     // Redirect to main board with their selected location
