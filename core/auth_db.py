@@ -5289,4 +5289,47 @@ def consume_ai_generation_quota(account_key: str, tool_type: str, limit: int = F
         return {"allowed": True, "used": 0, "remaining": limit, "limit": limit}
 
 
+def delete_user_account(user_id: str, email: str = "") -> dict:
+    """Self-serve GDPR/CCPA account and personal data erasure across SQLite & Supabase."""
+    uid = (user_id or "").strip()
+    clean_email = (email or "").strip().lower()
+    if not uid and not clean_email:
+        return {"status": "error", "message": "User identity is required."}
+
+    try:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            if uid and not clean_email:
+                cursor.execute("SELECT email FROM users WHERE id = ?", (uid,))
+                row = cursor.fetchone()
+                if row and row["email"]:
+                    clean_email = str(row["email"]).strip().lower()
+
+            if uid:
+                cursor.execute("DELETE FROM resume_upload_quotas WHERE LOWER(account_key) = ?", (uid.lower(),))
+                cursor.execute("DELETE FROM candidate_applications WHERE user_id = ?", (uid,))
+                cursor.execute("DELETE FROM users WHERE id = ?", (uid,))
+            if clean_email:
+                cursor.execute("DELETE FROM resume_upload_quotas WHERE LOWER(account_key) = ?", (clean_email,))
+                cursor.execute("DELETE FROM email_otps WHERE LOWER(email) = ?", (clean_email,))
+                cursor.execute("DELETE FROM vip_grants WHERE LOWER(email) = ?", (clean_email,))
+                cursor.execute("DELETE FROM ai_usage_quotas WHERE LOWER(account_key) = ?", (clean_email,))
+                cursor.execute("DELETE FROM users WHERE LOWER(email) = ?", (clean_email,))
+            if uid:
+                cursor.execute("DELETE FROM ai_usage_quotas WHERE LOWER(account_key) = ?", (uid.lower(),))
+            conn.commit()
+
+        if supabase_admin and uid:
+            try:
+                supabase_admin.auth.admin.delete_user(uid)
+            except Exception as sb_err:
+                print(f"[AUTH_DB] Supabase user delete note: {sb_err}")
+
+        print(f"[AUTH_DB] Erased account data for user={uid} email={clean_email} (GDPR self-delete).")
+        return {"status": "success", "message": "Your account and associated personal data have been deleted."}
+    except Exception as e:
+        print(f"[AUTH_DB] Error deleting account {uid}: {e}")
+        return {"status": "error", "message": "Could not complete account deletion."}
+
+
 

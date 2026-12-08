@@ -11,6 +11,55 @@ from core.curated_feeds import get_feed_data
 BASE_URL = "https://almondjobs.com"
 
 CATEGORY_DETAILS = {
+    "remote-us-tech-jobs": {
+        "title": "US & Remote Software Engineering Jobs 2026 — Direct Company Portals",
+        "h1": "Direct US & North America Tech Openings",
+        "description": "Apply directly to US startups and Fortune 500 engineering career pages (Greenhouse, Ashby, Lever, Workday) with 0% recruiter spread.",
+        "keywords": "US tech jobs, remote US software engineer, direct company jobs USA, greenhouse US jobs, ashby US startups",
+        "feed_fallback": "entrylevel"
+    },
+    "uk-software-engineer-jobs": {
+        "title": "UK & London Software Engineering Jobs 2026 — Direct Corporate Feeds",
+        "h1": "Direct UK & London Engineering & Product Openings",
+        "description": "Direct corporate career portals across London, Manchester, Edinburgh, and UK remote teams with zero third-party agency spam.",
+        "keywords": "UK software engineer jobs, London tech jobs direct, UK AI engineer, remote UK tech careers",
+        "feed_fallback": "entrylevel"
+    },
+    "europe-tech-jobs": {
+        "title": "Europe & EU Tech Jobs 2026 (Berlin, Amsterdam, Paris, Dublin)",
+        "h1": "Direct European Union Tech & AI Openings",
+        "description": "Verified direct engineering, AI/ML, and product portals across Germany, Netherlands, France, Ireland, Spain, Nordics, and remote EU.",
+        "keywords": "Europe tech jobs, Berlin software engineer, Amsterdam tech jobs, Dublin tech careers, EU remote engineering",
+        "feed_fallback": "aiml"
+    },
+    "canada-tech-jobs": {
+        "title": "Canada Software & AI Engineering Jobs 2026 — Direct Portals",
+        "h1": "Direct Canada Tech Openings (Toronto, Vancouver, Montreal)",
+        "description": "Apply straight to Canadian corporate career gateways and North America remote roles with zero recruiter commission.",
+        "keywords": "Canada software engineer jobs, Toronto tech jobs, Vancouver engineering careers, Canada remote tech",
+        "feed_fallback": "entrylevel"
+    },
+    "singapore-tech-jobs": {
+        "title": "Singapore & APAC Software & AI Jobs 2026 — Direct Enterprise Feeds",
+        "h1": "Direct Singapore & APAC Enterprise Tech Openings",
+        "description": "Explore verified fintech, cloud, AI/ML, and product roles across Singapore and APAC hubs direct from employer portals.",
+        "keywords": "Singapore tech jobs, Singapore software engineer, APAC direct corporate jobs, fintech jobs Singapore",
+        "feed_fallback": "aiml"
+    },
+    "australia-tech-jobs": {
+        "title": "Australia Software & Engineering Jobs 2026 — Direct Portals",
+        "h1": "Direct Australia Tech Openings (Sydney, Melbourne, Remote)",
+        "description": "Direct corporate applications for software engineers, data scientists, and product teams across Australia.",
+        "keywords": "Australia software engineer jobs, Sydney tech jobs, Melbourne software roles, remote Australia tech",
+        "feed_fallback": "entrylevel"
+    },
+    "global-remote-engineering": {
+        "title": "Global Remote Engineering Jobs 2026 — Work From Anywhere Direct",
+        "h1": "Worldwide Work-From-Anywhere Direct Corporate Roles",
+        "description": "Distributed engineering, AI/ML, product, and design positions hiring asynchronously across global time zones with zero recruiter spread.",
+        "keywords": "global remote jobs, work from anywhere tech, worldwide remote software engineer, async remote engineering",
+        "feed_fallback": "aiml"
+    },
     "it-jobs": {
         "title": "IT Jobs 2026 — 3.3M+ Direct Enterprise Portals (0% Recruiter Spread)",
         "h1": "Direct IT & Information Technology Openings",
@@ -283,6 +332,16 @@ def render_category_page(slug: str) -> str:
                     "addressLocality": j.get("location", "Remote")
                 }
             },
+            "jobLocationType": "TELECOMMUTE",
+            "applicantLocationRequirements": [
+                {"@type": "Country", "name": "US"},
+                {"@type": "Country", "name": "GB"},
+                {"@type": "Country", "name": "CA"},
+                {"@type": "Country", "name": "DE"},
+                {"@type": "Country", "name": "SG"},
+                {"@type": "Country", "name": "AU"},
+                {"@type": "Country", "name": "IN"},
+            ],
             "directApply": True
         })
 
@@ -343,6 +402,8 @@ def render_category_page(slug: str) -> str:
     <meta name="keywords" content="{html.escape(meta['keywords'])}">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1">
     <link rel="canonical" href="{BASE_URL}/jobs/{slug}">
+    <link rel="alternate" hreflang="x-default" href="{BASE_URL}/jobs/{slug}">
+    <link rel="alternate" hreflang="en" href="{BASE_URL}/jobs/{slug}">
     
     <!-- OpenGraph & Twitter -->
     <meta property="og:title" content="{html.escape(meta['title'])}">

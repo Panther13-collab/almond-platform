@@ -43,7 +43,7 @@ from core.auth_db import (
     get_meta_pixel_id, set_meta_pixel_id, record_funnel_event,
     set_recovery_offer, get_recovery_offer, dismiss_recovery_offer,
     FREE_AI_GENERATION_LIMIT, get_ai_quota_status, consume_ai_generation_quota, FREE_RESUME_UPLOAD_LIMIT, consume_resume_upload_quota, get_resume_upload_quota_status,
-    get_live_session_journeys, classify_location
+    get_live_session_journeys, classify_location, delete_user_account
 )
 from core.email_sender import send_recovery_offer_email
 from core.payment import apply_vip_latest_feed_lock, create_razorpay_order, verify_razorpay_signature
@@ -132,7 +132,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 # Secure CORS Policy (Restricts open wildcards with credentials)
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origin_regex=r"^https?://((www\.)?almondjobs\.com|[a-zA-Z0-9-]+\.onrender\.com|localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -418,14 +418,14 @@ async def health_check():
 
 EUROZONE_COUNTRIES = {
     "NL", "DE", "FR", "IT", "ES", "PT", "BE", "AT", "IE", "FI",
-    "GR", "SK", "EE", "LV", "LT", "SI", "LU", "MT", "CY"
+    "GR", "SK", "EE", "LV", "LT", "SI", "LU", "MT", "CY", "HR"
 }
 
 def resolve_currency_for_country(country_code: str) -> tuple[str, str]:
     cc = (country_code or "").strip().upper()
     if cc == "IN":
         return cc, "INR"
-    elif cc == "GB":
+    elif cc in ("GB", "UK"):
         return cc, "GBP"
     elif cc in EUROZONE_COUNTRIES:
         return cc, "EUR"
@@ -1366,6 +1366,24 @@ async def api_me(payload: dict = Body(...)):
         "vip_tiers": getattr(Config, "VIP_TIERS", {})
     })
 
+@app.post("/api/auth/delete-account")
+async def api_delete_account(request: Request, payload: dict = Body(...)):
+    """Self-serve GDPR/CCPA account erasure for authenticated candidates."""
+    token = (payload.get("token") or request.cookies.get("almond_session_token") or "").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication session required to delete your account.")
+    user_data = verify_session_token(token)
+    if not user_data:
+        raise HTTPException(status_code=401, detail="Invalid or expired session token.")
+    uid = str(user_data.get("id") or user_data.get("user_id") or "").strip()
+    email = str(user_data.get("email") or "").strip().lower()
+    res = delete_user_account(uid, email=email)
+    if res.get("status") == "error":
+        raise HTTPException(status_code=500, detail=res.get("message"))
+    response = JSONResponse(content=res)
+    response.delete_cookie("almond_session_token")
+    return response
+
 @app.get("/api/contributions/recent")
 async def api_recent_contributions(limit: int = Query(50, ge=1, le=100)):
     items = get_recent_contributions(limit=limit)
@@ -1617,7 +1635,16 @@ def _is_request_authenticated(request: Optional[Request], user_id: str = "") -> 
 _CF_COUNTRY_NAMES = {
     "IN": "India", "US": "United States", "GB": "United Kingdom", "UK": "United Kingdom",
     "CA": "Canada", "DE": "Germany", "FR": "France", "NL": "Netherlands", "SG": "Singapore",
-    "AE": "UAE", "AU": "Australia", "IE": "Ireland"
+    "AE": "UAE", "AU": "Australia", "IE": "Ireland", "NZ": "New Zealand",
+    "ES": "Spain", "IT": "Italy", "PT": "Portugal", "BE": "Belgium",
+    "AT": "Austria", "CH": "Switzerland", "SE": "Sweden", "NO": "Norway",
+    "DK": "Denmark", "FI": "Finland", "PL": "Poland", "CZ": "Czechia",
+    "RO": "Romania", "HR": "Croatia", "JP": "Japan", "KR": "South Korea",
+    "TW": "Taiwan", "HK": "Hong Kong", "MY": "Malaysia", "ID": "Indonesia",
+    "PH": "Philippines", "TH": "Thailand", "VN": "Vietnam", "SA": "Saudi Arabia",
+    "QA": "Qatar", "IL": "Israel", "BR": "Brazil", "MX": "Mexico",
+    "AR": "Argentina", "CO": "Colombia", "ZA": "South Africa", "NG": "Nigeria",
+    "KE": "Kenya", "EG": "Egypt"
 }
 
 def _get_or_compute_omni_feed(
@@ -1953,7 +1980,7 @@ async def api_omni_linkedin_more(
     q: str = Query(""),
     skills: Optional[str] = Query(None),
     target_role: Optional[str] = Query(None),
-    location: str = Query("India"),
+    location: str = Query(""),
     offset: int = Query(0),
     limit: int = Query(8),
     user_id: Optional[str] = Query(None)
@@ -1967,12 +1994,12 @@ async def api_omni_linkedin_more(
     if not li_query:
         li_query = (q or "").strip() or "Software Engineer"
     loc_list = [l.strip() for l in str(location or "").split(",") if l.strip() and l.strip().lower() not in ["all", "any", "worldwide"]]
-    li_loc = loc_list[0] if loc_list else "India"
+    li_loc = loc_list[0] if loc_list else (_CF_COUNTRY_NAMES.get((request.headers.get("cf-ipcountry") or request.headers.get("x-country-code") or "").strip().upper(), "") or "United States")
     # Query LinkedIn guest pagination directly using start=offset
     pool = query_linkedin_jobs(li_query, location=li_loc, limit=limit, start=offset)
     if len(pool) < 3:
         fallback_q = (skills.split(",")[0].strip() if skills else "") or "Software Engineer"
-        fb_pool = query_linkedin_jobs(fallback_q, location="India", limit=limit, start=offset)
+        fb_pool = query_linkedin_jobs(fallback_q, location=(li_loc or "Remote"), limit=limit, start=offset)
         seen_u = {x.get("url") for x in pool}
         for fp in fb_pool:
             if fp.get("url") not in seen_u:

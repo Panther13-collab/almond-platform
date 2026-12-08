@@ -11,6 +11,8 @@
     <meta name="author" content="PantherClaws Enterprises (Almond Jobs)">
     <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
     <link rel="canonical" href="https://almondjobs.com/">
+    <link rel="alternate" hreflang="x-default" href="https://almondjobs.com/">
+    <link rel="alternate" hreflang="en" href="https://almondjobs.com/">
     
     <!-- PWA Progressive Web App Manifest & Mobile Metadata -->
     <link rel="manifest" href="/manifest.json">
@@ -248,21 +250,33 @@
             "sameAs": "https://almondjobs.com",
             "logo": "https://almondjobs.com/static/logo.png"
           },
+          "jobLocationType": "TELECOMMUTE",
+          "applicantLocationRequirements": [
+            { "@type": "Country", "name": "US" },
+            { "@type": "Country", "name": "GB" },
+            { "@type": "Country", "name": "CA" },
+            { "@type": "Country", "name": "DE" },
+            { "@type": "Country", "name": "SG" },
+            { "@type": "Country", "name": "AU" },
+            { "@type": "Country", "name": "NL" },
+            { "@type": "Country", "name": "IE" },
+            { "@type": "Country", "name": "IN" },
+            { "@type": "Country", "name": "AE" }
+          ],
           "jobLocation": {
             "@type": "Place",
             "address": {
               "@type": "PostalAddress",
-              "addressCountry": "IN",
-              "addressLocality": "Remote / Nationwide"
+              "addressLocality": "Global Remote / Multi-Region"
             }
           },
           "baseSalary": {
             "@type": "MonetaryAmount",
-            "currency": "INR",
+            "currency": "USD",
             "value": {
               "@type": "QuantitativeValue",
-              "minValue": 1200000,
-              "maxValue": 4500000,
+              "minValue": 85000,
+              "maxValue": 240000,
               "unitText": "YEAR"
             }
           },
@@ -283,21 +297,30 @@
             "sameAs": "https://almondjobs.com",
             "logo": "https://almondjobs.com/static/logo.png"
           },
+          "jobLocationType": "TELECOMMUTE",
+          "applicantLocationRequirements": [
+            { "@type": "Country", "name": "US" },
+            { "@type": "Country", "name": "GB" },
+            { "@type": "Country", "name": "CA" },
+            { "@type": "Country", "name": "DE" },
+            { "@type": "Country", "name": "SG" },
+            { "@type": "Country", "name": "AU" },
+            { "@type": "Country", "name": "IN" }
+          ],
           "jobLocation": {
             "@type": "Place",
             "address": {
               "@type": "PostalAddress",
-              "addressCountry": "IN",
-              "addressLocality": "Remote / Hybrid"
+              "addressLocality": "Global Remote / Hybrid"
             }
           },
           "baseSalary": {
             "@type": "MonetaryAmount",
-            "currency": "INR",
+            "currency": "USD",
             "value": {
               "@type": "QuantitativeValue",
-              "minValue": 1800000,
-              "maxValue": 6000000,
+              "minValue": 110000,
+              "maxValue": 290000,
               "unitText": "YEAR"
             }
           },
@@ -318,21 +341,29 @@
             "sameAs": "https://almondjobs.com",
             "logo": "https://almondjobs.com/static/logo.png"
           },
+          "jobLocationType": "TELECOMMUTE",
+          "applicantLocationRequirements": [
+            { "@type": "Country", "name": "US" },
+            { "@type": "Country", "name": "GB" },
+            { "@type": "Country", "name": "CA" },
+            { "@type": "Country", "name": "DE" },
+            { "@type": "Country", "name": "SG" },
+            { "@type": "Country", "name": "IN" }
+          ],
           "jobLocation": {
             "@type": "Place",
             "address": {
               "@type": "PostalAddress",
-              "addressCountry": "IN",
-              "addressLocality": "Remote / Nationwide"
+              "addressLocality": "Global Remote / University Hubs"
             }
           },
           "baseSalary": {
             "@type": "MonetaryAmount",
-            "currency": "INR",
+            "currency": "USD",
             "value": {
               "@type": "QuantitativeValue",
-              "minValue": 30000,
-              "maxValue": 120000,
+              "minValue": 2000,
+              "maxValue": 9500,
               "unitText": "MONTH"
             }
           },
@@ -353,21 +384,29 @@
             "sameAs": "https://almondjobs.com",
             "logo": "https://almondjobs.com/static/logo.png"
           },
+          "jobLocationType": "TELECOMMUTE",
+          "applicantLocationRequirements": [
+            { "@type": "Country", "name": "US" },
+            { "@type": "Country", "name": "GB" },
+            { "@type": "Country", "name": "CA" },
+            { "@type": "Country", "name": "DE" },
+            { "@type": "Country", "name": "SG" },
+            { "@type": "Country", "name": "IN" }
+          ],
           "jobLocation": {
             "@type": "Place",
             "address": {
               "@type": "PostalAddress",
-              "addressCountry": "IN",
-              "addressLocality": "Remote / Nationwide"
+              "addressLocality": "Global Remote / Immediate Start"
             }
           },
           "baseSalary": {
             "@type": "MonetaryAmount",
-            "currency": "INR",
+            "currency": "USD",
             "value": {
               "@type": "QuantitativeValue",
-              "minValue": 1400000,
-              "maxValue": 4000000,
+              "minValue": 75000,
+              "maxValue": 210000,
               "unitText": "YEAR"
             }
           },
@@ -3411,6 +3450,11 @@
                         <span>Log Out</span>
                     </button>
                 </div>
+                <div class="text-center pt-1">
+                    <button type="button" id="deleteAccountBtn" onclick="handleDeleteAccount()" class="text-[11px] font-semibold text-slate-400 hover:text-rose-600 underline transition cursor-pointer">
+                        Delete Account &amp; Data (GDPR)
+                    </button>
+                </div>
             </div>
 
             <!-- VIEW 3: WELCOME NOTE / CELEBRATION (Shown after OTP verification succeeds) -->
@@ -3525,7 +3569,7 @@
     <!-- Lazy Razorpay SDK prefetch + Cache-Busted App Script -->
     <link rel="dns-prefetch" href="https://checkout.razorpay.com">
     <script>window.__ALMOND_RZP_SDK_URL__ = "https://checkout.razorpay.com/v1/checkout.js";</script>
-    <script src="/static/app.js?v=20261208_v53_unified_pro"></script>
+    <script src="/static/app.js?v=20261208_v54_global_pro"></script>
     <script>
         lucide.createIcons();
     </script>

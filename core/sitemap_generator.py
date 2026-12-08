@@ -76,6 +76,13 @@ CATEGORIES = [
     ("ashby-direct-jobs", "Ashby HQ Direct Corporate Postings", "0.8"),
     ("workday-direct-jobs", "Workday Enterprise Direct Jobs", "0.8"),
     ("founder-direct-jobs", "YC & Hacker News Founder Direct Jobs", "0.9"),
+    ("remote-us-tech-jobs", "Remote & US Direct Tech Career Portals", "0.9"),
+    ("uk-software-engineer-jobs", "UK & London Direct Software Engineer Jobs", "0.9"),
+    ("europe-tech-jobs", "Europe & EU Tech & AI Engineering Jobs", "0.9"),
+    ("canada-tech-jobs", "Canada Direct Corporate Tech Jobs", "0.8"),
+    ("singapore-tech-jobs", "Singapore & APAC Direct Tech Jobs", "0.8"),
+    ("australia-tech-jobs", "Australia Direct Software & Engineering Jobs", "0.8"),
+    ("global-remote-engineering", "Worldwide Work-From-Anywhere Direct Engineering Roles", "1.0"),
 ]
 
 def _iso_now() -> str:

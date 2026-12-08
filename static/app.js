@@ -4767,13 +4767,10 @@ window.getUserLocationCurrency = function() {
             return "GBP";
         }
 
-        // European Union / Netherlands detection
+        // European Union / Eurozone detection
         if (
-            tz.startsWith("europe/") ||
-            tz.includes("amsterdam") ||
-            tz.includes("berlin") ||
-            tz.includes("paris") ||
-            ["de-", "fr-", "es-", "it-", "nl-", "pt-", "pl-", "el-", "sv-", "da-", "fi-", "nb-", "nn-"].some(code => primaryLang.startsWith(code))
+            tz.startsWith("europe/") && !tz.includes("london") && !tz.includes("belfast") && !tz.includes("zurich") ||
+            ["de-", "fr-", "es-", "it-", "nl-", "pt-", "pl-", "el-", "sv-", "da-", "fi-", "nb-", "nn-", "ga-", "hr-"].some(code => primaryLang.startsWith(code))
         ) {
             return "EUR";
         }
@@ -5625,14 +5622,38 @@ window.getUserGeoCountry = function() {
             const codeMap = {
                 IN: "India", US: "United States", GB: "United Kingdom", UK: "United Kingdom",
                 CA: "Canada", DE: "Germany", FR: "France", NL: "Netherlands",
-                SG: "Singapore", AE: "UAE", AU: "Australia", IE: "Ireland"
+                SG: "Singapore", AE: "UAE", AU: "Australia", NZ: "New Zealand",
+                IE: "Ireland", ES: "Spain", IT: "Italy", PT: "Portugal",
+                BE: "Belgium", AT: "Austria", CH: "Switzerland", SE: "Sweden",
+                NO: "Norway", DK: "Denmark", FI: "Finland", PL: "Poland",
+                CZ: "Czechia", RO: "Romania", HR: "Croatia", JP: "Japan",
+                KR: "South Korea", TW: "Taiwan", HK: "Hong Kong", MY: "Malaysia",
+                ID: "Indonesia", PH: "Philippines", TH: "Thailand", VN: "Vietnam",
+                SA: "Saudi Arabia", QA: "Qatar", IL: "Israel", BR: "Brazil",
+                MX: "Mexico", AR: "Argentina", CO: "Colombia", ZA: "South Africa"
             };
             return codeMap[raw.toUpperCase()] || raw;
         }
+        try {
+            const tz = (Intl.DateTimeFormat().resolvedOptions().timeZone || "").toLowerCase();
+            if (tz.includes("kolkata") || tz.includes("calcutta")) return "India";
+            if (tz.includes("london") || tz.includes("belfast")) return "United Kingdom";
+            if (tz.includes("singapore")) return "Singapore";
+            if (tz.includes("tokyo")) return "Japan";
+            if (tz.includes("dubai")) return "UAE";
+            if (tz.includes("sydney") || tz.includes("melbourne") || tz.startsWith("australia/")) return "Australia";
+            if (tz.includes("toronto") || tz.includes("vancouver") || tz.includes("montreal")) return "Canada";
+            if (tz.includes("berlin")) return "Germany";
+            if (tz.includes("paris")) return "France";
+            if (tz.includes("amsterdam")) return "Netherlands";
+            if (tz.includes("dublin")) return "Ireland";
+            if (tz.startsWith("europe/")) return "Europe";
+            if (tz.startsWith("america/")) return "United States";
+        } catch (_) {}
         const curr = typeof window.getUserLocationCurrency === "function" ? window.getUserLocationCurrency() : "";
         if (curr === "INR") return "India";
         if (curr === "GBP") return "United Kingdom";
-        if (curr === "EUR") return "Germany";
+        if (curr === "EUR") return "Europe";
         if (curr === "USD") return "United States";
     } catch (_) {}
     return "";
@@ -6525,6 +6546,38 @@ window.handleLogout = function() {
     const searchBtn = document.getElementById("searchJobsBtn");
     if (currentSlide === 2 && searchBtn && currentProfile) {
         searchBtn.click();
+    }
+};
+
+window.handleDeleteAccount = async function() {
+    const token = localStorage.getItem("almond_session_token") || localStorage.getItem("almond_auth_token") || "";
+    if (!token) return;
+    if (!confirm("Permanently delete your Almond Jobs account, saved profile, and personal data? This cannot be undone.")) {
+        return;
+    }
+    const btn = document.getElementById("deleteAccountBtn");
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Deleting account...";
+    }
+    try {
+        const resp = await fetch("/api/auth/delete-account", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token })
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || data.status === "error") {
+            throw new Error(data.detail || data.message || "Deletion failed.");
+        }
+        window.handleLogout();
+        alert("Your account and personal data have been permanently deleted.");
+    } catch (err) {
+        alert("Could not delete account: " + (err.message || err));
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Delete Account & Data (GDPR)";
+        }
     }
 };
 
