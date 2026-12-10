@@ -1,4 +1,4 @@
-const CACHE_NAME = 'almond-shell-v2';
+const CACHE_NAME = 'almond-shell-v3';
 const SHELL_ASSETS = [
     '/',
     '/static/logo.png',
@@ -27,8 +27,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     const url = new URL(event.request.url);
 
-    // Bypass Service Worker caching for all API, dynamic queries, payments, and admin endpoints
+    // Bypass Service Worker caching for cross-origin, API, dynamic queries, payments, and admin endpoints
     if (
+        url.origin !== self.location.origin ||
         event.request.method !== 'GET' ||
         url.pathname.startsWith('/api/') ||
         url.pathname.startsWith('/admin') ||

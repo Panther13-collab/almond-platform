@@ -35,6 +35,7 @@ class TestPlatformUpgradesAndFeedback(unittest.TestCase):
             "category": "feature_suggestion",
             "rating": 5,
             "message": "Add an alert when a tier-1 company posts a new SDE-1 opening!",
+            "user_name": "Candidate One",
             "user_email": "candidate_test@example.com",
             "user_id": "cand_test_uid_101"
         })
@@ -50,18 +51,19 @@ class TestPlatformUpgradesAndFeedback(unittest.TestCase):
             "rating": 5,
             "message": "Just got offer letter from Swiggy! Applied directly via Almond Jobs.",
             "hired_company": "Swiggy",
+            "user_name": "Hired Candidate",
             "user_email": "swiggy_hire@example.com"
         })
         self.assertEqual(res2.status_code, 200)
 
-        # 3. Submit broken link
-        res3 = self.client.post("/api/feedback/submit", json={
+        # 3. Verify missing email is rejected with 400 (Name & Email mandatory)
+        res_no_email = self.client.post("/api/feedback/submit", json={
             "category": "broken_link",
             "rating": 4,
             "message": "Greenhouse link expired on Job #482",
             "page_url": "https://almondjobs.com/#discovery"
         })
-        self.assertEqual(res3.status_code, 200)
+        self.assertEqual(res_no_email.status_code, 400)
 
         # 4. Reject empty message
         res_fail = self.client.post("/api/feedback/submit", json={

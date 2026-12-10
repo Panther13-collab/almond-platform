@@ -6,6 +6,8 @@ import io
 import json
 import threading
 import time
+import asyncio
+import re
 from typing import Optional
 
 from fastapi import FastAPI, File, UploadFile, Form, HTTPException, Body, Query, Request
@@ -15,15 +17,22 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 import hmac
 import hashlib
+import html as html_lib
+import secrets
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from core.parser import extract_text_from_file, parse_candidate_profile
-from core.job_engine import search_matching_jobs, fetch_linkedin_postings, _get_skills_fingerprint
+from core.job_engine import (
+    search_matching_jobs, fetch_linkedin_postings, _get_skills_fingerprint,
+    get_linkedin_breaker_status, reset_linkedin_breaker
+)
 from core.pitch_generator import generate_star_pitch, generate_tailored_cover_letter
 from core.founder_engine import fetch_hn_founder_jobs
 from core.curated_feeds import (
     query_curated_feed, start_curated_feed_scheduler, omni_search_all_feeds,
-    trigger_live_refresh, get_feeds_version
+    trigger_live_refresh, get_feeds_version, get_latest_showcase_feed,
+    get_feeds_health_report, force_admin_sync, sync_single_feed_now,
+    add_and_test_custom_ats_board, remove_custom_ats_board
 )
 from core.doc_exporter import (
     export_to_docx, export_to_pdf_async, export_to_csv,
@@ -32,7 +41,8 @@ from core.doc_exporter import (
 )
 from core.config import Config
 from core.auth_db import (
-    signup_user, login_user, is_user_paid, verify_session_token, get_user_profile,
+    AUTH_SECRET_KEY,
+    signup_user, login_user, is_user_paid, verify_session_token, get_user_profile, update_user_profile_details,
     recover_verified_session, get_recent_contributions, grant_vip_to_email, revoke_vip_from_email,
     add_admin_reply_to_contribution, record_successful_payment, record_contribution_payment,
     get_user_kanban, save_user_kanban_application, sync_full_kanban,
@@ -43,9 +53,19 @@ from core.auth_db import (
     get_meta_pixel_id, set_meta_pixel_id, record_funnel_event,
     set_recovery_offer, get_recovery_offer, dismiss_recovery_offer,
     FREE_AI_GENERATION_LIMIT, get_ai_quota_status, consume_ai_generation_quota, FREE_RESUME_UPLOAD_LIMIT, consume_resume_upload_quota, get_resume_upload_quota_status,
-    get_live_session_journeys, classify_location, delete_user_account
+    get_live_session_journeys, classify_location, delete_user_account, is_dummy_email,
+    lookup_ip_geo_sync, backfill_visitor_consent_context, _compute_visitor_hash
 )
-from core.email_sender import send_recovery_offer_email
+from core.crm_analytics import (
+    log_admin_audit, get_audit_log, get_platform_controls, update_platform_controls,
+    stitch_anon_to_user, refresh_candidate_summary_for_user, get_crm_overview,
+    get_crm_timeseries, get_crm_locations, get_crm_search_demand, get_crm_revenue_summary,
+    get_crm_candidates_paginated, get_crm_candidate_detail, suspend_user_admin,
+    force_logout_user_admin, soft_delete_user_admin, restore_user_admin, purge_user_admin,
+    update_candidate_crm_meta, execute_bulk_candidate_action, invalidate_crm_cache,
+    get_sessions_activity_log
+)
+from core.email_sender import send_recovery_offer_email, send_feedback_reply_email
 from core.payment import apply_vip_latest_feed_lock, create_razorpay_order, verify_razorpay_signature
 from core.security import BotShieldMiddleware, validate_uploaded_file, acquire_search_slot, release_search_slot
 from core.sitemap_generator import (
@@ -54,7 +74,8 @@ from core.sitemap_generator import (
 )
 from core.seo_renderer import render_category_page
 from core.legal_renderer import (
-    render_terms_page, render_privacy_page, render_refund_page, render_contact_page
+    render_terms_page, render_privacy_page, render_privacy_choices_page,
+    render_refund_page, render_contact_page
 )
 
 # In-Memory Cache for Composite Candidate Search Results
@@ -132,7 +153,7 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 # Secure CORS Policy (Restricts open wildcards with credentials)
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"^https?://((www\.)?almondjobs\.com|[a-zA-Z0-9-]+\.onrender\.com|localhost|127\.0\.0\.1)(:\d+)?$",
+    allow_origin_regex=r"^https?://((www\.)?almondjobs\.com|almond[a-zA-Z0-9-]*\.onrender\.com|localhost|127\.0\.0\.1)(:\d+)?$",
     allow_credentials=True,
     allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["*"],
@@ -146,12 +167,20 @@ def _extract_uid_from_token(tok_res) -> str:
     return str(tok_res or "").strip()
 
 
-def _resolve_request_client_and_user(request: Request) -> tuple:
-    """Extract forwarded client IP, User-Agent, and authenticated session candidate identity."""
-    client_ip = request.client.host if request.client else "127.0.0.1"
+def _get_client_ip(request: Request) -> str:
+    """Extract real client IP safely behind Cloudflare / reverse proxies."""
+    cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+    if cf_ip:
+        return cf_ip
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
-        client_ip = forwarded.split(",")[0].strip()
+        return forwarded.split(",")[0].strip()
+    return request.client.host if request.client else "127.0.0.1"
+
+
+def _resolve_request_client_and_user(request: Request) -> tuple:
+    """Extract forwarded client IP, User-Agent, and authenticated session candidate identity."""
+    client_ip = _get_client_ip(request)
     user_agent = request.headers.get("user-agent", "")
     vis_name = ""
     vis_email = ""
@@ -164,6 +193,16 @@ def _resolve_request_client_and_user(request: Request) -> tuple:
                 vis_name = prof.get("full_name", "")
                 vis_email = prof.get("email", "")
     return client_ip, user_agent, vis_name, vis_email
+
+
+def _is_admin_browser_request(request: Request) -> bool:
+    adm_sess = (request.cookies.get("almond_admin_session") or "").strip()
+    if adm_sess and _verify_admin_session_cookie(adm_sess):
+        return True
+    leg_key = (request.cookies.get("almond_admin_key") or "").strip()
+    if leg_key and _is_valid_admin_key(leg_key):
+        return True
+    return False
 
 
 @app.middleware("http")
@@ -196,6 +235,10 @@ async def add_performance_cache_headers(request: Request, call_next):
             loc_parts = [p for p in [cf_city, cf_region, cf_country] if p and p.upper() != "XX"]
             proxy_location = ", ".join(loc_parts)
 
+            anon_id = (request.cookies.get("almond_anon_id") or "").strip()
+            is_adm_flag = 1 if _is_admin_browser_request(request) else 0
+            is_test_flag = 1 if (vis_email and is_dummy_email(vis_email)) else 0
+
             q = request.query_params
             record_page_visit(
                 path, client_ip, user_agent, referrer,
@@ -207,7 +250,11 @@ async def add_performance_cache_headers(request: Request, call_next):
                 utm_medium=q.get("utm_medium", ""),
                 utm_campaign=q.get("utm_campaign", ""),
                 utm_content=q.get("utm_content", ""),
-                fbclid=q.get("fbclid", "")
+                fbclid=q.get("fbclid", ""),
+                anon_id=anon_id,
+                utm_adset=q.get("utm_adset", ""),
+                is_admin=is_adm_flag,
+                is_test=is_test_flag
             )
         except Exception:
             pass
@@ -367,6 +414,10 @@ async def serve_almond_jobs_direct():
 async def serve_almond_job_direct():
     return HTMLResponse(content=render_category_page("almond-job"))
 
+@app.api_route("/jobs", methods=["GET", "HEAD"], response_class=HTMLResponse)
+async def serve_jobs_workspace(request: Request):
+    return await _render_app_page(request, is_jobs_page=True)
+
 @app.get("/jobs/{slug}", response_class=HTMLResponse)
 async def serve_category_jobs(slug: str):
     return HTMLResponse(content=render_category_page(slug))
@@ -390,6 +441,11 @@ async def serve_terms():
 @app.get("/privacy-policy", response_class=HTMLResponse)
 async def serve_privacy():
     return HTMLResponse(content=render_privacy_page())
+
+@app.get("/privacy-choices", response_class=HTMLResponse)
+@app.get("/your-privacy-choices", response_class=HTMLResponse)
+async def serve_privacy_choices():
+    return HTMLResponse(content=render_privacy_choices_page())
 
 @app.get("/refund-policy", response_class=HTMLResponse)
 @app.get("/refunds", response_class=HTMLResponse)
@@ -457,6 +513,9 @@ async def get_geo_currency(request: Request):
 
 @app.api_route("/", methods=["GET", "HEAD"], response_class=HTMLResponse)
 async def serve_index(request: Request):
+    return await _render_app_page(request, is_jobs_page=False)
+
+async def _render_app_page(request: Request, is_jobs_page: bool = False):
     index_file = os.path.join(TEMPLATES_DIR, "index.html")
     if os.path.exists(index_file):
         content = _get_cached_index_html(index_file)
@@ -478,8 +537,12 @@ async def serve_index(request: Request):
             meta_tags = f'<meta name="server-geo-country" content="{country}">\n    <meta name="server-geo-currency" content="{currency}">'
             content = content.replace("<head>", f"<head>\n    {meta_tags}", 1)
 
-        # Inline initial geo-matched omni feed on GET / so first-time mobile visitors see local jobs at 0ms
-        if request.method == "GET":
+        # Inline initial geo-matched omni feed on GET / and unfiltered GET /jobs for 0ms first paint
+        has_jobs_filters = is_jobs_page and any(
+            (request.query_params.get(k) or "").strip()
+            for k in ("q", "loc", "filter", "exp", "pkg", "mode", "resume")
+        )
+        if request.method == "GET" and not has_jobs_filters:
             try:
                 sess_cookie = request.cookies.get("almond_session_token", "").strip()
                 user_data = verify_session_token(sess_cookie) if sess_cookie else None
@@ -487,7 +550,8 @@ async def serve_index(request: Request):
                 uid = (user_data.get("id") or user_data.get("user_id") or "") if user_data else ""
                 u_paid = is_user_paid(uid) if (u_logged_in and uid) else False
                 eff_country = _CF_COUNTRY_NAMES.get(cf_country, "") or (country if country not in ("UNKNOWN", "GLOBAL") else "")
-                boot_res = _get_or_compute_omni_feed(
+                boot_res = await asyncio.to_thread(
+                    _get_or_compute_omni_feed,
                     q="",
                     location="all",
                     category="All",
@@ -513,10 +577,46 @@ async def serve_index(request: Request):
                     "paid": u_paid,
                     "result": boot_res
                 }).replace("</", "<\\/")
-                boot_script = f"<script>window.__ALMOND_INITIAL_FEED__ = {boot_payload};</script>"
+                if not is_jobs_page:
+                    latest_showcase_boot = await asyncio.to_thread(
+                        get_latest_showcase_feed,
+                        limit=24,
+                        offset=0,
+                        user_is_paid=u_paid,
+                        user_is_logged_in=u_logged_in
+                    )
+                    latest_payload = json.dumps(latest_showcase_boot).replace("</", "<\\/")
+                    boot_script = (
+                        f"<script>window.__ALMOND_INITIAL_FEED__ = {boot_payload};"
+                        f"window.__ALMOND_LATEST_SHOWCASE__ = {latest_payload};</script>"
+                    )
+                else:
+                    boot_script = f"<script>window.__ALMOND_INITIAL_FEED__ = {boot_payload};</script>"
                 content = content.replace("</body>", f"    {boot_script}\n</body>", 1)
             except Exception as boot_err:
                 print(f"[BOOT_FEED] Inline preload note: {boot_err}")
+        ctrl = get_platform_controls()
+        public_ctrl = {
+            "banner_enabled": bool(ctrl.get("banner_enabled")),
+            "banner_text": ctrl.get("banner_text", ""),
+            "banner_type": ctrl.get("banner_type", "promo"),
+            "banner_cta_text": ctrl.get("banner_cta_text", ""),
+            "banner_cta_url": ctrl.get("banner_cta_url", ""),
+            "maintenance_mode": bool(ctrl.get("maintenance_mode")),
+            "upsell_mode": ctrl.get("upsell_mode", "standard"),
+            "ai_pitch_enabled": bool(ctrl.get("ai_pitch_enabled", True)),
+            "cover_letter_enabled": bool(ctrl.get("cover_letter_enabled", True)),
+            "pro_paywall_enabled": bool(ctrl.get("pro_paywall_enabled", True)),
+            "export_pro_only": bool(ctrl.get("export_pro_only", True)),
+            "show_linkedin_jobs": bool(ctrl.get("show_linkedin_jobs", True)),
+            "trending_roles": ctrl.get("trending_roles") or [],
+        }
+        ctrl_json = json.dumps(public_ctrl).replace("</", "<\\/")
+        jobs_flag_js = "window.__ALMOND_JOBS_PAGE__ = true;" if is_jobs_page else "window.__ALMOND_JOBS_PAGE__ = false;"
+        content = content.replace("</body>", f"    <script>{jobs_flag_js} window.__ALMOND_CONTROLS__ = {ctrl_json};</script>\n</body>", 1)
+        if is_jobs_page:
+            content = content.replace('<body class="', '<body class="almond-jobs-workspace ', 1)
+            content = content.replace("<title>", "<title>Jobs Search & Resume Match | ", 1)
         return HTMLResponse(content=content)
     return HTMLResponse("<h1>Almond Jobs Platform is starting up...</h1>")
 
@@ -563,10 +663,153 @@ async def serve_kage_preview():
 # ============================================================================
 
 def _is_valid_admin_key(key: str) -> bool:
-    """Constant-time verification of admin secret key to eliminate timing attacks."""
+    """Constant-time verification of admin secret key, rejecting insecure defaults in production."""
     if not key or not Config.ADMIN_SECRET_KEY:
         return False
+    if Config.IS_PRODUCTION and Config.ADMIN_SECRET_KEY.strip() == "almond2026":
+        return False
     return hmac.compare_digest(key.strip(), Config.ADMIN_SECRET_KEY.strip())
+
+
+def _create_admin_session_cookie() -> str:
+    iat = str(int(time.time()))
+    nonce = uuid.uuid4().hex[:16]
+    payload = f"adm.{iat}.{nonce}"
+    sig = hmac.new(Config.ADMIN_SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def _verify_admin_session_cookie(val: str) -> Optional[str]:
+    if not val or not val.startswith("adm."):
+        return None
+    if Config.IS_PRODUCTION and Config.ADMIN_SECRET_KEY.strip() == "almond2026":
+        return None
+    parts = val.split(".")
+    if len(parts) != 4:
+        return None
+    _, iat_str, nonce, sig = parts
+    try:
+        iat = int(iat_str)
+    except ValueError:
+        return None
+    if time.time() - iat > 12 * 3600:
+        return None
+    payload = f"adm.{iat_str}.{nonce}"
+    expected = hmac.new(Config.ADMIN_SECRET_KEY.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(sig, expected):
+        return None
+    return val
+
+
+def _compute_admin_csrf(session_val: str) -> str:
+    if not session_val or not Config.ADMIN_SECRET_KEY:
+        return ""
+    return hmac.new(Config.ADMIN_SECRET_KEY.encode("utf-8"), f"csrf:{session_val}".encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+
+
+def _require_admin_api(
+    request: Request,
+    payload: Optional[dict] = None,
+    key_param: Optional[str] = None,
+    require_csrf: bool = False,
+) -> str:
+    """Enforce Admin API auth via signed HttpOnly session (+ CSRF on mutations) or X-Admin-Key header."""
+    client_ip = _get_client_ip(request)
+    if _is_ip_locked_out_admin(client_ip):
+        raise HTTPException(status_code=429, detail="Too many failed administrative attempts. Please wait 15 minutes.")
+
+    header_key = (request.headers.get("x-admin-key") or "").strip()
+    if header_key:
+        if _is_valid_admin_key(header_key):
+            _reset_failed_admin_attempts(client_ip)
+            return client_ip
+        _record_failed_admin_attempt(client_ip)
+        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
+
+    adm_sess = _verify_admin_session_cookie((request.cookies.get("almond_admin_session") or "").strip())
+    if adm_sess:
+        if require_csrf:
+            csrf_hdr = (request.headers.get("x-csrf-token") or "").strip()
+            expected_csrf = _compute_admin_csrf(adm_sess)
+            if not csrf_hdr or not hmac.compare_digest(csrf_hdr, expected_csrf):
+                raise HTTPException(status_code=403, detail="CSRF verification failed. Refresh admin dashboard.")
+        return client_ip
+
+    # Development / automated regression test compatibility fallback (never enabled in production)
+    if not Config.IS_PRODUCTION:
+        legacy_cookie = (request.cookies.get("almond_admin_key") or "").strip()
+        body_key = (payload.get("key") if isinstance(payload, dict) else "") or ""
+        provided = (key_param or body_key or legacy_cookie or "").strip()
+        if provided and _is_valid_admin_key(provided):
+            return client_ip
+
+    raise HTTPException(status_code=401, detail="Unauthorized admin session.")
+
+
+def _set_admin_cookies(response: Response, sess_val: str, request: Request):
+    is_https = (request.url.scheme == "https") or (request.headers.get("x-forwarded-proto", "") == "https")
+    response.set_cookie(
+        key="almond_admin_session",
+        value=sess_val,
+        max_age=12 * 3600,
+        httponly=True,
+        samesite="lax",
+        secure=is_https,
+    )
+
+
+@app.post("/admin/login")
+async def admin_login_post(request: Request):
+    """Authenticate admin via POST body (never URL query params) and issue signed HttpOnly session cookie."""
+    client_ip = _get_client_ip(request)
+    if _is_ip_locked_out_admin(client_ip):
+        raise HTTPException(status_code=429, detail="Too many failed administrative login attempts. Wait 15 minutes.")
+
+    raw_body = await request.body()
+    ctype = (request.headers.get("content-type") or "").lower()
+    key = ""
+    if "application/json" in ctype:
+        try:
+            key = str(json.loads(raw_body.decode("utf-8")).get("key") or "").strip()
+        except Exception:
+            key = ""
+    else:
+        from urllib.parse import parse_qs
+        form = parse_qs(raw_body.decode("utf-8", errors="ignore"))
+        key = str((form.get("key") or [""])[0] or "").strip()
+
+    if not _is_valid_admin_key(key):
+        _record_failed_admin_attempt(client_ip)
+        if "application/json" in ctype:
+            raise HTTPException(status_code=401, detail="Invalid administrative key.")
+        env = Environment(loader=FileSystemLoader(TEMPLATES_DIR), autoescape=select_autoescape(['html', 'xml']))
+        tpl = env.get_template("admin.html")
+        prod_warn = Config.IS_PRODUCTION and Config.ADMIN_SECRET_KEY.strip() == "almond2026"
+        return HTMLResponse(
+            content=tpl.render(is_authenticated=False, csrf_token="", auth_error=True, prod_key_error=prod_warn, analytics={}, overview={}, candidates=[], pricing_tiers=[], meta_pixel_id=""),
+            status_code=401,
+        )
+
+    _reset_failed_admin_attempts(client_ip)
+    sess_val = _create_admin_session_cookie()
+    log_admin_audit("admin_login", "admin_portal", "Authenticated via POST /admin/login", actor_ip=client_ip)
+    if "application/json" in ctype:
+        resp = JSONResponse(content={"status": "success", "csrf_token": _compute_admin_csrf(sess_val)})
+    else:
+        resp = RedirectResponse(url="/admin", status_code=303)
+    _set_admin_cookies(resp, sess_val, request)
+    return resp
+
+
+@app.post("/admin/logout")
+async def admin_logout_post(request: Request):
+    client_ip = _get_client_ip(request)
+    log_admin_audit("admin_logout", "admin_portal", "Signed out", actor_ip=client_ip)
+    resp = RedirectResponse(url="/admin", status_code=303)
+    resp.delete_cookie("almond_admin_session")
+    resp.delete_cookie("almond_admin_key")
+    return resp
+
 
 @app.get("/admin", response_class=HTMLResponse)
 async def serve_admin_dashboard(
@@ -574,35 +817,42 @@ async def serve_admin_dashboard(
     key: Optional[str] = Query(None),
     logout: Optional[int] = Query(None)
 ):
-    """
-    Zero-Cost Internal Executive Telemetry & Candidate Directory Portal.
-    Protected by configurable ALMOND_ADMIN_KEY (default: almond2026).
-    """
+    """Almond Jobs Unified Admin CRM & Control Center."""
     if logout == 1:
-        res = HTMLResponse("<script>document.cookie = 'almond_admin_key=; Path=/; Expires=Thu, 01 Jan 1970 00:00:01 GMT;'; window.location.href = '/admin';</script>")
+        res = RedirectResponse(url="/admin", status_code=303)
+        res.delete_cookie("almond_admin_session")
         res.delete_cookie("almond_admin_key")
         return res
 
-    client_ip = request.client.host if request.client else "127.0.0.1"
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        client_ip = forwarded.split(",")[0].strip()
-
+    client_ip = _get_client_ip(request)
     if _is_ip_locked_out_admin(client_ip):
         raise HTTPException(status_code=429, detail="Too many failed administrative login attempts. Please wait 15 minutes before retrying.")
 
-    cookie_key = request.cookies.get("almond_admin_key")
-    provided_key = (key or cookie_key or "").strip()
-    is_authenticated = _is_valid_admin_key(provided_key)
-    if key and not is_authenticated:
-        _record_failed_admin_attempt(client_ip)
-    elif is_authenticated:
-        _reset_failed_admin_attempts(client_ip)
+    adm_sess = _verify_admin_session_cookie((request.cookies.get("almond_admin_session") or "").strip())
+    auth_error = False
+    new_sess_to_set = None
+
+    if not adm_sess:
+        # In non-production dev/automated verification only, accept legacy cookie or ?key= query and upgrade to signed HttpOnly session
+        if not Config.IS_PRODUCTION:
+            legacy_val = (key or request.cookies.get("almond_admin_key") or "").strip()
+            if legacy_val:
+                if _is_valid_admin_key(legacy_val):
+                    _reset_failed_admin_attempts(client_ip)
+                    new_sess_to_set = _create_admin_session_cookie()
+                    adm_sess = new_sess_to_set
+                else:
+                    _record_failed_admin_attempt(client_ip)
+                    auth_error = True
+        elif key:
+            auth_error = True
 
     env = Environment(loader=FileSystemLoader(TEMPLATES_DIR), autoescape=select_autoescape(['html', 'xml']))
     template = env.get_template("admin.html")
 
-    if is_authenticated:
+    if adm_sess:
+        csrf_token = _compute_admin_csrf(adm_sess)
+        overview = get_crm_overview(window_days=30)
         analytics = get_analytics_summary()
         candidates = get_all_users_admin()
         genuine_count = sum(1 for c in candidates if not c.get("is_dummy"))
@@ -612,61 +862,70 @@ async def serve_admin_dashboard(
         journeys_data = get_live_session_journeys(limit=50)
         rendered = template.render(
             is_authenticated=True,
-            admin_key=provided_key,
+            csrf_token=csrf_token,
             auth_error=False,
+            prod_key_error=False,
+            overview=overview,
             analytics=analytics,
             candidates=candidates,
             genuine_count=genuine_count,
             dummy_count=dummy_count,
             new_count=new_count,
             vip_count=vip_count,
-            pricing_tiers=get_dynamic_pricing(),
+            pricing_tiers=get_dynamic_pricing(include_inactive=True),
             contributions=get_recent_contributions(limit=50),
             feedback_items=get_all_candidate_feedback(),
-            revenue_analytics=get_revenue_analytics(),
+            revenue_analytics=get_crm_revenue_summary(),
             meta_pixel_id=get_meta_pixel_id(),
+            smtp_configured=Config.is_smtp_configured(),
+            controls=get_platform_controls(),
+            feeds_health=get_feeds_health_report(),
+            linkedin_status=get_linkedin_breaker_status(),
+            audit_logs=get_audit_log(limit=60).get("items", []),
+            sessions_log=get_sessions_activity_log(limit=60),
             visitor_journeys=journeys_data.get("sessions", []),
-            journeys_stats=journeys_data.get("stats", {})
+            journeys_stats=journeys_data.get("stats", {}),
         )
         response = HTMLResponse(content=rendered)
-        # Store secure session cookie for convenience so user stays logged in
-        response.set_cookie(
-            key="almond_admin_key",
-            value=provided_key,
-            max_age=86400 * 30,
-            httponly=True,
-            samesite="lax"
-        )
+        if new_sess_to_set:
+            _set_admin_cookies(response, new_sess_to_set, request)
         return response
     else:
+        prod_warn = Config.IS_PRODUCTION and Config.ADMIN_SECRET_KEY.strip() == "almond2026"
         rendered = template.render(
             is_authenticated=False,
-            admin_key="",
-            auth_error=bool(provided_key),
+            csrf_token="",
+            auth_error=auth_error,
+            prod_key_error=prod_warn,
+            overview={},
             analytics={},
             candidates=[],
-            meta_pixel_id=""
+            pricing_tiers=[],
+            meta_pixel_id="",
+            controls={},
+            feeds_health={},
+            linkedin_status={},
+            audit_logs=[],
+            sessions_log={"sessions": [], "stats": {}},
+            smtp_configured=False,
         )
         return HTMLResponse(content=rendered)
+
 
 @app.post("/api/admin/clean-test-candidates")
 async def clean_test_candidates_endpoint(request: Request, key: Optional[str] = Query(None)):
     """Safely purge synthetic test accounts from the database so only real candidate signups remain."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    provided_key = (key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
-    return purge_dummy_candidates_admin()
+    client_ip = _require_admin_api(request, key_param=key, require_csrf=True)
+    res = purge_dummy_candidates_admin()
+    invalidate_crm_cache()
+    log_admin_audit("clean_test_candidates", "users", json.dumps(res)[:300], actor_ip=client_ip)
+    return res
+
 
 @app.get("/api/admin/metrics")
 async def get_admin_metrics(request: Request, key: Optional[str] = Query(None)):
     """API endpoint for live polling of analytics telemetry and candidate directory."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    provided_key = (key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
+    _require_admin_api(request, key_param=key)
     return {
         "status": "success",
         "analytics": get_analytics_summary(),
@@ -681,10 +940,18 @@ async def api_record_telemetry_event(request: Request, payload: dict = Body(...)
     if not event_name:
         raise HTTPException(status_code=400, detail="Missing event_name.")
     client_ip, user_agent, vis_name, vis_email = _resolve_request_client_and_user(request)
+    anon_id = (request.cookies.get("almond_anon_id") or payload.get("anon_id") or "").strip()
+    is_adm_flag = 1 if _is_admin_browser_request(request) else 0
+    final_email = str(payload.get("user_email", "") or "") or vis_email
+    is_test_flag = 1 if (final_email and is_dummy_email(final_email)) else 0
+
     meta_dict = payload.get("meta") if isinstance(payload.get("meta"), dict) else {}
-    for extra_key in ["dwell_time_seconds", "scroll_depth_percent", "exit_page", "last_action", "total_interactions", "city_hint", "exit_reason", "chip", "company", "role", "query", "stage", "trigger"]:
+    for extra_key in ["dwell_time_seconds", "scroll_depth_percent", "exit_page", "last_action", "total_interactions", "city_hint", "exit_reason", "chip", "company", "role", "query", "stage", "trigger", "location", "exp", "min_lpa", "work_mode", "result_count", "feature", "step_name", "answer", "consent_status", "job_interest", "language"]:
         if extra_key in payload and extra_key not in meta_dict:
             meta_dict[extra_key] = payload[extra_key]
+    consent_cookie = (request.cookies.get("almond_cookie_consent") or "").strip().lower()
+    if consent_cookie and "consent_status" not in meta_dict:
+        meta_dict["consent_status"] = consent_cookie
     recorded = record_funnel_event(
         event_name=event_name,
         client_ip=client_ip,
@@ -695,11 +962,172 @@ async def api_record_telemetry_event(request: Request, payload: dict = Body(...)
         utm_content=str(payload.get("utm_content", "") or ""),
         fbclid=str(payload.get("fbclid", "") or ""),
         user_name=str(payload.get("user_name", "") or "") or vis_name,
-        user_email=str(payload.get("user_email", "") or "") or vis_email,
+        user_email=final_email,
         amount_inr=payload.get("amount_inr", 0) or 0,
-        meta=meta_dict
+        meta=meta_dict,
+        anon_id=anon_id,
+        utm_adset=str(payload.get("utm_adset", "") or ""),
+        event_props=meta_dict,
+        is_admin=is_adm_flag,
+        is_test=is_test_flag,
     )
     return {"status": "success" if recorded else "ignored", "event_name": event_name}
+
+
+@app.post("/api/telemetry/consent-context")
+async def api_telemetry_consent_context(request: Request, payload: dict = Body(...)):
+    """Store visitor privacy preference state and extract permitted non-PII location & job-interest context."""
+    consent_status = str(payload.get("consent_status", "default_enabled") or "default_enabled").strip().lower()
+    if consent_status not in ("default_enabled", "accepted", "essential", "declined", "opted_out"):
+        raise HTTPException(status_code=400, detail="Invalid consent_status.")
+
+    analytics_enabled = payload.get("analytics_enabled")
+    advertising_enabled = payload.get("advertising_enabled")
+    is_active = consent_status in ("default_enabled", "accepted")
+    if analytics_enabled is False and advertising_enabled is False:
+        is_active = False
+        if consent_status == "accepted":
+            consent_status = "opted_out"
+
+    client_ip, user_agent, vis_name, vis_email = _resolve_request_client_and_user(request)
+    anon_id = (request.cookies.get("almond_anon_id") or payload.get("anon_id") or "").strip()
+    is_adm_flag = 1 if _is_admin_browser_request(request) else 0
+    final_email = str(payload.get("user_email", "") or "").strip() or vis_email
+    final_name = str(payload.get("user_name", "") or "").strip() or vis_name
+    is_test_flag = 1 if (final_email and is_dummy_email(final_email)) else 0
+
+    cf_city = request.headers.get("cf-ipcity", "").strip()
+    cf_region = request.headers.get("cf-region", "").strip()
+    cf_country = (
+        request.headers.get("cf-ipcountry")
+        or request.headers.get("x-country-code")
+        or request.headers.get("x-geo-country")
+        or ""
+    ).strip().upper()
+    timezone_hint = str(payload.get("timezone", "") or payload.get("city_hint", "") or "").strip()[:80]
+    language = str(payload.get("language", "") or "").strip()[:32]
+    screen = str(payload.get("screen", "") or "").strip()[:32]
+    job_interest = payload.get("job_interest") if isinstance(payload.get("job_interest"), dict) else {}
+
+    resolved_label = ""
+    currency = "INR"
+    country_out = ""
+    if is_active:
+        proxy_parts = [p for p in [cf_city, cf_region, cf_country] if p and p.upper() not in ("XX", "UNKNOWN")]
+        if proxy_parts:
+            resolved_label = ", ".join(proxy_parts)
+        else:
+            ip_geo = await asyncio.to_thread(lookup_ip_geo_sync, client_ip, 2.0)
+            if ip_geo:
+                resolved_label = ip_geo
+        if not resolved_label and timezone_hint:
+            from core.crm_analytics import _normalize_city_country
+            c_h, co_h, _ = _normalize_city_country("", timezone_hint)
+            if c_h:
+                resolved_label = f"{c_h}, {co_h}" if co_h and co_h != c_h else c_h
+        if cf_country:
+            country_out, currency = resolve_currency_for_country(cf_country)
+        elif "India" in resolved_label or ", IN" in resolved_label or "Asia/Kolkata" in timezone_hint or "Asia/Calcutta" in timezone_hint:
+            country_out, currency = "IN", "INR"
+        elif ", US" in resolved_label or "America/" in timezone_hint:
+            country_out, currency = "US", "USD"
+        elif ", GB" in resolved_label or "Europe/London" in timezone_hint:
+            country_out, currency = "GB", "GBP"
+
+    ev_name = {
+        "default_enabled": "cookie_consent_default",
+        "accepted": "cookie_consent_accept",
+        "essential": "cookie_consent_essential",
+        "declined": "cookie_consent_decline",
+        "opted_out": "cookie_consent_decline",
+    }[consent_status]
+
+    meta_payload = {
+        "consent_status": consent_status,
+        "analytics_enabled": bool(True if analytics_enabled is None else analytics_enabled) if is_active else False,
+        "advertising_enabled": bool(True if advertising_enabled is None else advertising_enabled) if is_active else False,
+        "gpc_signal": bool(payload.get("gpc_signal")),
+        "timezone": timezone_hint,
+        "city_hint": timezone_hint,
+        "language": language,
+        "screen": screen,
+        "resolved_location": resolved_label,
+        "job_interest": job_interest if is_active else {},
+        "has_self_reported_name": bool(final_name),
+    }
+
+    if anon_id or is_active:
+        visitor_hash, _, _ = _compute_visitor_hash(client_ip, user_agent)
+        if not is_test_flag:
+            backfill_visitor_consent_context(
+                visitor_hash=visitor_hash,
+                anon_id=anon_id,
+                location=resolved_label,
+                user_name=final_name,
+                user_email=final_email,
+            )
+
+    record_funnel_event(
+        event_name=ev_name,
+        client_ip=client_ip,
+        user_agent=user_agent,
+        utm_source=str(payload.get("utm_source", "") or ""),
+        utm_medium=str(payload.get("utm_medium", "") or ""),
+        utm_campaign=str(payload.get("utm_campaign", "") or ""),
+        utm_content=str(payload.get("utm_content", "") or ""),
+        fbclid=str(payload.get("fbclid", "") or ""),
+        user_name=final_name,
+        user_email=final_email,
+        meta=meta_payload,
+        anon_id=anon_id,
+        utm_adset=str(payload.get("utm_adset", "") or ""),
+        event_props=meta_payload,
+        is_admin=is_adm_flag,
+        is_test=is_test_flag,
+    )
+
+    resp = JSONResponse(
+        content={
+            "status": "success",
+            "consent_status": consent_status,
+            "geo": {
+                "city": cf_city,
+                "region": cf_region,
+                "country": country_out or cf_country,
+                "label": resolved_label,
+                "timezone": timezone_hint,
+                "currency": currency,
+            },
+            "job_interest": job_interest if is_active else {},
+            "has_name": bool(final_name),
+            "name_note": "Browser cookies cannot read external accounts or personal names; first name is only populated when voluntarily submitted by the visitor.",
+        }
+    )
+    resp.set_cookie(
+        key="almond_cookie_consent",
+        value=consent_status,
+        max_age=180 * 86400,
+        path="/",
+        samesite="lax",
+        secure=Config.IS_PRODUCTION,
+        httponly=False,
+    )
+    if is_active:
+        if resolved_label:
+            resp.set_cookie(
+                key="almond_geo_location",
+                value=resolved_label[:120],
+                max_age=180 * 86400,
+                path="/",
+                samesite="lax",
+                secure=Config.IS_PRODUCTION,
+                httponly=False,
+            )
+    else:
+        resp.delete_cookie("almond_anon_id", path="/")
+        resp.delete_cookie("almond_geo_location", path="/")
+        resp.delete_cookie("almond_job_interest", path="/")
+    return resp
 
 
 @app.get("/api/admin/visitor-journeys")
@@ -711,11 +1139,7 @@ async def api_admin_visitor_journeys(
     limit: Optional[int] = Query(50)
 ):
     """Serve granular candidate clickstream, geo IT cities, dwell times, and exit drop-off data."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    provided_key = (key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized admin key.")
+    _require_admin_api(request, key_param=key)
     data = get_live_session_journeys(date_str=date or "", limit=limit or 50, filter_mode=filter or "all")
     return JSONResponse(content=data)
 
@@ -723,28 +1147,26 @@ async def api_admin_visitor_journeys(
 @app.post("/api/admin/meta-pixel")
 async def api_admin_save_meta_pixel(request: Request, payload: dict = Body(...)):
     """Admin endpoint to activate or update Meta Pixel ID dynamically at zero cost."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    query_key = payload.get("key")
-    provided_key = (query_key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
-    res = set_meta_pixel_id(str(payload.get("pixel_id", "") or ""))
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
+    pid = str(payload.get("pixel_id", "") or "")
+    res = set_meta_pixel_id(pid)
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
+    invalidate_crm_cache()
+    log_admin_audit("meta_pixel_update", pid or "__DISABLED__", res.get("message", ""), actor_ip=client_ip)
     return res
+
 
 @app.get("/api/admin/export-users")
 async def export_candidates_csv(request: Request, key: Optional[str] = Query(None)):
-    """Export all registered candidates as a clean, downloadable CSV spreadsheet with account classification."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    provided_key = (key or cookie_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
+    """Export all registered candidates as a formula-safe downloadable CSV spreadsheet (audit logged)."""
+    client_ip = _require_admin_api(request, key_param=key)
 
     def _clean_csv(v):
         s = str(v if v is not None else "")
-        return "'" + s if s.startswith(("=", "+", "-", "@", "\t", "\r")) else s
+        if s and s[0] in ("=", "+", "-", "@", "\t", "\r"):
+            return "'" + s
+        return s
 
     candidates = get_all_users_admin()
     output = io.StringIO()
@@ -764,6 +1186,7 @@ async def export_candidates_csv(request: Request, key: Optional[str] = Query(Non
             _clean_csv(c.get("created_at_str", ""))
         ])
 
+    log_admin_audit("export_csv", "almond_candidates_export.csv", f"rows={len(candidates)}", actor_ip=client_ip)
     csv_content = output.getvalue()
     return Response(
         content=csv_content,
@@ -782,34 +1205,24 @@ async def api_get_pricing():
 @app.post("/api/admin/pricing")
 async def api_admin_update_pricing(request: Request, payload: dict = Body(...)):
     """Admin endpoint to update pricing, strike base prices, discounts and badges without touching existing VIP validity."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    query_key = payload.get("key")
-    provided_key = (query_key or cookie_key or header_key or "").strip()
-
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
-
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
     tier_id = str(payload.get("tier_id", "") or "").strip().lower()
     if not tier_id:
         raise HTTPException(status_code=400, detail="Missing required 'tier_id'.")
 
     try:
         updated_tiers = update_tier_pricing(tier_id, payload)
+        invalidate_crm_cache()
+        log_admin_audit("pricing_update", tier_id, f"inr={payload.get('inr_price')} usd={payload.get('usd_price')} eur={payload.get('eur_price')} gbp={payload.get('gbp_price')} active={payload.get('is_active')}", actor_ip=client_ip)
         return JSONResponse(content={"success": True, "message": f"Pricing updated for tier '{tier_id}'.", "tiers": updated_tiers})
     except Exception as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+
 @app.post("/api/admin/grant-vip")
 async def api_admin_grant_vip(request: Request, payload: dict = Body(...)):
-    """Executive admin endpoint to grant or revoke 1-Month Pro access for an email address."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    query_key = payload.get("key")
-    provided_key = (query_key or cookie_key or header_key or "").strip()
-
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
+    """Executive admin endpoint to grant or revoke Pro access for an email address."""
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
 
     email = (payload.get("email") or "").strip().lower()
     if not email or "@" not in email:
@@ -820,34 +1233,44 @@ async def api_admin_grant_vip(request: Request, payload: dict = Body(...)):
 
     if action == "revoke":
         res = revoke_vip_from_email(email)
+        log_admin_audit("revoke_pro", email, "Revoked Pro access", actor_ip=client_ip)
     else:
         res = grant_vip_to_email(email, duration_days=duration_days, granted_by="Admin Portal")
+        log_admin_audit("grant_pro", email, f"Granted {duration_days}d Pro", actor_ip=client_ip)
 
+    refresh_candidate_summary_for_user("", email)
+    invalidate_crm_cache()
     return JSONResponse(content=res)
+
 
 @app.post("/api/admin/send-recovery-offer")
 async def api_admin_send_recovery_offer(request: Request, payload: dict = Body(...)):
     """Push a targeted last-chance popup offer and/or limited-offer email to candidates who exited checkout."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    query_key = payload.get("key")
-    provided_key = (query_key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
 
     email = (payload.get("email") or "").strip().lower()
     if not email or "@" not in email:
         raise HTTPException(status_code=400, detail="Valid candidate email is required.")
 
+    mode = (payload.get("mode") or "both").strip().lower()
+    if mode == "cancel":
+        dismissed = dismiss_recovery_offer(email)
+        log_admin_audit("cancel_reminder", email, "Cancelled pending popup reminder", actor_ip=client_ip)
+        return JSONResponse(content={"status": "success", "cancelled": dismissed, "message": f"Cancelled active popup notification for {email}."})
+
     candidate_name = (payload.get("name") or "Candidate").strip()
     headline = (payload.get("headline") or "Final Offer: Unlock Almond Jobs Pro Today").strip()
     message = (payload.get("message") or "You explored Almond Jobs Pro earlier. Complete your upgrade today to unlock instant direct corporate links before this limited offer ends.").strip()
-    discount_badge = (payload.get("discount_badge") or "Limited Last Offer").strip()
-    mode = (payload.get("mode") or "both").strip().lower()
+    discount_badge = (payload.get("discount_badge") or "Account Notification").strip()
+    force_show = bool(payload.get("force_show", True))
+    cta_text = str(payload.get("cta_text") or "").strip()
 
     popup_saved = False
     if mode in ("popup", "both"):
-        pop_res = set_recovery_offer(email, headline=headline, message=message, discount_badge=discount_badge)
+        pop_res = set_recovery_offer(
+            email, headline=headline, message=message, discount_badge=discount_badge,
+            force_show=force_show, cta_text=cta_text
+        )
         popup_saved = pop_res.get("status") == "success"
 
     email_sent = False
@@ -863,23 +1286,26 @@ async def api_admin_send_recovery_offer(request: Request, payload: dict = Body(.
         email_err = em_res.get("error", "")
 
     if mode == "email" and not email_sent:
-        raise HTTPException(status_code=500, detail=email_err or "SMTP delivery failed.")
+        raise HTTPException(status_code=400 if "not configured" in email_err.lower() else 500, detail=email_err or "SMTP delivery failed.")
 
     parts = []
     if popup_saved:
         parts.append("next-visit popup armed")
     if email_sent:
-        parts.append("offer email sent")
+        parts.append("email delivered")
     elif mode == "both" and email_err:
-        parts.append(f"email note: {email_err}")
+        parts.append(f"email skipped ({email_err})")
 
+    log_admin_audit("send_notification", email, f"mode={mode} popup={popup_saved} mail={email_sent} badge={discount_badge}", actor_ip=client_ip)
     return JSONResponse(content={
         "status": "success",
         "email": email,
         "popup_saved": popup_saved,
         "email_sent": email_sent,
-        "message": f"Updated for {email}: " + (", ".join(parts) or "done"),
+        "smtp_configured": Config.is_smtp_configured(),
+        "message": f"Notification updated for {email}: " + (", ".join(parts) or "done"),
     })
+
 
 @app.post("/api/recovery-offer/dismiss")
 async def api_dismiss_recovery_offer(payload: dict = Body(...)):
@@ -893,16 +1319,11 @@ async def api_dismiss_recovery_offer(payload: dict = Body(...)):
         dismiss_recovery_offer(email)
     return JSONResponse(content={"status": "success"})
 
+
 @app.post("/api/admin/reply-contribution")
 async def api_admin_reply_contribution(request: Request, payload: dict = Body(...)):
     """Executive admin endpoint to reply to candidate community contributions."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    query_key = payload.get("key")
-    provided_key = (query_key or cookie_key or header_key or "").strip()
-
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
 
     payment_id = (payload.get("payment_id") or "").strip()
     reply_text = (payload.get("reply") or "").strip()
@@ -912,28 +1333,33 @@ async def api_admin_reply_contribution(request: Request, payload: dict = Body(..
     res = add_admin_reply_to_contribution(payment_id, reply_text)
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
-
+    log_admin_audit("reply_contribution", payment_id, reply_text[:200], actor_ip=client_ip)
     return JSONResponse(content=res)
 
-# --- CANDIDATE FEEDBACK & ADMIN REVENUE ANALYTICS ROUTES ---
 
 @app.post("/api/feedback/submit")
 async def api_submit_feedback(payload: dict = Body(...)):
-    """Submit candidate feedback, company crawl request, bug report, or hired celebration."""
+    """Submit candidate feedback, company crawl request, bug report, or hired celebration (mandates Name & Email)."""
     category = payload.get("category", "feature_suggestion")
     rating = int(payload.get("rating", 5) or 5)
     message = str(payload.get("message", "") or "").strip()
     hired_company = str(payload.get("hired_company", "") or "").strip()
     page_url = str(payload.get("page_url", "") or "").strip()
     user_id = str(payload.get("user_id", "") or "").strip()
-    user_email = str(payload.get("user_email", "") or "").strip()
+    user_name = str(payload.get("user_name", "") or "").strip()
+    user_email = str(payload.get("user_email", "") or "").strip().lower()
 
+    if not user_name or len(user_name) < 2:
+        raise HTTPException(status_code=400, detail="Your Name is required to submit feedback.")
+    if not user_email or not re.match(r"^[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+$", user_email):
+        raise HTTPException(status_code=400, detail="A valid Email address is required so our team can respond to you.")
     if not message:
         raise HTTPException(status_code=400, detail="Message cannot be empty.")
 
     res = save_candidate_feedback(
         user_id=user_id,
         user_email=user_email,
+        user_name=user_name,
         category=category,
         rating=rating,
         message=message,
@@ -941,6 +1367,7 @@ async def api_submit_feedback(payload: dict = Body(...)):
         page_url=page_url
     )
     return JSONResponse(content=res)
+
 
 @app.get("/api/admin/feedback")
 async def api_admin_get_feedback(
@@ -950,24 +1377,15 @@ async def api_admin_get_feedback(
     key: Optional[str] = Query(None)
 ):
     """Retrieve filtered candidate feedback items for Admin inbox."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    provided_key = (key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
-
+    _require_admin_api(request, key_param=key)
     items = get_all_candidate_feedback(category_filter=category, status_filter=status)
     return JSONResponse(content={"status": "success", "feedback": items})
+
 
 @app.post("/api/admin/feedback/reply")
 async def api_admin_reply_feedback(request: Request, payload: dict = Body(...)):
     """Executive admin endpoint to reply to candidate feedback submission."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    query_key = payload.get("key")
-    provided_key = (query_key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
 
     feedback_id = payload.get("id")
     reply_text = str(payload.get("reply", "") or "").strip()
@@ -975,19 +1393,267 @@ async def api_admin_reply_feedback(request: Request, payload: dict = Body(...)):
         raise HTTPException(status_code=400, detail="Feedback ID and reply message are required.")
 
     res = reply_to_candidate_feedback(int(feedback_id), reply_text)
+    email_sent = False
+    email_note = ""
+    target_email = (res.get("user_email") or "").strip().lower()
+    if target_email and "@" in target_email:
+        em_res = send_feedback_reply_email(
+            to_email=target_email,
+            candidate_name=res.get("user_name") or "Candidate",
+            original_message=res.get("original_message") or "",
+            admin_reply=reply_text,
+        )
+        email_sent = bool(em_res.get("delivered"))
+        email_note = em_res.get("error", "")
+    res["email_sent"] = email_sent
+    if email_sent:
+        res["message"] = f"Reply saved & emailed directly to {target_email}."
+    elif target_email:
+        res["message"] = f"Reply saved cleanly (email note: {email_note or 'SMTP not sent'})."
+    log_admin_audit("reply_feedback", str(feedback_id), f"to={target_email} emailed={email_sent} reply={reply_text[:140]}", actor_ip=client_ip)
     return JSONResponse(content=res)
+
 
 @app.get("/api/admin/revenue-analytics")
 async def api_admin_get_revenue_analytics(request: Request, key: Optional[str] = Query(None)):
-    """Retrieve full revenue telemetry, daily trends (VIP vs Coffee), and verified transaction ledger."""
-    cookie_key = request.cookies.get("almond_admin_key")
-    header_key = request.headers.get("x-admin-key")
-    provided_key = (key or cookie_key or header_key or "").strip()
-    if not _is_valid_admin_key(provided_key):
-        raise HTTPException(status_code=401, detail="Unauthorized: Invalid admin secret key.")
-
+    """Retrieve full revenue telemetry, daily trends, and verified transaction ledger."""
+    _require_admin_api(request, key_param=key)
     analytics = get_revenue_analytics()
     return JSONResponse(content={"status": "success", **analytics})
+
+
+# --- PHASE 2 UNIFIED CRM, CHARTS, HEALTH, CONTROLS & AUDIT ENDPOINTS ---
+
+@app.get("/api/platform-config")
+async def api_public_platform_config():
+    ctrl = get_platform_controls()
+    return JSONResponse(content={
+        "banner_enabled": bool(ctrl.get("banner_enabled")),
+        "banner_text": ctrl.get("banner_text", ""),
+        "banner_type": ctrl.get("banner_type", "promo"),
+        "banner_cta_text": ctrl.get("banner_cta_text", ""),
+        "banner_cta_url": ctrl.get("banner_cta_url", ""),
+        "maintenance_mode": bool(ctrl.get("maintenance_mode")),
+        "upsell_mode": ctrl.get("upsell_mode", "standard"),
+        "ai_pitch_enabled": bool(ctrl.get("ai_pitch_enabled", True)),
+        "cover_letter_enabled": bool(ctrl.get("cover_letter_enabled", True)),
+        "pro_paywall_enabled": bool(ctrl.get("pro_paywall_enabled", True)),
+        "export_pro_only": bool(ctrl.get("export_pro_only", True)),
+        "show_linkedin_jobs": bool(ctrl.get("show_linkedin_jobs", True)),
+        "trending_roles": ctrl.get("trending_roles") or [],
+    })
+
+
+@app.get("/api/admin/overview")
+async def api_admin_crm_overview(request: Request, window_days: int = Query(30), key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", **get_crm_overview(window_days=window_days)})
+
+
+@app.get("/api/admin/timeseries")
+async def api_admin_crm_timeseries(request: Request, days: int = Query(30), key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", **get_crm_timeseries(days=days)})
+
+
+@app.get("/api/admin/locations")
+async def api_admin_crm_locations(request: Request, window_days: int = Query(90), key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", **get_crm_locations(window_days=window_days)})
+
+
+@app.get("/api/admin/search-demand")
+async def api_admin_crm_search_demand(request: Request, window_days: int = Query(30), key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", **get_crm_search_demand(window_days=window_days)})
+
+
+@app.get("/api/admin/revenue")
+async def api_admin_crm_revenue(request: Request, key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", **get_crm_revenue_summary()})
+
+
+@app.get("/api/admin/candidates")
+async def api_admin_crm_candidates(
+    request: Request,
+    page: int = Query(1),
+    per_page: int = Query(50),
+    search: str = Query(""),
+    plan: str = Query(""),
+    lead_stage: str = Query(""),
+    location: str = Query(""),
+    role: str = Query(""),
+    payment_stage: str = Query(""),
+    include_test: bool = Query(False),
+    include_deleted: bool = Query(False),
+    sort_by: str = Query("last_seen"),
+    key: Optional[str] = Query(None)
+):
+    _require_admin_api(request, key_param=key)
+    data = get_crm_candidates_paginated(
+        page=page, per_page=per_page, search=search, plan=plan,
+        lead_stage=lead_stage, location=location, role=role,
+        payment_stage=payment_stage, include_test=include_test,
+        include_deleted=include_deleted, sort_by=sort_by
+    )
+    return JSONResponse(content={"status": "success", **data})
+
+
+@app.get("/api/admin/candidate/{identifier}")
+async def api_admin_crm_candidate_detail(request: Request, identifier: str, key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    detail = get_crm_candidate_detail(identifier)
+    if not detail:
+        raise HTTPException(status_code=404, detail="Candidate not found.")
+    return JSONResponse(content={"status": "success", "candidate": detail})
+
+
+@app.post("/api/admin/candidate/control")
+async def api_admin_crm_candidate_control(request: Request, payload: dict = Body(...)):
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
+    ident = str(payload.get("identifier") or payload.get("email") or payload.get("user_id") or "").strip()
+    action = str(payload.get("action") or "").strip().lower()
+    if not ident or not action:
+        raise HTTPException(status_code=400, detail="identifier and action are required.")
+
+    if action == "suspend":
+        res = suspend_user_admin(ident, suspend=True, actor_ip=client_ip)
+    elif action == "unsuspend":
+        res = suspend_user_admin(ident, suspend=False, actor_ip=client_ip)
+    elif action == "force_logout":
+        res = force_logout_user_admin(ident, actor_ip=client_ip)
+    elif action == "soft_delete":
+        res = soft_delete_user_admin(ident, actor_ip=client_ip)
+    elif action == "restore":
+        res = restore_user_admin(ident, actor_ip=client_ip)
+    elif action == "purge":
+        res = purge_user_admin(ident, actor_ip=client_ip)
+    elif action == "crm_meta":
+        tags = payload.get("tags")
+        if isinstance(tags, str):
+            tags = [t.strip() for t in tags.split(",") if t.strip()]
+        res = update_candidate_crm_meta(
+            ident,
+            notes=payload.get("notes"),
+            tags=tags,
+            manual_lead_stage=payload.get("manual_lead_stage"),
+            actor_ip=client_ip
+        )
+    else:
+        raise HTTPException(status_code=400, detail=f"Unknown candidate control action: {action}")
+
+    if res.get("status") == "error":
+        raise HTTPException(status_code=404, detail=res.get("message"))
+    return JSONResponse(content=res)
+
+
+@app.post("/api/admin/candidates/bulk")
+async def api_admin_crm_candidates_bulk(request: Request, payload: dict = Body(...)):
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
+    res = execute_bulk_candidate_action(
+        targets=payload.get("targets") or [],
+        action=str(payload.get("action") or "").strip().lower(),
+        duration_days=int(payload.get("duration_days", 30) or 30),
+        value=str(payload.get("value") or ""),
+        actor_ip=client_ip,
+    )
+    if res.get("status") == "error":
+        raise HTTPException(status_code=400, detail=res.get("message"))
+    return JSONResponse(content=res)
+
+
+@app.get("/api/admin/sessions-log")
+async def api_admin_sessions_log(
+    request: Request,
+    filter: str = Query("all"),
+    search: str = Query(""),
+    limit: int = Query(100),
+    key: Optional[str] = Query(None),
+):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", **get_sessions_activity_log(filter_mode=filter, search=search, limit=limit)})
+
+
+@app.get("/api/admin/feeds-health")
+async def api_admin_feeds_health(request: Request, key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    ctrl = get_platform_controls()
+    return JSONResponse(content={
+        "status": "success",
+        "feeds_health": get_feeds_health_report(),
+        "linkedin": get_linkedin_breaker_status(),
+        "omni_cache_entries": len(_OMNI_SEARCH_CACHE),
+        "show_linkedin_jobs": bool(ctrl.get("show_linkedin_jobs", True)),
+        "smtp_configured": Config.is_smtp_configured(),
+    })
+
+
+@app.post("/api/admin/feeds-action")
+async def api_admin_feeds_action(request: Request, payload: dict = Body(...)):
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
+    action = str(payload.get("action") or "").strip().lower()
+    if action == "force_resync":
+        res = force_admin_sync()
+        log_admin_audit("feeds_force_resync", "curated_feeds", res.get("message", ""), actor_ip=client_ip)
+        return JSONResponse(content=res)
+    elif action == "sync_feed":
+        ft = str(payload.get("feed_type") or "").strip()
+        res = sync_single_feed_now(ft)
+        if res.get("status") == "error":
+            raise HTTPException(status_code=400, detail=res.get("message"))
+        log_admin_audit("feed_sync_single", ft, res.get("message", ""), actor_ip=client_ip)
+        return JSONResponse(content=res)
+    elif action == "add_ats_board":
+        res = add_and_test_custom_ats_board(payload.get("provider", ""), payload.get("slug", ""), payload.get("company", ""))
+        if res.get("status") == "error":
+            raise HTTPException(status_code=400, detail=res.get("message"))
+        with _OMNI_SEARCH_CACHE_LOCK:
+            _OMNI_SEARCH_CACHE.clear()
+        log_admin_audit("add_ats_board", f"{payload.get('provider')}:{payload.get('slug')}", res.get("message", ""), actor_ip=client_ip)
+        return JSONResponse(content=res)
+    elif action == "remove_ats_board":
+        res = remove_custom_ats_board(payload.get("provider", ""), payload.get("slug", ""))
+        log_admin_audit("remove_ats_board", f"{payload.get('provider')}:{payload.get('slug')}", res.get("message", ""), actor_ip=client_ip)
+        return JSONResponse(content=res)
+    elif action == "clear_search_cache":
+        with _OMNI_SEARCH_CACHE_LOCK:
+            cleared = len(_OMNI_SEARCH_CACHE)
+            _OMNI_SEARCH_CACHE.clear()
+        log_admin_audit("clear_search_cache", "omni_search_cache", f"cleared={cleared}", actor_ip=client_ip)
+        return JSONResponse(content={"status": "success", "message": f"Cleared {cleared} cached omni-search result(s)."})
+    elif action == "reset_linkedin_breaker":
+        res = reset_linkedin_breaker()
+        log_admin_audit("reset_linkedin_breaker", "job_engine", res.get("message", ""), actor_ip=client_ip)
+        return JSONResponse(content=res)
+    raise HTTPException(status_code=400, detail="Unsupported feed action.")
+
+
+@app.get("/api/admin/controls")
+async def api_admin_get_controls(request: Request, key: Optional[str] = Query(None)):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", "controls": get_platform_controls()})
+
+
+@app.post("/api/admin/controls")
+async def api_admin_update_controls(request: Request, payload: dict = Body(...)):
+    client_ip = _require_admin_api(request, payload=payload, require_csrf=True)
+    res = update_platform_controls(payload, actor_ip=client_ip)
+    if res.get("status") == "error":
+        raise HTTPException(status_code=400, detail=res.get("message"))
+    return JSONResponse(content=res)
+
+
+@app.get("/api/admin/audit-log")
+async def api_admin_get_audit_log(
+    request: Request,
+    limit: int = Query(100),
+    offset: int = Query(0),
+    action: str = Query(""),
+    key: Optional[str] = Query(None),
+):
+    _require_admin_api(request, key_param=key)
+    return JSONResponse(content={"status": "success", **get_audit_log(limit=limit, offset=offset, action_filter=action)})
 
 
 @app.post("/api/upload-resume")
@@ -996,23 +1662,23 @@ async def upload_resume(
     file: UploadFile = File(...),
     user_id: Optional[str] = Form(None)
 ):
-    # Free tier limit: max 5 resume uploads per account/device; Unlimited for Pro members
+    ctrl = get_platform_controls()
     logged_in, paid, acct_key = _resolve_ai_caller(request, user_id or "")
-    if not paid:
+    env_override = os.environ.get("ALMOND_ENFORCE_RESUME_UPLOAD_LIMIT")
+    should_enforce = (env_override == "1") if env_override is not None else bool(ctrl.get("enforce_resume_limit", Config.IS_PRODUCTION))
+    resume_limit = int(ctrl.get("free_tier_resume_limit") or FREE_RESUME_UPLOAD_LIMIT)
+    if should_enforce and ctrl.get("pro_paywall_enabled", True) and not paid:
         if not logged_in:
-            client_ip = request.client.host if request.client else "guest_anon"
-            forwarded = request.headers.get("x-forwarded-for")
-            if forwarded:
-                client_ip = forwarded.split(",")[0].strip()
+            client_ip = _get_client_ip(request)
             guest_key = f"guest_resume_{client_ip}"
-            q = consume_resume_upload_quota(guest_key, limit=FREE_RESUME_UPLOAD_LIMIT)
+            q = consume_resume_upload_quota(guest_key, limit=resume_limit)
         else:
-            q = consume_resume_upload_quota(acct_key, limit=FREE_RESUME_UPLOAD_LIMIT)
+            q = consume_resume_upload_quota(acct_key, limit=resume_limit)
 
         if not q.get("allowed"):
             raise HTTPException(
                 status_code=403,
-                detail=f"You have reached the Free plan limit of {FREE_RESUME_UPLOAD_LIMIT} resume uploads. Upgrade to Pro for unlimited resume matching and deep ATS access."
+                detail=f"You have reached the Free plan limit of {resume_limit} resume uploads. Upgrade to Pro for unlimited resume matching and deep ATS access."
             )
 
     raw_bytes = await file.read()
@@ -1031,6 +1697,23 @@ async def upload_resume(
     profile = parse_candidate_profile(raw_text)
     profile["file_name"] = safe_filename
     profile["file_id"] = file_id
+
+    try:
+        c_ip, ua, v_name, v_email = _resolve_request_client_and_user(request)
+        anon_id = (request.cookies.get("almond_anon_id") or "").strip()
+        record_funnel_event(
+            event_name="resume_upload",
+            client_ip=c_ip,
+            user_agent=ua,
+            user_name=v_name,
+            user_email=v_email,
+            anon_id=anon_id,
+            is_admin=1 if _is_admin_browser_request(request) else 0,
+            is_test=1 if (v_email and is_dummy_email(v_email)) else 0,
+            event_props={"file_name": safe_filename, "skills": (profile.get("skills") or [])[:15]},
+        )
+    except Exception:
+        pass
 
     return JSONResponse(content={"status": "success", "profile": profile})
 
@@ -1071,6 +1754,7 @@ async def api_verify_otp_and_signup(request: Request, payload: dict = Body(...))
     res = verify_otp_and_signup(email, otp, password, full_name, device_model=device_model)
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
+    stitch_anon_to_user(request.cookies.get("almond_anon_id", ""), res.get("user_id", ""), res.get("email", email), res.get("full_name", full_name))
     return JSONResponse(content=res)
 
 @app.post("/api/auth/signup")
@@ -1084,6 +1768,7 @@ async def api_signup(request: Request, payload: dict = Body(...)):
     res = signup_user(email, password, full_name, device_model=device_model)
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
+    stitch_anon_to_user(request.cookies.get("almond_anon_id", ""), res.get("user_id", ""), res.get("email", email), res.get("full_name", full_name))
     return JSONResponse(content=res)
 
 @app.post("/api/auth/login")
@@ -1096,6 +1781,21 @@ async def api_login(request: Request, payload: dict = Body(...)):
     res = login_user(email, password, device_model=device_model)
     if res.get("status") == "error":
         raise HTTPException(status_code=401, detail=res.get("message"))
+    anon_id = (request.cookies.get("almond_anon_id") or "").strip()
+    stitch_anon_to_user(anon_id, res.get("user_id", ""), res.get("email", email), res.get("full_name", ""))
+    try:
+        record_funnel_event(
+            event_name="login",
+            client_ip=_get_client_ip(request),
+            user_agent=request.headers.get("user-agent", ""),
+            user_name=res.get("full_name", ""),
+            user_email=res.get("email", email),
+            anon_id=anon_id,
+            is_admin=1 if _is_admin_browser_request(request) else 0,
+            event_props={"provider": "email", "device": device_model},
+        )
+    except Exception:
+        pass
     return JSONResponse(content=res)
 
 
@@ -1157,7 +1857,8 @@ async def api_google_login(request: Request):
 @app.get("/api/auth/google/callback")
 async def api_google_callback(request: Request, code: str = None, error: str = None):
     if error or not code:
-        return RedirectResponse(url="/?auth_error=" + (error or "cancelled"))
+        import urllib.parse
+        return RedirectResponse(url="/?auth_error=" + urllib.parse.quote_plus(str(error or "cancelled")))
 
     import urllib.parse
     import urllib.request
@@ -1243,10 +1944,13 @@ async def api_google_callback(request: Request, code: str = None, error: str = N
             pass
     is_new_google_js = "1" if is_new_user else "0"
 
-    clean_name = str(full_name).replace('"', '\\"').replace('\n', ' ')
-    clean_email = str(email).replace('"', '\\"').replace('\n', ' ')
-    clean_token = str(token).replace('"', '\\"')
-    clean_uid = str(user_id).replace('"', '\\"')
+    esc_name = html_lib.escape(str(full_name or ""))
+    esc_email = html_lib.escape(str(email or ""))
+    js_token = json.dumps(str(token or "")).replace("</", "<\\/")
+    js_uid = json.dumps(str(user_id or "")).replace("</", "<\\/")
+    js_email = json.dumps(str(email or "")).replace("</", "<\\/")
+    js_name = json.dumps(str(full_name or "")).replace("</", "<\\/")
+    js_paid = json.dumps(str(is_paid or "false"))
 
     html_success = f"""<!DOCTYPE html>
 <html>
@@ -1257,18 +1961,18 @@ async def api_google_callback(request: Request, code: str = None, error: str = N
 <body style="background:#f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; margin:0;">
     <div style="background:white; padding:36px 48px; border-radius:24px; box-shadow:0 20px 40px rgba(0,0,0,0.08); text-align:center; max-width:400px; border:1px solid #e2e8f0;">
         <div style="width:48px; height:48px; border-radius:50%; background:#ecfdf5; color:#059669; display:flex; align-items:center; justify-content:center; font-size:24px; margin:0 auto 16px;">✓</div>
-        <h3 style="margin:0 0 6px 0; color:#0f172a; font-size:18px; font-weight:800;">Welcome, {clean_name}</h3>
-        <p style="margin:0 0 16px 0; color:#64748b; font-size:13px;">Signed in as <strong>{clean_email}</strong></p>
+        <h3 style="margin:0 0 6px 0; color:#0f172a; font-size:18px; font-weight:800;">Welcome, {esc_name}</h3>
+        <p style="margin:0 0 16px 0; color:#64748b; font-size:13px;">Signed in as <strong>{esc_email}</strong></p>
         <p style="margin:0; color:#94a3b8; font-size:12px;">Opening your Almond Jobs dashboard...</p>
     </div>
     <script>
         try {{
-            localStorage.setItem("almond_session_token", "{clean_token}");
-            localStorage.setItem("almond_auth_token", "{clean_token}");
-            localStorage.setItem("almond_user_id", "{clean_uid}");
-            localStorage.setItem("almond_user_email", "{clean_email}");
-            localStorage.setItem("almond_user_name", "{clean_name}");
-            localStorage.setItem("almond_is_paid", "{is_paid}");
+            localStorage.setItem("almond_session_token", {js_token});
+            localStorage.setItem("almond_auth_token", {js_token});
+            localStorage.setItem("almond_user_id", {js_uid});
+            localStorage.setItem("almond_user_email", {js_email});
+            localStorage.setItem("almond_user_name", {js_name});
+            localStorage.setItem("almond_is_paid", {js_paid});
             sessionStorage.setItem("almond_login_event", "google_success");
             if ("{is_new_google_js}" === "1") sessionStorage.setItem("almond_google_new_signup", "1");
         }} catch(e) {{
@@ -1287,27 +1991,38 @@ async def api_google_callback(request: Request, code: str = None, error: str = N
 
 @app.post("/api/auth/google")
 async def api_google_auth(request: Request, payload: dict = Body(...)):
-    credential = payload.get("credential", "").strip()
-    email = payload.get("email", "").strip().lower()
-    full_name = payload.get("name", "").strip()
-    google_id = payload.get("google_id", "").strip()
+    """Cryptographically validate Google One-Tap ID token against Google TokenInfo before issuing session."""
+    credential = str(payload.get("credential", "") or "").strip()
     device_model = _resolve_request_device(request, payload.get("device_model", ""))
 
-    # Parse and extract verified claims from Google Identity Services JWT credential
-    if credential and not email:
-        try:
-            import json
-            import base64
-            token_parts = credential.split(".")
-            if len(token_parts) >= 2:
-                payload_b64 = token_parts[1] + "=" * (-len(token_parts[1]) % 4)
-                decoded_bytes = base64.urlsafe_b64decode(payload_b64)
-                jwt_payload = json.loads(decoded_bytes.decode("utf-8"))
-                email = jwt_payload.get("email", "").strip().lower()
-                full_name = jwt_payload.get("name", "").strip()
-                google_id = jwt_payload.get("sub", "").strip()
-        except Exception as e:
-            print(f"[AUTH_GOOGLE] JWT decode note: {e}")
+    if not credential:
+        raise HTTPException(status_code=401, detail="Signed Google ID token credential is required.")
+
+    import urllib.parse
+    import urllib.request
+
+    email = ""
+    full_name = ""
+    google_id = ""
+    try:
+        t_url = "https://oauth2.googleapis.com/tokeninfo?id_token=" + urllib.parse.quote_plus(credential)
+        t_req = urllib.request.Request(t_url, headers={"User-Agent": "AlmondJobsAuth/1.0"})
+        with urllib.request.urlopen(t_req, timeout=5.0) as t_resp:
+            t_info = json.loads(t_resp.read().decode("utf-8"))
+        aud = str(t_info.get("aud", "") or "").strip()
+        if Config.GOOGLE_CLIENT_ID and aud != Config.GOOGLE_CLIENT_ID:
+            raise HTTPException(status_code=401, detail="Google token audience mismatch.")
+        email_verified = str(t_info.get("email_verified", "")).lower() in ("true", "1")
+        if not email_verified:
+            raise HTTPException(status_code=401, detail="Google email address is not verified.")
+        email = str(t_info.get("email", "") or "").strip().lower()
+        full_name = str(t_info.get("name", "") or "").strip()
+        google_id = str(t_info.get("sub", "") or "").strip()
+    except HTTPException:
+        raise
+    except Exception as e:
+        print(f"[AUTH_GOOGLE] Token verification error: {e}")
+        raise HTTPException(status_code=401, detail="Invalid or expired Google credential.")
 
     if not email:
         raise HTTPException(status_code=400, detail="Google authentication did not provide a valid email.")
@@ -1315,20 +2030,18 @@ async def api_google_auth(request: Request, payload: dict = Body(...)):
     res = login_or_signup_google_user(email, full_name, google_id, device_model=device_model)
     if res.get("status") == "error":
         raise HTTPException(status_code=400, detail=res.get("message"))
+    stitch_anon_to_user(request.cookies.get("almond_anon_id", ""), res.get("user_id", ""), res.get("email", email), res.get("full_name", full_name))
     return JSONResponse(content=res)
 
 @app.post("/api/auth/me")
-async def api_me(payload: dict = Body(...)):
-    token = (payload.get("token") or "").strip()
-    user_id = (payload.get("user_id") or "").strip()
+async def api_me(request: Request, payload: dict = Body(...)):
+    token = (payload.get("token") or request.cookies.get("almond_session_token") or "").strip()
     email = (payload.get("email") or "").strip().lower()
     full_name = (payload.get("full_name") or "").strip()
 
     user_data = None
     if token:
         user_data = verify_session_token(token, email=email, full_name=full_name)
-    elif user_id:
-        user_data = recover_verified_session(user_id, email=email, full_name=full_name)
 
     if user_data:
         actual_id = user_data.get("id") or user_data.get("user_id")
@@ -1341,13 +2054,19 @@ async def api_me(payload: dict = Body(...)):
             "user_id": actual_id,
             "email": profile.get("email", ""),
             "full_name": profile.get("full_name", ""),
+            "age": profile.get("age", 0),
+            "gender": profile.get("gender", ""),
+            "location": profile.get("location", ""),
+            "phone": profile.get("phone", ""),
+            "searching_for": profile.get("searching_for", "myself"),
+            "account_type": profile.get("account_type", "individual"),
             "plan": profile.get("plan", "free"),
             "plan_tier": profile.get("plan_tier", "1m" if paid else "free"),
             "paid_until": profile.get("paid_until", 0),
             "paid_until_formatted": profile.get("paid_until_formatted", ""),
             "remaining_str": profile.get("remaining_str", ""),
             "is_paid": paid,
-            "recovery_offer": (None if paid else get_recovery_offer(profile.get("email", ""))),
+            "recovery_offer": (lambda _ro: _ro if (_ro and (not paid or _ro.get("force_show"))) else None)(get_recovery_offer(profile.get("email", ""))),
             "price_inr": Config.PRICE_INR,
             "price_usd": Config.PRICE_USD,
             "vip_price_inr": getattr(Config, "VIP_PRICE_INR", 699),
@@ -1365,6 +2084,52 @@ async def api_me(payload: dict = Body(...)):
         "vip_price_inr": getattr(Config, "VIP_PRICE_INR", 699),
         "vip_tiers": getattr(Config, "VIP_TIERS", {})
     })
+
+@app.post("/api/auth/profile")
+async def api_update_candidate_profile(request: Request, payload: dict = Body(...)):
+    """Save candidate intake and profile fields (name, age, gender, location, phone, search intent)."""
+    token = (payload.get("token") or request.cookies.get("almond_session_token") or "").strip()
+    if not token:
+        raise HTTPException(status_code=401, detail="Authentication session required.")
+    user_data = verify_session_token(token)
+    if not user_data:
+        raise HTTPException(status_code=401, detail="Invalid or expired session token.")
+
+    uid = str(user_data.get("id") or user_data.get("user_id") or "")
+    email = str(user_data.get("email") or "").strip().lower()
+    updated = update_user_profile_details(
+        user_id=uid,
+        full_name=payload.get("full_name"),
+        age=payload.get("age"),
+        gender=payload.get("gender"),
+        location=payload.get("location"),
+        phone=payload.get("phone"),
+        searching_for=payload.get("searching_for"),
+        account_type=payload.get("account_type"),
+    )
+    refresh_candidate_summary_for_user(uid, email)
+    invalidate_crm_cache()
+    try:
+        c_ip, ua, _, _ = _resolve_request_client_and_user(request)
+        record_funnel_event(
+            event_name="profile_updated",
+            client_ip=c_ip,
+            user_agent=ua,
+            user_name=updated.get("full_name", ""),
+            user_email=email,
+            anon_id=(request.cookies.get("almond_anon_id") or "").strip(),
+            is_admin=1 if _is_admin_browser_request(request) else 0,
+            is_test=1 if is_dummy_email(email) else 0,
+            event_props={
+                "location": updated.get("location", ""),
+                "searching_for": updated.get("searching_for", ""),
+                "account_type": updated.get("account_type", ""),
+            },
+        )
+    except Exception:
+        pass
+    return JSONResponse(content={"status": "success", "profile": updated})
+
 
 @app.post("/api/auth/delete-account")
 async def api_delete_account(request: Request, payload: dict = Body(...)):
@@ -1389,12 +2154,56 @@ async def api_recent_contributions(limit: int = Query(50, ge=1, le=100)):
     items = get_recent_contributions(limit=limit)
     return JSONResponse(content={"status": "success", "contributions": items})
 
+_USED_HUMAN_NONCES: dict = {}
+_HUMAN_NONCE_LOCK = threading.Lock()
+
+
+def _sign_human_payload(data_str: str) -> str:
+    secret = (AUTH_SECRET_KEY or Config.ADMIN_SECRET_KEY or "almond-shield").encode("utf-8")
+    return hmac.new(secret, data_str.encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+@app.get("/api/security/human-challenge")
+async def api_get_human_challenge():
+    """Issue a short-lived HMAC-signed anti-bot checkbox challenge for the current session."""
+    ts = int(time.time())
+    nonce = secrets.token_hex(12)
+    sig = _sign_human_payload(f"hc:{ts}:{nonce}")
+    return JSONResponse(content={"status": "success", "challenge": {"ts": ts, "nonce": nonce, "sig": sig}})
+
+
 @app.post("/api/security/verify-human")
 async def api_verify_human_session(request: Request, payload: dict = Body(default={})):
     """
     Session-level Human Presence and Anti-Bot Verification Endpoint.
-    Supports simple one-click checkbox verification as well as optional hold telemetry bounds.
+    Enforces trusted checkbox clicks, HMAC challenge verification against replay, and timing bounds.
     """
+    if payload.get("is_trusted") is False:
+        raise HTTPException(status_code=403, detail="Untrusted automated interaction rejected.")
+
+    challenge = payload.get("challenge")
+    if isinstance(challenge, dict):
+        try:
+            ts = int(challenge.get("ts") or 0)
+            nonce = str(challenge.get("nonce") or "").strip()
+            sig = str(challenge.get("sig") or "").strip()
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=403, detail="Malformed security challenge.")
+        now = int(time.time())
+        if not nonce or not sig or (now - ts) > 600 or (ts - now) > 60:
+            raise HTTPException(status_code=403, detail="Expired security challenge. Please reload.")
+        expected = _sign_human_payload(f"hc:{ts}:{nonce}")
+        if not hmac.compare_digest(expected, sig):
+            raise HTTPException(status_code=403, detail="Invalid security challenge signature.")
+        with _HUMAN_NONCE_LOCK:
+            if len(_USED_HUMAN_NONCES) > 5000:
+                cutoff = now - 650
+                for k in [k for k, exp_ts in _USED_HUMAN_NONCES.items() if exp_ts < cutoff]:
+                    _USED_HUMAN_NONCES.pop(k, None)
+            if nonce in _USED_HUMAN_NONCES:
+                raise HTTPException(status_code=403, detail="Security challenge replay rejected.")
+            _USED_HUMAN_NONCES[nonce] = now
+
     hold_duration_ms = payload.get("hold_duration_ms")
     if hold_duration_ms is not None:
         try:
@@ -1404,13 +2213,22 @@ async def api_verify_human_session(request: Request, payload: dict = Body(defaul
         except (ValueError, TypeError):
             raise HTTPException(status_code=400, detail="Malformed telemetry parameters.")
 
+    human_sig = f"hv.{int(time.time())}.{secrets.token_hex(8)}"
+    human_mac = _sign_human_payload(human_sig)
     response = JSONResponse(content={"status": "success", "verified": True})
     response.set_cookie(
         key="almond_human_verified",
         value="1",
         httponly=False,
         samesite="lax",
-        secure=request.url.scheme == "https"
+        secure=request.url.scheme == "https" or Config.IS_PRODUCTION
+    )
+    response.set_cookie(
+        key="almond_human_sig",
+        value=f"{human_sig}.{human_mac}",
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https" or Config.IS_PRODUCTION
     )
     return response
 
@@ -1760,13 +2578,18 @@ async def api_omni_search(
     """Unified instant discovery query across live corporate portals & curated feeds."""
     skills_list = [s.strip().lower() for s in skills.split(",") if s.strip()] if skills else None
     effective_min_lpa = max(min_lpa, min_package_lpa or 0.0)
+    ctrl = get_platform_controls()
+    aliases = ctrl.get("role_aliases") or {}
+    q_clean_low = (q or "").strip().lower()
+    effective_q = aliases.get(q_clean_low, q) if q_clean_low in aliases else q
     user_logged_in = _is_request_authenticated(request, user_id or "")
-    user_paid = is_user_paid(user_id) if (user_logged_in and user_id) else False
+    user_paid = (is_user_paid(user_id) if (user_logged_in and user_id) else False) or (not bool(ctrl.get("pro_paywall_enabled", True)))
     cf_cc = (request.headers.get("cf-ipcountry") or request.headers.get("x-country-code") or "").strip().upper()
     effective_country = (geo_country or "").strip() or _CF_COUNTRY_NAMES.get(cf_cc, "")
 
-    res = _get_or_compute_omni_feed(
-        q=q,
+    res = await asyncio.to_thread(
+        _get_or_compute_omni_feed,
+        q=effective_q,
         location=location,
         category=category,
         effective_min_lpa=effective_min_lpa,
@@ -1786,7 +2609,56 @@ async def api_omni_search(
         feed_nonce=feed_nonce,
         experience_years=experience_years
     )
+    try:
+        search_txt = (q or target_role or "").strip()
+        if offset == 0 and feed_nonce != "boot" and (search_txt or (location and location != "all") or category != "All" or match_resume):
+            c_ip, ua, v_name, v_email = _resolve_request_client_and_user(request)
+            items_list = res.get("items") or res.get("jobs") or []
+            record_funnel_event(
+                event_name="search_query",
+                client_ip=c_ip,
+                user_agent=ua,
+                user_name=v_name,
+                user_email=v_email,
+                anon_id=(request.cookies.get("almond_anon_id") or "").strip(),
+                is_admin=1 if _is_admin_browser_request(request) else 0,
+                is_test=1 if (v_email and is_dummy_email(v_email)) else 0,
+                event_props={
+                    "query": search_txt or category,
+                    "location": location,
+                    "exp": experience_years,
+                    "min_lpa": effective_min_lpa,
+                    "work_mode": work_mode,
+                    "result_count": len(items_list),
+                },
+            )
+    except Exception:
+        pass
     return JSONResponse(content={"status": "success", "result": res})
+
+
+@app.get("/api/latest-showcase")
+async def api_latest_showcase(
+    request: Request,
+    q: str = Query(""),
+    provider: str = Query("all"),
+    limit: int = Query(20),
+    offset: int = Query(0),
+    user_id: Optional[str] = Query(None)
+):
+    """Hiring.cafe-style newest-first 2-row homepage job strip endpoint supporting infinite pagination."""
+    user_logged_in = _is_request_authenticated(request, user_id or "")
+    user_paid = is_user_paid(user_id) if (user_logged_in and user_id) else False
+    res = get_latest_showcase_feed(
+        query=q,
+        provider_filter=provider,
+        limit=limit,
+        offset=offset,
+        user_is_paid=user_paid,
+        user_is_logged_in=user_logged_in
+    )
+    return JSONResponse(content={"status": "success", "result": res})
+
 
 @app.post("/api/find-jobs")
 async def find_jobs(request: Request, payload: dict = Body(...)):
@@ -1917,16 +2789,37 @@ def _resolve_ai_caller(request: Request, user_id: str = "") -> tuple:
 
 
 def _authorize_ai_tool_usage(request: Request, payload: dict, tool_type: str) -> dict:
-    """Enforce Free tier 10-per-account limit for AI Pitch & Cover Letter; Unlimited for Pro. Fresh guests can sample free."""
+    """Enforce runtime AI controls and Free tier quota; Unlimited for Pro."""
+    ctrl = get_platform_controls()
+    if tool_type == "pitch" and not ctrl.get("ai_pitch_enabled", True):
+        raise HTTPException(status_code=503, detail="AI STAR Pitch generator is temporarily disabled by an administrator.")
+    if tool_type == "cover_letter" and not ctrl.get("cover_letter_enabled", True):
+        raise HTTPException(status_code=503, detail="AI Cover Letter generator is temporarily disabled by an administrator.")
+
+    ai_limit = int(ctrl.get("free_tier_ai_limit") if ctrl.get("free_tier_ai_limit") is not None else FREE_AI_GENERATION_LIMIT)
     user_id = str(payload.get("user_id", "") or "")
     logged_in, paid, acct_key = _resolve_ai_caller(request, user_id)
+    if not ctrl.get("pro_paywall_enabled", True):
+        paid = True
+    try:
+        c_ip, ua, v_name, v_email = _resolve_request_client_and_user(request)
+        record_funnel_event(
+            event_name="feature_click",
+            client_ip=c_ip,
+            user_agent=ua,
+            user_name=v_name,
+            user_email=v_email,
+            anon_id=(request.cookies.get("almond_anon_id") or "").strip(),
+            is_admin=1 if _is_admin_browser_request(request) else 0,
+            is_test=1 if (v_email and is_dummy_email(v_email)) else 0,
+            event_props={"feature": tool_type},
+        )
+    except Exception:
+        pass
     if not logged_in:
-        client_ip = request.client.host if request.client else "guest_anon"
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            client_ip = forwarded.split(",")[0].strip()
+        client_ip = _get_client_ip(request)
         guest_key = f"guest_{client_ip}"
-        q = consume_ai_generation_quota(guest_key, tool_type, limit=FREE_AI_GENERATION_LIMIT)
+        q = consume_ai_generation_quota(guest_key, tool_type, limit=ai_limit)
         if not q.get("allowed"):
             raise HTTPException(
                 status_code=403,
@@ -1936,12 +2829,12 @@ def _authorize_ai_tool_usage(request: Request, payload: dict, tool_type: str) ->
     if paid:
         return {"is_paid": True, "quota": {"limit": None, "remaining": None, "unlimited": True}}
 
-    q = consume_ai_generation_quota(acct_key, tool_type, limit=FREE_AI_GENERATION_LIMIT)
+    q = consume_ai_generation_quota(acct_key, tool_type, limit=ai_limit)
     if not q.get("allowed"):
         label = "AI STAR Interview Pitches" if tool_type == "pitch" else "AI Tailored Cover Letters"
         raise HTTPException(
             status_code=403,
-            detail=f"You have used all {FREE_AI_GENERATION_LIMIT} free {label} on this account. Upgrade to Pro for unlimited access."
+            detail=f"You have used all {ai_limit} free {label} on this account. Upgrade to Pro for unlimited access."
         )
     return {"is_paid": False, "quota": q}
 
@@ -1986,6 +2879,8 @@ async def api_omni_linkedin_more(
     user_id: Optional[str] = Query(None)
 ):
     """Load additional unofficial LinkedIn postings for the bottom external section."""
+    if not get_platform_controls().get("show_linkedin_jobs", True):
+        return JSONResponse(content={"status": "success", "external_jobs": [], "has_more": False, "next_offset": offset})
     from core.job_engine import query_linkedin_jobs
     user_logged_in = _is_request_authenticated(request, user_id or "")
     li_query = (target_role or "").strip()
@@ -2065,14 +2960,18 @@ async def download_dossier(request: Request, payload: dict = Body(...)):
     if not jobs:
         raise HTTPException(status_code=400, detail="No jobs to export.")
 
+    ctrl = get_platform_controls()
     user_logged_in, user_paid, _ = _resolve_ai_caller(request, str(user_id or ""))
+    if not ctrl.get("pro_paywall_enabled", True) or not ctrl.get("export_pro_only", True):
+        if user_logged_in:
+            user_paid = True
     if not user_logged_in:
         raise HTTPException(status_code=401, detail="Please sign up and upgrade to Pro to export job links.")
     if not user_paid:
         raise HTTPException(status_code=403, detail="CSV Sheet, Word (.docx), and PDF exports are available exclusively on Almond Jobs Pro.")
 
     jobs = apply_vip_latest_feed_lock([dict(x) for x in jobs], user_is_paid=True, user_is_logged_in=True)
-    cand_slug = (profile.get("name") or "Candidate").replace(" ", "_")
+    cand_slug = re.sub(r"[^A-Za-z0-9_-]", "_", str(profile.get("name") or "Candidate")).strip("_")[:60] or "Candidate" 
     
     if doc_format == "docx":
         out_name = f"{cand_slug}_Almond_Job_Dossier.docx"
@@ -2134,7 +3033,7 @@ async def export_tech_dossier(payload: dict = Body(...)):
     if not profile:
         raise HTTPException(status_code=400, detail="Candidate profile is required.")
 
-    cand_slug = (profile.get("name") or "Candidate").replace(" ", "_")
+    cand_slug = re.sub(r"[^A-Za-z0-9_-]", "_", str(profile.get("name") or "Candidate")).strip("_")[:60] or "Candidate" 
     out_name = f"{cand_slug}_1Page_Tech_Dossier.pdf"
     out_path = os.path.join(UPLOAD_DIR, out_name)
     try:

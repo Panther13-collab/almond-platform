@@ -173,6 +173,25 @@ def init_db():
         except Exception:
             pass
         try:
+            cursor.execute("ALTER TABLE candidate_feedback ADD COLUMN user_name TEXT DEFAULT '';")
+        except Exception:
+            pass
+        for user_col_def in [
+            "suspended INTEGER DEFAULT 0",
+            "deleted_at REAL DEFAULT 0",
+            "force_logout_before REAL DEFAULT 0",
+            "age INTEGER DEFAULT 0",
+            "gender TEXT DEFAULT ''",
+            "location TEXT DEFAULT ''",
+            "phone TEXT DEFAULT ''",
+            "searching_for TEXT DEFAULT 'myself'",
+            "account_type TEXT DEFAULT 'individual'",
+        ]:
+            try:
+                cursor.execute(f"ALTER TABLE users ADD COLUMN {user_col_def};")
+            except Exception:
+                pass
+        try:
             cursor.execute("ALTER TABLE site_traffic ADD COLUMN is_bot INTEGER DEFAULT 0;")
         except Exception:
             pass
@@ -235,11 +254,19 @@ def init_db():
             "utm_campaign TEXT DEFAULT ''",
             "utm_content TEXT DEFAULT ''",
             "fbclid TEXT DEFAULT ''",
+            "anon_id TEXT DEFAULT ''",
+            "utm_adset TEXT DEFAULT ''",
+            "is_admin INTEGER DEFAULT 0",
+            "is_test INTEGER DEFAULT 0",
         ]:
             try:
                 cursor.execute(f"ALTER TABLE site_traffic ADD COLUMN {col_def};")
             except Exception:
                 pass
+        try:
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_traffic_anon ON site_traffic (anon_id);")
+        except Exception:
+            pass
 
         # Persistent Funnel Conversion Events (visit -> resume_upload -> signup -> checkout_start -> purchase)
         cursor.execute("""
@@ -259,9 +286,80 @@ def init_db():
                 timestamp REAL NOT NULL
             );
         """)
+        for fe_col_def in [
+            "anon_id TEXT DEFAULT ''",
+            "utm_adset TEXT DEFAULT ''",
+            "event_props TEXT DEFAULT '{}'",
+            "is_admin INTEGER DEFAULT 0",
+            "is_test INTEGER DEFAULT 0",
+        ]:
+            try:
+                cursor.execute(f"ALTER TABLE funnel_events ADD COLUMN {fe_col_def};")
+            except Exception:
+                pass
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_funnel_event_name ON funnel_events (event_name);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_funnel_utm_source ON funnel_events (utm_source);")
         cursor.execute("CREATE INDEX IF NOT EXISTS idx_funnel_timestamp ON funnel_events (timestamp);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_funnel_anon ON funnel_events (anon_id);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_funnel_email ON funnel_events (user_email);")
+
+        # Immutable Admin Audit Log
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS audit_log (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                created_at REAL NOT NULL,
+                actor TEXT DEFAULT 'admin',
+                actor_ip TEXT DEFAULT '',
+                action TEXT NOT NULL,
+                target TEXT DEFAULT '',
+                detail TEXT DEFAULT ''
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_audit_log_ts ON audit_log (created_at);")
+
+        # Materialized Per-Candidate 360 CRM Summary Table
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS candidate_summary (
+                user_id TEXT PRIMARY KEY,
+                email TEXT DEFAULT '',
+                full_name TEXT DEFAULT '',
+                anon_ids_json TEXT DEFAULT '[]',
+                location_city TEXT DEFAULT '',
+                location_country TEXT DEFAULT '',
+                location_source TEXT DEFAULT 'unknown',
+                top_searched_roles_json TEXT DEFAULT '[]',
+                preferred_locations_json TEXT DEFAULT '[]',
+                preferred_exp TEXT DEFAULT '',
+                preferred_lpa REAL DEFAULT 0,
+                work_mode TEXT DEFAULT '',
+                resume_skills_json TEXT DEFAULT '[]',
+                resume_uploaded INTEGER DEFAULT 0,
+                resume_file_name TEXT DEFAULT '',
+                search_count INTEGER DEFAULT 0,
+                job_click_count INTEGER DEFAULT 0,
+                apply_click_count INTEGER DEFAULT 0,
+                ai_tool_count INTEGER DEFAULT 0,
+                payment_stage TEXT DEFAULT 'none',
+                paywall_seen_count INTEGER DEFAULT 0,
+                checkout_start_count INTEGER DEFAULT 0,
+                checkout_abandon_count INTEGER DEFAULT 0,
+                total_spent_inr REAL DEFAULT 0,
+                lead_stage TEXT DEFAULT 'Cold',
+                manual_lead_stage TEXT DEFAULT '',
+                admin_notes TEXT DEFAULT '',
+                admin_tags_json TEXT DEFAULT '[]',
+                first_seen REAL DEFAULT 0,
+                last_seen REAL DEFAULT 0,
+                utm_source TEXT DEFAULT '',
+                utm_campaign TEXT DEFAULT '',
+                utm_adset TEXT DEFAULT '',
+                updated_at REAL DEFAULT 0
+            );
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_cand_sum_email ON candidate_summary (email);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_cand_sum_stage ON candidate_summary (lead_stage);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_cand_sum_pay ON candidate_summary (payment_stage);")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_cand_sum_last ON candidate_summary (last_seen);")
 
         # Key-Value Local Settings Fallback (synced with Supabase system_store when online)
         cursor.execute("""
@@ -799,12 +897,26 @@ def verify_session_token(token: str, email: str = "", full_name: str = "") -> di
         # Verify HMAC signature against SQLite first
         with get_db() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT id, email, full_name, is_paid, plan, paid_until, created_at FROM users WHERE id = ?", (user_id,))
+            cursor.execute(
+                """
+                SELECT id, email, full_name, is_paid, plan, paid_until, created_at,
+                       COALESCE(suspended, 0) as suspended,
+                       COALESCE(deleted_at, 0) as deleted_at,
+                       COALESCE(force_logout_before, 0) as force_logout_before
+                FROM users WHERE id = ?
+                """,
+                (user_id,)
+            )
             row = cursor.fetchone()
             if row:
                 data = f"{user_id}:{row['email']}:{timestamp}"
                 expected_sig = hmac.new(AUTH_SECRET_KEY.encode("utf-8"), data.encode("utf-8"), hashlib.sha256).hexdigest()
                 if not hmac.compare_digest(sig, expected_sig):
+                    return None
+                if int(row["suspended"] or 0) == 1 or float(row["deleted_at"] or 0) > 0:
+                    return None
+                flb = float(row["force_logout_before"] or 0)
+                if flb > 0 and float(timestamp) < flb:
                     return None
                 
                 now = time.time()
@@ -1142,8 +1254,21 @@ def login_user(email: str, password: str, device_model: str = "") -> dict:
     clean_device = (device_model or "").strip()
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id, email, password_hash, salt, full_name, is_paid, plan, paid_until, COALESCE(device_model, '') as device_model FROM users WHERE email = ?", (clean_email,))
+        cursor.execute(
+            """
+            SELECT id, email, password_hash, salt, full_name, is_paid, plan, paid_until,
+                   COALESCE(device_model, '') as device_model,
+                   COALESCE(suspended, 0) as suspended,
+                   COALESCE(deleted_at, 0) as deleted_at
+            FROM users WHERE email = ?
+            """,
+            (clean_email,)
+        )
         row = cursor.fetchone()
+        if row and int(row["suspended"] or 0) == 1:
+            return {"status": "error", "message": "This account has been suspended by an administrator."}
+        if row and float(row["deleted_at"] or 0) > 0:
+            return {"status": "error", "message": "This account has been deactivated."}
         
         if not row:
             # Ephemeral container restart fallback: check Supabase Auth cloud
@@ -1448,9 +1573,16 @@ def get_user_profile(user_id: str) -> dict:
     """Retrieve full candidate profile details by user ID with active expiration calculation."""
     if not user_id:
         return None
+    sel_sql = (
+        "SELECT id, email, full_name, is_paid, plan, paid_until, created_at, "
+        "COALESCE(age, 0) as age, COALESCE(gender, '') as gender, COALESCE(location, '') as location, "
+        "COALESCE(phone, '') as phone, COALESCE(searching_for, 'myself') as searching_for, "
+        "COALESCE(account_type, 'individual') as account_type "
+        "FROM users WHERE id = ?"
+    )
     with get_db() as conn:
         cursor = conn.cursor()
-        cursor.execute("SELECT id, email, full_name, is_paid, plan, paid_until, created_at FROM users WHERE id = ?", (user_id,))
+        cursor.execute(sel_sql, (user_id,))
         row = cursor.fetchone()
         if not row:
             clean_email = str(user_id).strip().lower() if "@" in str(user_id) else ""
@@ -1461,7 +1593,7 @@ def get_user_profile(user_id: str) -> dict:
                 u_id = meta.get("local_user_id") or supa_u.id
                 rehydrated = _rehydrate_user_row(u_id, u_email, supa_meta=meta)
                 if rehydrated:
-                    cursor.execute("SELECT id, email, full_name, is_paid, plan, paid_until, created_at FROM users WHERE id = ?", (rehydrated["user_id"],))
+                    cursor.execute(sel_sql, (rehydrated["user_id"],))
                     row = cursor.fetchone()
         if not row:
             return None
@@ -1470,7 +1602,6 @@ def get_user_profile(user_id: str) -> dict:
         paid_until = row["paid_until"] or 0
         is_paid = bool(row["is_paid"]) and (paid_until == 0 or paid_until > now)
 
-        # Check expiration
         if bool(row["is_paid"]) and paid_until > 0 and paid_until <= now:
             cursor.execute("UPDATE users SET is_paid = 0 WHERE id = ?", (user_id,))
             conn.commit()
@@ -1492,14 +1623,114 @@ def get_user_profile(user_id: str) -> dict:
             "user_id": row["id"],
             "email": row["email"],
             "full_name": row["full_name"] or row["email"].split("@")[0],
+            "age": int(row["age"] or 0),
+            "gender": row["gender"] or "",
+            "location": row["location"] or "",
+            "phone": row["phone"] or "",
+            "searching_for": row["searching_for"] or "myself",
+            "account_type": row["account_type"] or "individual",
             "is_paid": is_paid,
             "plan": row["plan"],
             "plan_tier": plan_tier,
             "paid_until": paid_until,
             "paid_until_formatted": paid_until_formatted,
             "remaining_str": remaining_str,
-            "created_at": row["created_at"]
+            "created_at": row["created_at"],
         }
+
+
+def update_user_profile_details(
+    user_id: str,
+    full_name: str = None,
+    age: int = None,
+    gender: str = None,
+    location: str = None,
+    phone: str = None,
+    searching_for: str = None,
+    account_type: str = None,
+) -> dict:
+    """Persist user intake & editable profile details to SQLite, Supabase metadata, and traffic logs."""
+    if not user_id:
+        return {}
+    updates = []
+    params = []
+    meta_updates = {}
+
+    if full_name is not None:
+        clean_name = str(full_name).strip()[:120]
+        if clean_name:
+            updates.append("full_name = ?")
+            params.append(clean_name)
+            meta_updates["full_name"] = clean_name
+    if age is not None:
+        try:
+            age_val = int(age)
+            age_val = age_val if 16 <= age_val <= 99 else 0
+        except (TypeError, ValueError):
+            age_val = 0
+        updates.append("age = ?")
+        params.append(age_val)
+        meta_updates["age"] = age_val
+    if gender is not None:
+        g_clean = str(gender).strip()[:40]
+        updates.append("gender = ?")
+        params.append(g_clean)
+        meta_updates["gender"] = g_clean
+    if location is not None:
+        loc_clean = str(location).strip()[:120]
+        updates.append("location = ?")
+        params.append(loc_clean)
+        meta_updates["location"] = loc_clean
+    if phone is not None:
+        ph_clean = str(phone).strip()[:32]
+        updates.append("phone = ?")
+        params.append(ph_clean)
+        meta_updates["phone"] = ph_clean
+    if searching_for is not None:
+        sf_clean = "someone_else" if str(searching_for).strip().lower() in ("someone_else", "someone else", "other") else "myself"
+        updates.append("searching_for = ?")
+        params.append(sf_clean)
+        meta_updates["searching_for"] = sf_clean
+    if account_type is not None:
+        at_clean = "consultancy" if str(account_type).strip().lower() in ("consultancy", "agency", "recruiter") else "individual"
+        updates.append("account_type = ?")
+        params.append(at_clean)
+        meta_updates["account_type"] = at_clean
+
+    if not updates:
+        return get_user_profile(user_id) or {}
+
+    now = time.time()
+    updates.append("updated_at = ?")
+    params.append(now)
+    params.append(user_id)
+
+    user_email = ""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(f"UPDATE users SET {', '.join(updates)} WHERE id = ?", tuple(params))
+        cursor.execute("SELECT email, full_name, location FROM users WHERE id = ?", (user_id,))
+        u_row = cursor.fetchone()
+        if u_row:
+            user_email = (u_row["email"] or "").strip().lower()
+            if u_row["full_name"]:
+                cursor.execute("UPDATE site_traffic SET user_name = ? WHERE LOWER(user_email) = ? AND COALESCE(user_name, '') != ?", (u_row["full_name"], user_email, u_row["full_name"]))
+            if u_row["location"]:
+                cursor.execute("UPDATE site_traffic SET location = ? WHERE LOWER(user_email) = ? AND (location = '' OR location IN ('IN', 'US', 'Unknown', 'Web') OR location IS NULL)", (u_row["location"], user_email))
+        conn.commit()
+
+    if supabase_admin and user_email:
+        try:
+            sp_user = _find_supabase_user(email=user_email, user_id=user_id)
+            if sp_user:
+                m = getattr(sp_user, "user_metadata", {}) or {}
+                m.update(meta_updates)
+                supabase_admin.auth.admin.update_user_by_id(sp_user.id, {"user_metadata": m})
+                _supabase_users_cache["ts"] = 0
+        except Exception as e:
+            print(f"[AUTH_DB] Supabase profile sync note: {e}")
+
+    return get_user_profile(user_id) or {}
 
 
 def is_dummy_email(email: str) -> bool:
@@ -2941,10 +3172,13 @@ def _is_private_ip(ip: str) -> bool:
         return True
     return False
 
-def _resolve_ip_location_bg(row_id: int, ip: str, visitor_hash: str = ""):
-    """Resolve geographic City, Region, Country in background thread without blocking page load."""
+def lookup_ip_geo_sync(ip: str, timeout: float = 2.0) -> str:
+    """Resolve approximate City, Region, Country from public IP synchronously using cache + Tier 1/2 providers."""
     if not ip or _is_private_ip(ip):
-        return
+        return ""
+    cached = _IP_GEO_CACHE.get(ip)
+    if cached:
+        return cached
     try:
         import urllib.request, json
         loc_str = ""
@@ -2952,7 +3186,7 @@ def _resolve_ip_location_bg(row_id: int, ip: str, visitor_hash: str = ""):
         try:
             url = f"https://freeipapi.com/api/json/{ip}"
             req = urllib.request.Request(url, headers={"User-Agent": "AlmondJobsTelemetry/1.0"})
-            with urllib.request.urlopen(req, timeout=3.0) as resp:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             city = data.get("cityName") or data.get("city")
             region = data.get("regionName") or data.get("region")
@@ -2968,7 +3202,7 @@ def _resolve_ip_location_bg(row_id: int, ip: str, visitor_hash: str = ""):
             try:
                 url = f"http://ip-api.com/json/{ip}?fields=status,countryCode,regionName,city"
                 req = urllib.request.Request(url, headers={"User-Agent": "AlmondJobsTelemetry/1.0"})
-                with urllib.request.urlopen(req, timeout=2.0) as resp:
+                with urllib.request.urlopen(req, timeout=min(timeout, 2.0)) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
                 if data.get("status") == "success":
                     parts = [p.strip() for p in [data.get("city"), data.get("regionName"), data.get("countryCode")] if p and str(p).strip()]
@@ -2979,15 +3213,54 @@ def _resolve_ip_location_bg(row_id: int, ip: str, visitor_hash: str = ""):
 
         if loc_str:
             _IP_GEO_CACHE[ip] = loc_str
-            with get_db() as conn:
-                if row_id:
-                    conn.execute("UPDATE site_traffic SET location = ? WHERE id = ?", (loc_str, row_id))
-                if visitor_hash:
-                    conn.execute(
-                        "UPDATE site_traffic SET location = ? WHERE visitor_hash = ? AND (location = '' OR location = 'IN' OR location = 'US' OR location IS NULL)",
-                        (loc_str, visitor_hash)
-                    )
-                conn.commit()
+        return loc_str
+    except Exception:
+        return ""
+
+
+def _resolve_ip_location_bg(row_id: int, ip: str, visitor_hash: str = ""):
+    """Resolve geographic City, Region, Country in background thread without blocking page load."""
+    loc_str = lookup_ip_geo_sync(ip, timeout=3.0)
+    if not loc_str:
+        return
+    try:
+        with get_db() as conn:
+            if row_id:
+                conn.execute("UPDATE site_traffic SET location = ? WHERE id = ?", (loc_str, row_id))
+            if visitor_hash:
+                conn.execute(
+                    "UPDATE site_traffic SET location = ? WHERE visitor_hash = ? AND (location = '' OR location = 'IN' OR location = 'US' OR location IS NULL)",
+                    (loc_str, visitor_hash)
+                )
+            conn.commit()
+    except Exception:
+        pass
+
+
+def backfill_visitor_consent_context(visitor_hash: str = "", anon_id: str = "", location: str = "", user_name: str = "", user_email: str = ""):
+    """Update recent site_traffic rows once visitor grants cookie consent with resolved geo/profile."""
+    if not (visitor_hash or anon_id):
+        return
+    try:
+        with get_db() as conn:
+            where_clause = "anon_id = ?" if anon_id else "visitor_hash = ?"
+            key_val = anon_id or visitor_hash
+            if location and location.lower() not in ("unknown", "web", ""):
+                conn.execute(
+                    f"UPDATE site_traffic SET location = ? WHERE {where_clause} AND (location = '' OR location IN ('IN', 'US', 'Unknown', 'Web') OR location IS NULL)",
+                    (location[:120], key_val),
+                )
+            if user_name:
+                conn.execute(
+                    f"UPDATE site_traffic SET user_name = ? WHERE {where_clause} AND COALESCE(user_name, '') = ''",
+                    (user_name[:120], key_val),
+                )
+            if user_email:
+                conn.execute(
+                    f"UPDATE site_traffic SET user_email = ? WHERE {where_clause} AND COALESCE(user_email, '') = ''",
+                    (user_email[:160], key_val),
+                )
+            conn.commit()
     except Exception:
         pass
 
@@ -3031,7 +3304,11 @@ def record_page_visit(
     utm_medium: str = "",
     utm_campaign: str = "",
     utm_content: str = "",
-    fbclid: str = ""
+    fbclid: str = "",
+    anon_id: str = "",
+    utm_adset: str = "",
+    is_admin: int = 0,
+    is_test: int = 0
 ) -> bool:
     """
     Record an anonymous, privacy-compliant page visit in SQLite.
@@ -3080,6 +3357,12 @@ def record_page_visit(
         clean_utm_medium = (utm_medium or "").strip().lower()[:80]
         clean_utm_campaign = (utm_campaign or "").strip()[:120]
         clean_utm_content = (utm_content or "").strip()[:120]
+        clean_utm_adset = (utm_adset or "").strip()[:120]
+        clean_anon_id = (anon_id or "").strip()[:80]
+        ua_low = (user_agent or "").lower()
+        is_headless_ua = any(m in ua_low for m in ("headlesschrome", "playwright", "python-urllib", "python-requests", "httpx", "aiohttp", "curl/"))
+        flag_admin = 1 if int(is_admin or 0) else 0
+        flag_test = 1 if (int(is_test or 0) or is_headless_ua or (clean_uemail and is_dummy_email(clean_uemail))) else 0
 
         row_id = None
         with get_db() as conn:
@@ -3089,14 +3372,16 @@ def record_page_visit(
                 INSERT INTO site_traffic (
                     date, path, visitor_hash, device, device_model, device_brand, is_bot,
                     referrer, location, user_name, user_email,
-                    utm_source, utm_medium, utm_campaign, utm_content, fbclid, timestamp
+                    utm_source, utm_medium, utm_campaign, utm_content, fbclid,
+                    anon_id, utm_adset, is_admin, is_test, timestamp
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     date_str, clean_path, visitor_hash, device_type, final_model, brand_name, is_bot,
                     clean_ref, clean_loc, clean_uname, clean_uemail,
-                    clean_utm_source, clean_utm_medium, clean_utm_campaign, clean_utm_content, clean_fbclid, now
+                    clean_utm_source, clean_utm_medium, clean_utm_campaign, clean_utm_content, clean_fbclid,
+                    clean_anon_id, clean_utm_adset, flag_admin, flag_test, now
                 )
             )
             row_id = cursor.lastrowid
@@ -3528,11 +3813,25 @@ def purge_dummy_candidates_admin() -> dict:
                 deleted_grants = len(bad_grants)
 
             # Remove dummy funnel_events
-            cursor.execute("SELECT id, user_email FROM funnel_events WHERE COALESCE(user_email, '') != '';")
-            bad_fe = [r["id"] for r in cursor.fetchall() if is_dummy_email(r["user_email"])]
+            cursor.execute("SELECT id, user_email FROM funnel_events WHERE COALESCE(user_email, '') != '' OR COALESCE(is_test, 0) = 1;")
+            bad_fe = [r["id"] for r in cursor.fetchall() if not r["user_email"] or is_dummy_email(r["user_email"])]
             if bad_fe:
                 f_ph = ",".join("?" for _ in bad_fe)
                 cursor.execute(f"DELETE FROM funnel_events WHERE id IN ({f_ph});", bad_fe)
+
+            # Remove headless/test site_traffic & synthetic feedback & orphaned candidate_summary
+            cursor.execute("DELETE FROM site_traffic WHERE COALESCE(is_test, 0) = 1;")
+            cursor.execute("DELETE FROM candidate_summary WHERE user_id NOT IN (SELECT id FROM users);")
+            cursor.execute("SELECT id, user_email, message FROM candidate_feedback;")
+            bad_fb = []
+            for r in cursor.fetchall():
+                em_fb = (r["user_email"] or "").strip().lower()
+                msg_fb = (r["message"] or "").strip()
+                if (em_fb and is_dummy_email(em_fb)) or "Greenhouse link expired on Job #482" in msg_fb or "E2E automated check" in msg_fb or not em_fb:
+                    bad_fb.append(r["id"])
+            if bad_fb:
+                fb_ph = ",".join("?" for _ in bad_fb)
+                cursor.execute(f"DELETE FROM candidate_feedback WHERE id IN ({fb_ph});", bad_fb)
 
             conn.commit()
 
@@ -3565,17 +3864,17 @@ def get_analytics_summary() -> dict:
     with get_db() as conn:
         cursor = conn.cursor()
 
-        # 1. Verified Real Candidate Metrics (WHERE is_bot = 0)
-        cursor.execute("SELECT COUNT(*) FROM site_traffic WHERE is_bot = 0;")
+        # 1. Verified Real Candidate Metrics (WHERE is_bot = 0 AND is_admin = 0 AND is_test = 0)
+        cursor.execute("SELECT COUNT(*) FROM site_traffic WHERE is_bot = 0 AND COALESCE(is_admin, 0) = 0 AND COALESCE(is_test, 0) = 0;")
         verified_total_pageviews = cursor.fetchone()[0] or 0
 
-        cursor.execute("SELECT COUNT(*) FROM site_traffic WHERE is_bot = 0 AND date = ?;", (today_str,))
+        cursor.execute("SELECT COUNT(*) FROM site_traffic WHERE is_bot = 0 AND COALESCE(is_admin, 0) = 0 AND COALESCE(is_test, 0) = 0 AND date = ?;", (today_str,))
         verified_today_pageviews = cursor.fetchone()[0] or 0
 
-        cursor.execute("SELECT COUNT(DISTINCT visitor_hash) FROM site_traffic WHERE is_bot = 0;")
+        cursor.execute("SELECT COUNT(DISTINCT visitor_hash) FROM site_traffic WHERE is_bot = 0 AND COALESCE(is_admin, 0) = 0 AND COALESCE(is_test, 0) = 0;")
         verified_unique_visitors = cursor.fetchone()[0] or 0
 
-        cursor.execute("SELECT COUNT(DISTINCT visitor_hash) FROM site_traffic WHERE is_bot = 0 AND date = ?;", (today_str,))
+        cursor.execute("SELECT COUNT(DISTINCT visitor_hash) FROM site_traffic WHERE is_bot = 0 AND COALESCE(is_admin, 0) = 0 AND COALESCE(is_test, 0) = 0 AND date = ?;", (today_str,))
         verified_today_uniques = cursor.fetchone()[0] or 0
 
         # Verified Device Breakdown
@@ -3639,7 +3938,8 @@ def get_analytics_summary() -> dict:
         cursor.execute("""
             SELECT date, COUNT(*) as pageviews, COUNT(DISTINCT visitor_hash) as uniques
             FROM site_traffic
-            WHERE is_bot = 0 AND path NOT LIKE '/admin%' AND path NOT LIKE '/api/admin%'
+            WHERE is_bot = 0 AND COALESCE(is_admin, 0) = 0 AND COALESCE(is_test, 0) = 0
+              AND path NOT LIKE '/admin%' AND path NOT LIKE '/api/admin%'
             GROUP BY date
             ORDER BY date DESC
             LIMIT 14;
@@ -3654,7 +3954,8 @@ def get_analytics_summary() -> dict:
                        visitor_hash,
                        COALESCE(user_email, '') as user_email,
                        COALESCE(amount_inr, 0) as amount_inr
-                FROM funnel_events;
+                FROM funnel_events
+                WHERE COALESCE(is_admin, 0) = 0 AND COALESCE(is_test, 0) = 0;
             """)
             seen_day_visitors = {}
             for fr in cursor.fetchall():
@@ -3801,7 +4102,9 @@ def get_all_users_admin() -> list:
         # 2. Fetch from local SQLite cache
         cursor.execute("""
             SELECT id, email, full_name, plan, is_paid, paid_until, created_at, auth_provider,
-                   COALESCE(device_model, '') as device_model
+                   COALESCE(device_model, '') as device_model,
+                   COALESCE(suspended, 0) as suspended,
+                   COALESCE(deleted_at, 0) as deleted_at
             FROM users
             ORDER BY created_at DESC;
         """)
@@ -3843,6 +4146,8 @@ def get_all_users_admin() -> list:
                 "is_new": is_new,
                 "auth_provider": r["auth_provider"] or ("google" if "google" in email_key else "email"),
                 "device_model": r["device_model"] or "",
+                "suspended": bool(int(r["suspended"] or 0)),
+                "deleted_at": float(r["deleted_at"] or 0),
                 "created_at": created_ts,
                 "created_at_str": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(created_ts))
             }
@@ -4028,37 +4333,73 @@ def get_all_users_admin() -> list:
     return candidates
 
 
+def _load_recovery_offers_map() -> dict:
+    offers = {}
+    try:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT value FROM kv_settings WHERE key = 'recovery_offers' LIMIT 1;")
+            row = cursor.fetchone()
+            if row and row["value"]:
+                parsed = json.loads(row["value"])
+                if isinstance(parsed, dict):
+                    offers.update(parsed)
+    except Exception:
+        pass
+    if not offers:
+        cloud_offers = _get_system_store().get("recovery_offers", {}) or {}
+        if isinstance(cloud_offers, dict):
+            offers.update(cloud_offers)
+    return offers
+
+
+def _save_recovery_offers_map(offers: dict):
+    try:
+        with get_db() as conn:
+            conn.execute(
+                "INSERT INTO kv_settings (key, value) VALUES ('recovery_offers', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+                (json.dumps(offers),),
+            )
+            conn.commit()
+    except Exception as e:
+        print(f"[RECOVERY_OFFER] SQLite save note: {e}")
+    _update_system_store({"recovery_offers": offers})
+
+
 def set_recovery_offer(
     email: str,
     headline: str,
     message: str,
-    discount_badge: str = "Limited Last Offer"
+    discount_badge: str = "Admin Reminder",
+    force_show: bool = True,
+    cta_text: str = ""
 ) -> dict:
-    """Persist an active targeted last-offer popup for a logged-in candidate who exited before paying."""
+    """Persist an active targeted reminder or offer popup for a candidate on next open (SQLite + Supabase)."""
     clean_email = (email or "").strip().lower()
     if not clean_email or "@" not in clean_email:
         return {"status": "error", "message": "Invalid email address."}
-    store = _get_system_store()
-    offers = dict(store.get("recovery_offers", {}) or {})
+    offers = _load_recovery_offers_map()
     offers[clean_email] = {
         "email": clean_email,
-        "headline": (headline or "Limited-Time Career Pass Offer").strip()[:140],
-        "message": (message or "Complete your Almond Jobs Pro upgrade today with a special founder rate before this offer closes.").strip()[:400],
-        "discount_badge": (discount_badge or "Last Offer").strip()[:60],
+        "headline": (headline or "Limited-Time Career Pass Offer").strip()[:160],
+        "message": (message or "Complete your Almond Jobs Pro upgrade today to unlock direct corporate career portals.").strip()[:600],
+        "discount_badge": (discount_badge or "Account Notification").strip()[:60],
+        "cta_text": (cta_text or "").strip()[:40],
+        "force_show": bool(force_show),
         "active": True,
         "sent_at": time.time(),
         "sent_at_str": time.strftime("%Y-%m-%d %H:%M", time.localtime()),
     }
-    _update_system_store({"recovery_offers": offers})
+    _save_recovery_offers_map(offers)
     return {"status": "success", "offer": offers[clean_email]}
 
 
 def get_recovery_offer(email: str) -> dict | None:
-    """Return active targeted recovery popup offer for a candidate email, if any."""
+    """Return active targeted recovery / reminder popup for a candidate email, if any."""
     clean_email = (email or "").strip().lower()
     if not clean_email:
         return None
-    offers = _get_system_store().get("recovery_offers", {}) or {}
+    offers = _load_recovery_offers_map()
     offer = offers.get(clean_email)
     if isinstance(offer, dict) and offer.get("active"):
         return offer
@@ -4066,15 +4407,14 @@ def get_recovery_offer(email: str) -> dict | None:
 
 
 def dismiss_recovery_offer(email: str) -> bool:
-    """Mark a candidate's targeted recovery offer as dismissed."""
+    """Mark a candidate's targeted recovery/reminder popup as dismissed."""
     clean_email = (email or "").strip().lower()
     if not clean_email:
         return False
-    store = _get_system_store()
-    offers = dict(store.get("recovery_offers", {}) or {})
+    offers = _load_recovery_offers_map()
     if clean_email in offers and isinstance(offers[clean_email], dict):
         offers[clean_email]["active"] = False
-        _update_system_store({"recovery_offers": offers})
+        _save_recovery_offers_map(offers)
         return True
     return False
 
@@ -4083,16 +4423,17 @@ def dismiss_recovery_offer(email: str) -> bool:
 # DYNAMIC PRICING & FESTIVAL OFFER CONTROLLERS
 # =========================================================================
 
-def get_dynamic_pricing() -> dict:
+def get_dynamic_pricing(include_inactive: bool = False) -> dict:
     """
-    Retrieve active pricing tiers from SQLite pricing_config table with fallback to Config.VIP_TIERS.
+    Retrieve pricing tiers from SQLite pricing_config table with fallback to Config.VIP_TIERS.
     Returns clean dictionary keyed by tier_id ('1m', '3m', '6m').
     """
     tiers = {}
     try:
         with get_db() as conn:
             cursor = conn.cursor()
-            cursor.execute('''
+            where_clause = "" if include_inactive else "WHERE is_active = 1"
+            cursor.execute(f'''
                 SELECT tier_id, plan_code, name, duration_days,
                        inr_price, inr_original,
                        usd_price, usd_original,
@@ -4101,7 +4442,7 @@ def get_dynamic_pricing() -> dict:
                        discount_pct, discount_label, badge_text,
                        is_active, updated_at
                 FROM pricing_config
-                WHERE is_active = 1
+                {where_clause}
                 ORDER BY duration_days ASC;
             ''')
             rows = cursor.fetchall()
@@ -4123,6 +4464,7 @@ def get_dynamic_pricing() -> dict:
                     "discount_pct": row["discount_pct"],
                     "discount_label": row["discount_label"] or "",
                     "badge_text": row["badge_text"] or "",
+                    "is_active": bool(int(row["is_active"] if row["is_active"] is not None else 1)),
                     "INR": row["inr_price"],
                     "USD": float(row["usd_price"]),
                     "EUR": float(row["eur_price"]),
@@ -4194,6 +4536,7 @@ def update_tier_pricing(tier_id: str, data: dict) -> dict:
         discount_label = str(data.get("discount_label", existing["discount_label"]) or "")
         badge_text = str(data.get("badge_text", existing["badge_text"]) or "")
         name = str(data.get("name", existing["name"]) or existing["name"])
+        is_active = 1 if bool(data.get("is_active", existing["is_active"])) else 0
 
         cursor.execute('''
             UPDATE pricing_config
@@ -4209,6 +4552,7 @@ def update_tier_pricing(tier_id: str, data: dict) -> dict:
                 discount_pct = ?,
                 discount_label = ?,
                 badge_text = ?,
+                is_active = ?,
                 updated_at = ?
             WHERE tier_id = ?;
         ''', (
@@ -4218,12 +4562,12 @@ def update_tier_pricing(tier_id: str, data: dict) -> dict:
             eur_price, eur_original,
             gbp_price, gbp_original,
             discount_pct, discount_label, badge_text,
-            now_ts, tier_id
+            is_active, now_ts, tier_id
         ))
         conn.commit()
         print(f"[AUTH_DB] Successfully updated pricing config for tier '{tier_id}' at {now_ts}.")
 
-    return get_dynamic_pricing()
+    return get_dynamic_pricing(include_inactive=True)
 
 # ==============================================================================
 # CANDIDATE IN-APP FEEDBACK & REVENUE GATEWAY ANALYTICS
@@ -4232,19 +4576,21 @@ def update_tier_pricing(tier_id: str, data: dict) -> dict:
 def save_candidate_feedback(
     user_id: str = "",
     user_email: str = "",
+    user_name: str = "",
     category: str = "feature_suggestion",
     rating: int = 5,
     message: str = "",
     hired_company: str = "",
     page_url: str = ""
 ) -> dict:
-    """Save candidate feedback, review, bug report, or hired celebration to local DB and Supabase store."""
+    """Save candidate feedback, review, bug report, or hired celebration with mandatory identity."""
     now = time.time()
     clean_cat = (category or "feature_suggestion").strip().lower()
     clean_msg = (message or "").strip()
     clean_hired = (hired_company or "").strip()
     clean_url = (page_url or "").strip()
     clean_email = (user_email or "").strip().lower()
+    clean_name = (user_name or "").strip()[:120]
     clean_uid = (user_id or "guest").strip()
 
     feedback_id = None
@@ -4253,14 +4599,14 @@ def save_candidate_feedback(
             cursor = conn.cursor()
             cursor.execute(
                 """
-                INSERT INTO candidate_feedback (user_id, user_email, category, rating, message, hired_company, page_url, created_at, status)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
+                INSERT INTO candidate_feedback (user_id, user_email, user_name, category, rating, message, hired_company, page_url, created_at, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')
                 """,
-                (clean_uid, clean_email, clean_cat, int(rating or 5), clean_msg, clean_hired, clean_url, now)
+                (clean_uid, clean_email, clean_name, clean_cat, int(rating or 5), clean_msg, clean_hired, clean_url, now)
             )
             feedback_id = cursor.lastrowid
             conn.commit()
-            print(f"[AUTH_DB] Recorded candidate feedback #{feedback_id} [{clean_cat}] from '{clean_email or clean_uid}'.")
+            print(f"[AUTH_DB] Recorded candidate feedback #{feedback_id} [{clean_cat}] from '{clean_name} <{clean_email}>'.")
     except Exception as e:
         print(f"[AUTH_DB] Error writing feedback to SQLite: {e}")
 
@@ -4272,6 +4618,7 @@ def save_candidate_feedback(
             "id": feedback_id or int(now),
             "user_id": clean_uid,
             "user_email": clean_email,
+            "user_name": clean_name,
             "category": clean_cat,
             "rating": int(rating or 5),
             "message": clean_msg,
@@ -4293,8 +4640,8 @@ def save_candidate_feedback(
         "message": "Thank you for helping us improve Almond Jobs! Our team reads every submission."
     }
 
-def get_all_candidate_feedback(category_filter: str = None, status_filter: str = None) -> list:
-    """Retrieve all candidate feedback submissions for Admin inbox."""
+def get_all_candidate_feedback(category_filter: str = None, status_filter: str = None, include_test: bool = False) -> list:
+    """Retrieve genuine candidate feedback submissions for Admin inbox."""
     results = []
     try:
         with get_db() as conn:
@@ -4315,6 +4662,11 @@ def get_all_candidate_feedback(category_filter: str = None, status_filter: str =
             rows = cursor.fetchall()
             for r in rows:
                 item = dict(r)
+                em_fb = (item.get("user_email") or "").strip().lower()
+                msg_fb = item.get("message") or ""
+                if not include_test:
+                    if (em_fb and is_dummy_email(em_fb)) or "Greenhouse link expired on Job #482" in msg_fb or "E2E automated check" in msg_fb:
+                        continue
                 ts = item.get("created_at") or time.time()
                 try:
                     item["created_at_str"] = datetime.datetime.fromtimestamp(ts, tz=datetime.timezone.utc).strftime("%b %d, %Y %H:%M UTC")
@@ -4330,15 +4682,24 @@ def get_all_candidate_feedback(category_filter: str = None, status_filter: str =
     return results
 
 def reply_to_candidate_feedback(feedback_id: int, admin_reply_text: str) -> dict:
-    """Save admin/founder reply to candidate feedback item."""
+    """Save admin/founder reply to candidate feedback item and return contact info for direct email."""
     clean_reply = (admin_reply_text or "").strip()
     if not clean_reply:
         return {"status": "error", "message": "Reply message cannot be empty."}
 
     now = time.time()
+    user_email = ""
+    user_name = ""
+    original_message = ""
     try:
         with get_db() as conn:
             cursor = conn.cursor()
+            cursor.execute("SELECT user_email, COALESCE(user_name, '') as user_name, message FROM candidate_feedback WHERE id = ? LIMIT 1;", (feedback_id,))
+            fb_row = cursor.fetchone()
+            if fb_row:
+                user_email = (fb_row["user_email"] or "").strip().lower()
+                user_name = (fb_row["user_name"] or "").strip()
+                original_message = (fb_row["message"] or "").strip()
             cursor.execute(
                 """
                 UPDATE candidate_feedback 
@@ -4359,12 +4720,24 @@ def reply_to_candidate_feedback(feedback_id: int, admin_reply_text: str) -> dict
                 item["admin_reply"] = clean_reply
                 item["admin_replied_at"] = now
                 item["status"] = "resolved"
+                if not user_email and item.get("user_email"):
+                    user_email = str(item["user_email"]).strip().lower()
+                if not user_name and item.get("user_name"):
+                    user_name = str(item["user_name"]).strip()
+                if not original_message and item.get("message"):
+                    original_message = str(item["message"]).strip()
                 break
         _update_system_store({"feedback": fb_list[:150]})
     except Exception as e:
         print(f"[AUTH_DB] Note syncing reply to Supabase: {e}")
 
-    return {"status": "success", "message": "Reply saved successfully."}
+    return {
+        "status": "success",
+        "message": "Reply saved successfully.",
+        "user_email": user_email,
+        "user_name": user_name or (user_email.split("@")[0] if user_email else "Candidate"),
+        "original_message": original_message,
+    }
 
 def get_revenue_analytics() -> dict:
     """Aggregate daily revenue trends, product breakdown (VIP vs Coffee), and verified transaction ledger."""
@@ -4463,9 +4836,11 @@ def get_revenue_analytics() -> dict:
 
 _VALID_FUNNEL_EVENTS = {
     # High-level conversion milestones
-    "pageview", "resume_upload", "signup", "checkout_start", "purchase",
+    "pageview", "login", "reminder_shown", "resume_upload", "signup", "signup_started", "checkout_start", "checkout_abandon", "purchase",
     # Interaction & Clickstream events
-    "filter_chip_click", "job_card_click", "sample_link_click", "search_query",
+    "filter_chip_click", "job_card_click", "job_apply_click", "sample_link_click", "search_query",
+    "feature_click", "paywall_seen", "site_banner_click", "results_viewed",
+    "onboarding_open", "onboarding_step", "onboarding_complete", "onboarding_dismissed",
     "resume_pick_start", "resume_file_selected", "resume_upload_error", "resume_upload_success",
     "auth_modal_open", "auth_modal_close",
     "vip_modal_open", "vip_modal_close",
@@ -4539,7 +4914,12 @@ def record_funnel_event(
     user_name: str = "",
     user_email: str = "",
     amount_inr: float = 0.0,
-    meta: dict = None
+    meta: dict = None,
+    anon_id: str = "",
+    utm_adset: str = "",
+    event_props: dict = None,
+    is_admin: int = 0,
+    is_test: int = 0
 ) -> bool:
     """Record a candidate conversion milestone with full UTM & Meta click attribution."""
     ev = (event_name or "").strip().lower()
@@ -4559,7 +4939,13 @@ def record_funnel_event(
             amt = max(0.0, float(amount_inr or 0.0))
         except (TypeError, ValueError):
             amt = 0.0
-        meta_str = json.dumps(meta)[:500] if isinstance(meta, dict) else ""
+        meta_str = json.dumps(meta)[:800] if isinstance(meta, dict) else ""
+        props_obj = event_props if isinstance(event_props, dict) else (meta if isinstance(meta, dict) else {})
+        props_str = json.dumps(props_obj)[:1500]
+        clean_anon = (anon_id or "").strip()[:80]
+        clean_adset = (utm_adset or "").strip()[:120]
+        flag_admin = 1 if int(is_admin or 0) else 0
+        flag_test = 1 if (int(is_test or 0) or (clean_email and is_dummy_email(clean_email))) else 0
 
         with get_db() as conn:
             cursor = conn.cursor()
@@ -4567,16 +4953,35 @@ def record_funnel_event(
                 """
                 INSERT INTO funnel_events (
                     visitor_hash, event_name, utm_source, utm_medium, utm_campaign, utm_content,
-                    fbclid, user_name, user_email, amount_inr, meta_json, timestamp
+                    fbclid, user_name, user_email, amount_inr, meta_json,
+                    anon_id, utm_adset, event_props, is_admin, is_test, timestamp
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     visitor_hash, ev, clean_src, clean_med, clean_camp, clean_cont,
-                    clean_fbclid, clean_name, clean_email, amt, meta_str, now
+                    clean_fbclid, clean_name, clean_email, amt, meta_str,
+                    clean_anon, clean_adset, props_str, flag_admin, flag_test, now
                 )
             )
             conn.commit()
+        if not flag_admin and not flag_test:
+            try:
+                from core.crm_analytics import touch_candidate_summary_event
+                touch_candidate_summary_event(
+                    event_name=ev,
+                    anon_id=clean_anon,
+                    user_email=clean_email,
+                    user_name=clean_name,
+                    utm_source=clean_src,
+                    utm_campaign=clean_camp,
+                    utm_adset=clean_adset,
+                    props=props_obj,
+                    amount_inr=amt,
+                    ts=now
+                )
+            except Exception:
+                pass
         return True
     except Exception as e:
         print(f"[FUNNEL_TRACKER] Event record note: {e}")
@@ -4630,7 +5035,8 @@ def get_ad_funnel_summary() -> dict:
                     COALESCE(utm_campaign, '') as camp_key,
                     COUNT(DISTINCT visitor_hash) as uniques
                 FROM site_traffic
-                WHERE is_bot = 0 AND path NOT LIKE '/admin%' AND path NOT LIKE '/api/admin%'
+                WHERE is_bot = 0 AND COALESCE(is_admin, 0) = 0 AND COALESCE(is_test, 0) = 0
+                  AND path NOT LIKE '/admin%' AND path NOT LIKE '/api/admin%'
                 GROUP BY src_key, camp_key;
             """)
             for r in cursor.fetchall():
@@ -5319,11 +5725,32 @@ def delete_user_account(user_id: str, email: str = "") -> dict:
                 cursor.execute("DELETE FROM ai_usage_quotas WHERE LOWER(account_key) = ?", (uid.lower(),))
             conn.commit()
 
-        if supabase_admin and uid:
-            try:
-                supabase_admin.auth.admin.delete_user(uid)
-            except Exception as sb_err:
-                print(f"[AUTH_DB] Supabase user delete note: {sb_err}")
+        if supabase_admin:
+            deleted_sp = False
+            if uid:
+                try:
+                    supabase_admin.auth.admin.delete_user(uid)
+                    deleted_sp = True
+                except Exception:
+                    pass
+            if clean_email:
+                try:
+                    sp_u = _find_supabase_user(email=clean_email)
+                    if sp_u and getattr(sp_u, "id", None):
+                        supabase_admin.auth.admin.delete_user(sp_u.id)
+                        deleted_sp = True
+                except Exception as sb_err:
+                    if not deleted_sp:
+                        print(f"[AUTH_DB] Supabase user delete note: {sb_err}")
+                try:
+                    store = _get_system_store(force=True)
+                    grants = dict(store.get("vip_grants", {}) or {})
+                    if clean_email in grants:
+                        del grants[clean_email]
+                        _update_system_store({"vip_grants": grants})
+                except Exception:
+                    pass
+            _supabase_users_cache["ts"] = 0
 
         print(f"[AUTH_DB] Erased account data for user={uid} email={clean_email} (GDPR self-delete).")
         return {"status": "success", "message": "Your account and associated personal data have been deleted."}

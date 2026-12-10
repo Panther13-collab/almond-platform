@@ -1,17 +1,198 @@
-// Capture Meta Ads / Social UTM & fbclid Attribution on Initial Landing
+// Privacy Choices & Default-Enabled Cookie Telemetry (Respects /privacy-choices & GPC Opt-Out)
+window.almondGetCookieConsent = function() {
+    try {
+        const gpc = Boolean(navigator.globalPrivacyControl);
+        const manual = /(?:^|; )almond_pref_override=manual(?:;|$)/i.test(document.cookie || "");
+        if (gpc && !manual) return "opted_out";
+        const m = document.cookie.match(/(?:^|; )almond_cookie_consent=([^;]+)/);
+        const val = m && m[1] ? decodeURIComponent(m[1]).toLowerCase() : "";
+        return val || "default_enabled";
+    } catch (_) {
+        return "default_enabled";
+    }
+};
+
+window.almondCanUseAnalytics = function() {
+    const c = window.almondGetCookieConsent();
+    if (["declined", "essential", "opted_out"].includes(c)) return false;
+    return !/(?:^|; )almond_pref_analytics=false(?:;|$)/i.test(document.cookie || "");
+};
+
+window.almondCanUseAdvertising = function() {
+    const c = window.almondGetCookieConsent();
+    if (["declined", "essential", "opted_out"].includes(c)) return false;
+    return !/(?:^|; )almond_pref_advertising=false(?:;|$)/i.test(document.cookie || "");
+};
+
+function _almondSetFirstPartyCookie(name, value, maxAgeDays = 180) {
+    try {
+        const sec = window.location.protocol === "https:" ? "; Secure" : "";
+        document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAgeDays * 86400}; path=/; SameSite=Lax${sec}`;
+    } catch (_) {}
+}
+
+function _almondDeleteCookie(name) {
+    try {
+        document.cookie = `${name}=; max-age=0; path=/; SameSite=Lax`;
+    } catch (_) {}
+}
+
+window._almondCollectJobInterest = function(override = {}) {
+    try {
+        let existing = {};
+        try {
+            const raw = document.cookie.match(/(?:^|; )almond_job_interest=([^;]+)/);
+            if (raw && raw[1]) existing = JSON.parse(decodeURIComponent(raw[1])) || {};
+        } catch (_) {}
+
+        let prof = {};
+        try {
+            prof = JSON.parse(localStorage.getItem("almond_candidate_profile") || "{}") || {};
+        } catch (_) {}
+
+        const sp = new URLSearchParams(window.location.search || "");
+        const roleInput = document.getElementById("omniSearchInput")?.value?.trim() || "";
+        const locSelect = document.getElementById("omniLocationFilter")?.value?.trim() || "";
+        const role = String(override.role || roleInput || sp.get("q") || prof.target_role || prof.current_role || existing.preferred_role || "").trim().slice(0, 80);
+        const loc = String(override.location || (locSelect && locSelect !== "all" ? locSelect : "") || sp.get("loc") || (Array.isArray(prof.locations) ? prof.locations[0] : "") || existing.preferred_location || "").trim().slice(0, 60);
+        const interested = Boolean(role || (loc && loc.toLowerCase() !== "all") || prof.name || override.interested_in_jobs || window.location.pathname.startsWith("/jobs"));
+
+        return {
+            interested_in_jobs: interested,
+            preferred_role: role,
+            preferred_location: loc,
+            has_profile_name: Boolean(prof.name || localStorage.getItem("almond_user_name")),
+        };
+    } catch (_) {
+        return { interested_in_jobs: false, preferred_role: "", preferred_location: "", has_profile_name: false };
+    }
+};
+
+window._almondExtractBrowserSignals = function(overrideInterest = {}) {
+    let savedUtm = {};
+    try {
+        savedUtm = JSON.parse(sessionStorage.getItem("almond_ad_attribution") || "{}") || {};
+    } catch (_) {}
+    let profName = localStorage.getItem("almond_user_name") || "";
+    if (!profName) {
+        try {
+            const p = JSON.parse(localStorage.getItem("almond_candidate_profile") || "{}") || {};
+            if (p && p.name) profName = p.name;
+        } catch (_) {}
+    }
+    return {
+        timezone: (Intl && Intl.DateTimeFormat) ? (Intl.DateTimeFormat().resolvedOptions().timeZone || "") : "",
+        language: navigator.language || (Array.isArray(navigator.languages) ? navigator.languages[0] : "") || "",
+        screen: `${window.innerWidth || 0}x${window.innerHeight || 0}`,
+        referrer: document.referrer || "",
+        utm_source: savedUtm.utm_source || "",
+        utm_medium: savedUtm.utm_medium || "",
+        utm_campaign: savedUtm.utm_campaign || "",
+        utm_adset: savedUtm.utm_adset || "",
+        utm_content: savedUtm.utm_content || "",
+        fbclid: savedUtm.fbclid || "",
+        user_name: profName,
+        user_email: localStorage.getItem("almond_user_email") || "",
+        job_interest: window._almondCollectJobInterest(overrideInterest),
+    };
+};
+
+window.almondSyncInterestCookie = function(override = {}) {
+    if (!window.almondCanUseAdvertising()) return;
+    const ji = window._almondCollectJobInterest(override);
+    if (ji.interested_in_jobs || ji.preferred_role || ji.preferred_location) {
+        _almondSetFirstPartyCookie("almond_job_interest", JSON.stringify(ji), 180);
+    }
+};
+
+window.almondOpenCookieSettings = function() {
+    window.location.href = "/privacy-choices";
+};
+
+window.almondSetCookieConsent = async function(choice) {
+    const clean = ["default_enabled", "accepted", "essential", "declined", "opted_out"].includes(choice) ? choice : "default_enabled";
+    const isActive = ["default_enabled", "accepted"].includes(clean);
+    _almondSetFirstPartyCookie("almond_cookie_consent", clean, 180);
+    _almondSetFirstPartyCookie("almond_pref_analytics", isActive ? "true" : "false", 180);
+    _almondSetFirstPartyCookie("almond_pref_advertising", isActive ? "true" : "false", 180);
+    _almondSetFirstPartyCookie("almond_pref_override", "manual", 180);
+
+    if (isActive) {
+        window._almondGetAnonId();
+        window._almondInitMarketingTags?.();
+        window.almondSyncInterestCookie();
+    } else {
+        _almondDeleteCookie("almond_anon_id");
+        _almondDeleteCookie("almond_geo_location");
+        _almondDeleteCookie("almond_job_interest");
+        try { localStorage.removeItem("almond_anon_id"); } catch (_) {}
+    }
+
+    try {
+        const sigs = window._almondExtractBrowserSignals();
+        const res = await fetch("/api/telemetry/consent-context", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                consent_status: clean,
+                analytics_enabled: isActive,
+                advertising_enabled: isActive,
+                anon_id: window._almondGetAnonId ? window._almondGetAnonId() : "",
+                ...sigs,
+            }),
+        });
+        if (res.ok && isActive) {
+            const data = await res.json();
+            if (data?.geo?.label) {
+                _almondSetFirstPartyCookie("almond_geo_location", data.geo.label, 180);
+            }
+        }
+    } catch (_) {}
+};
+
+// Capture First-Party Anon ID + Meta Ads / Social UTM & fbclid Attribution on Initial Landing
+window._almondGetAnonId = function() {
+    try {
+        const allowPersist = window.almondCanUseAnalytics ? window.almondCanUseAnalytics() : true;
+        const m = document.cookie.match(/(?:^|; )almond_anon_id=([^;]+)/);
+        if (m && m[1]) return decodeURIComponent(m[1]);
+        const ss = sessionStorage.getItem("almond_session_anon_id");
+        const ls = localStorage.getItem("almond_anon_id");
+        const existing = ls || ss;
+        if (existing) {
+            if (allowPersist) {
+                _almondSetFirstPartyCookie("almond_anon_id", existing, 365);
+            }
+            return existing;
+        }
+        const nid = "anon_" + (crypto.randomUUID ? crypto.randomUUID().replace(/-/g, "").slice(0, 20) : (Math.random().toString(36).slice(2) + Date.now().toString(36)));
+        sessionStorage.setItem("almond_session_anon_id", nid);
+        if (allowPersist) {
+            localStorage.setItem("almond_anon_id", nid);
+            _almondSetFirstPartyCookie("almond_anon_id", nid, 365);
+        }
+        return nid;
+    } catch (_) {
+        return "";
+    }
+};
+
 (function initAdAttributionTracker() {
     try {
+        window._almondGetAnonId();
         const sp = new URLSearchParams(window.location.search || "");
         const utmSource = (sp.get("utm_source") || "").trim();
         const utmMedium = (sp.get("utm_medium") || "").trim();
         const utmCampaign = (sp.get("utm_campaign") || "").trim();
+        const utmAdset = (sp.get("utm_adset") || sp.get("adset_name") || "").trim();
         const utmContent = (sp.get("utm_content") || "").trim();
         const fbclid = (sp.get("fbclid") || "").trim();
-        if (utmSource || utmCampaign || fbclid) {
+        if (utmSource || utmCampaign || utmAdset || fbclid) {
             sessionStorage.setItem("almond_ad_attribution", JSON.stringify({
                 utm_source: utmSource || (fbclid ? "meta" : ""),
                 utm_medium: utmMedium,
                 utm_campaign: utmCampaign,
+                utm_adset: utmAdset,
                 utm_content: utmContent,
                 fbclid: fbclid
             }));
@@ -108,11 +289,32 @@ window.almondTrackFunnel = function(eventName, extras = {}) {
         const cityHint = (Intl && Intl.DateTimeFormat) ? (Intl.DateTimeFormat().resolvedOptions().timeZone || "") : "";
         const dwellSec = Math.round((Date.now() - _almondSessionStart) / 1000);
 
+        const consentStatus = window.almondGetCookieConsent ? window.almondGetCookieConsent() : "default_enabled";
+        const canTrackInterest = window.almondCanUseAdvertising ? window.almondCanUseAdvertising() : true;
+        if (canTrackInterest && typeof window.almondSyncInterestCookie === "function") {
+            window.almondSyncInterestCookie({
+                role: extras.meta?.query || extras.meta?.role || "",
+                location: extras.meta?.location || (Array.isArray(extras.meta?.locations) ? extras.meta.locations[0] : ""),
+                interested_in_jobs: ["search_query", "onboarding_open", "onboarding_complete", "job_apply_click", "resume_upload", "resume_upload_success"].includes(eventName)
+            });
+        }
+        const jobInterest = (canTrackInterest && typeof window._almondCollectJobInterest === "function")
+            ? window._almondCollectJobInterest({
+                role: extras.meta?.query || extras.meta?.role || "",
+                location: extras.meta?.location || (Array.isArray(extras.meta?.locations) ? extras.meta.locations[0] : "")
+            })
+            : {};
+
         const payload = {
             event_name: eventName,
+            anon_id: window._almondGetAnonId ? window._almondGetAnonId() : "",
+            consent_status: consentStatus || "default_enabled",
+            language: navigator.language || "",
+            job_interest: jobInterest,
             utm_source: saved.utm_source || "",
             utm_medium: saved.utm_medium || "",
             utm_campaign: saved.utm_campaign || "",
+            utm_adset: saved.utm_adset || "",
             utm_content: saved.utm_content || "",
             fbclid: saved.fbclid || "",
             user_name: extras.user_name || localStorage.getItem("almond_user_name") || "",
@@ -133,7 +335,7 @@ window.almondTrackFunnel = function(eventName, extras = {}) {
             body: JSON.stringify(payload)
         }).catch(() => {});
 
-        if (typeof window.fbq === "function") {
+        if (window.almondCanUseAdvertising?.() && typeof window.fbq === "function") {
             const fbMap = {
                 results_viewed: ["ViewContent", { content_name: (extras.meta && extras.meta.query) || "Direct Job Results", content_type: "job_listing" }],
                 resume_upload: ["Lead", { content_name: "Resume Upload" }],
@@ -155,7 +357,7 @@ window.almondTrackFunnel = function(eventName, extras = {}) {
                 window.fbq("trackCustom", customSpec[0], customSpec[1]);
             }
         }
-        if (typeof window.gtag === "function") {
+        if (window.almondCanUseAnalytics?.() && typeof window.gtag === "function") {
             window.gtag("event", eventName, {
                 utm_source: payload.utm_source,
                 utm_campaign: payload.utm_campaign,
@@ -167,6 +369,82 @@ window.almondTrackFunnel = function(eventName, extras = {}) {
 
 // Delegated Interaction Listeners for Real-Time Clickstream & Drop-Off Diagnostics
 document.addEventListener("DOMContentLoaded", async () => {
+    // Default-enabled first-party browser context sync (unless visitor opted out via /privacy-choices or GPC)
+    try {
+        if (!window.location.pathname.startsWith("/admin") && window.almondCanUseAnalytics?.() && !sessionStorage.getItem("almond_default_ctx_synced")) {
+            sessionStorage.setItem("almond_default_ctx_synced", "1");
+            const curState = window.almondGetCookieConsent();
+            if (curState === "default_enabled" || curState === "accepted") {
+                const sigs = window._almondExtractBrowserSignals();
+                fetch("/api/telemetry/consent-context", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        consent_status: curState,
+                        analytics_enabled: true,
+                        advertising_enabled: window.almondCanUseAdvertising(),
+                        anon_id: window._almondGetAnonId ? window._almondGetAnonId() : "",
+                        ...sigs,
+                    }),
+                }).then(r => r.ok ? r.json() : null).then(data => {
+                    if (data?.geo?.label) _almondSetFirstPartyCookie("almond_geo_location", data.geo.label, 180);
+                    window.almondSyncInterestCookie?.();
+                }).catch(() => {});
+            }
+        }
+    } catch (_) {}
+
+    // Apply Admin Runtime Platform Controls (Banner, Maintenance Gate, AI Toggles)
+    try {
+        const ctrl = window.__ALMOND_CONTROLS__ || {};
+        if (ctrl.maintenance_mode && !window.location.pathname.startsWith("/admin")) {
+            const gate = document.createElement("div");
+            gate.id = "almondMaintenanceGate";
+            gate.className = "fixed inset-0 z-[99999] bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-6 text-center";
+            gate.innerHTML = `<div class="max-w-md rounded-2xl bg-slate-900 border border-slate-700 p-8 shadow-2xl"><div class="text-xs font-bold uppercase tracking-widest text-amber-400 mb-2">Scheduled Maintenance</div><h2 class="text-2xl font-black text-white mb-3">Almond Jobs Is Upgrading Feeds</h2><p class="text-sm text-slate-300 leading-relaxed">We are performing a brief system refresh across direct corporate ATS portals. Please check back in a few minutes.</p></div>`;
+            document.body.appendChild(gate);
+        } else if (ctrl.banner_enabled && ctrl.banner_text) {
+            const tones = {
+                promo: "bg-gradient-to-r from-amber-500/20 via-orange-500/20 to-amber-500/20 border-b border-amber-400/40 text-amber-950",
+                info: "bg-sky-50 border-b border-sky-200 text-sky-950",
+                warning: "bg-rose-50 border-b border-rose-200 text-rose-950"
+            };
+            const bar = document.createElement("div");
+            bar.id = "almondControlBanner";
+            bar.className = `w-full px-4 py-2 text-center text-xs sm:text-sm font-bold flex items-center justify-center gap-3 ${tones[ctrl.banner_type] || tones.promo}`;
+            const txtSpan = document.createElement("span");
+            txtSpan.textContent = ctrl.banner_text;
+            bar.appendChild(txtSpan);
+            if (ctrl.banner_cta_text && ctrl.banner_cta_url) {
+                const a = document.createElement("a");
+                a.href = ctrl.banner_cta_url;
+                a.textContent = ctrl.banner_cta_text;
+                a.className = "px-2.5 py-0.5 rounded-full bg-slate-900 text-white text-xs font-extrabold hover:opacity-90";
+                a.onclick = () => { if (typeof window.almondTrackFunnel === "function") window.almondTrackFunnel("site_banner_click", { meta: { cta: ctrl.banner_cta_text } }); };
+                bar.appendChild(a);
+            }
+            document.body.prepend(bar);
+        }
+    } catch (_) {}
+
+    // Capture initial pageview telemetry with browser timezone (city_hint) & saved profile identity
+    try {
+        if (!window.location.pathname.startsWith("/admin") && typeof window.almondTrackFunnel === "function") {
+            let profName = localStorage.getItem("almond_user_name") || "";
+            if (!profName) {
+                try {
+                    const p = JSON.parse(localStorage.getItem("almond_candidate_profile") || "{}");
+                    if (p && p.name) profName = p.name;
+                } catch (_) {}
+            }
+            window.almondTrackFunnel("pageview", {
+                user_name: profName,
+                user_email: localStorage.getItem("almond_user_email") || "",
+                meta: { path: window.location.pathname }
+            });
+        }
+    } catch (_) {}
+
     // Check if user just completed Google OAuth or signup with pending upgrade action
     const pendingPostAuth = sessionStorage.getItem("almond_post_auth_action");
     if (pendingPostAuth === "upgrade" && isUserLoggedIn() && !isUserPaid()) {
@@ -179,10 +457,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     document.addEventListener("click", (e) => {
         try {
             // Direct portal link / sample link click
-            const directLink = e.target.closest("a[data-direct-link], a.direct-portal-link, a[href*='careers'], a[href*='greenhouse'], a[href*='lever'], a[href*='workday']");
+            const directLink = e.target.closest("a[data-direct-link], a.direct-portal-link, a[href*='careers'], a[href*='greenhouse'], a[href*='lever'], a[href*='workday'], a[href*='ashby'], a[href*='smartrecruiters']");
             if (directLink) {
-                const company = directLink.getAttribute("data-company") || directLink.closest("[data-job-id]")?.getAttribute("data-company") || "Company";
-                window.almondTrackFunnel("sample_link_click", { meta: { company: company, url: directLink.href } });
+                const card = directLink.closest("[data-job-id]");
+                const company = directLink.getAttribute("data-company") || card?.getAttribute("data-company") || "Company";
+                const role = directLink.getAttribute("data-role") || card?.getAttribute("data-role") || "";
+                window.almondTrackFunnel("job_apply_click", { meta: { company: company, role: role, url: directLink.href } });
                 return;
             }
 
@@ -238,7 +518,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const closeVip = e.target.closest("#closeVipPassModal, button[onclick*='closeVipPassModal']");
             if (closeVip) {
-                window.almondTrackFunnel("vip_modal_close", { meta: { stage: "abandoned_before_payment" } });
+                window.almondTrackFunnel("checkout_abandon", { meta: { stage: "abandoned_before_payment" } });
                 return;
             }
         } catch (_) {}
@@ -357,7 +637,7 @@ window.renderCuratedLocationList = function(filterQuery = "") {
     });
 
     if (filtered.length === 0) {
-        listEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-400 font-semibold">No countries matching "${filterQuery}"</div>`;
+        listEl.innerHTML = `<div class="p-3 text-center text-xs text-slate-400 font-semibold">No countries matching "${window.escapeClean(filterQuery)}"</div>`;
         return;
     }
 
@@ -4424,9 +4704,9 @@ function initLivePostingsCounter() {
 
             deltaEl.className = delta > 0 
 
-                ? "ml-1.5 text-[10px] font-mono text-emerald-400 opacity-100 transition-opacity duration-300 font-bold"
+                ? "inline-flex text-[10px] font-mono text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-full font-bold transition-opacity duration-300"
 
-                : "ml-1.5 text-[10px] font-mono text-amber-400 opacity-100 transition-opacity duration-300 font-bold";
+                : "inline-flex text-[10px] font-mono text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded-full font-bold transition-opacity duration-300";
 
             // Fade delta badge out after 1.8 seconds
 
@@ -4862,8 +5142,8 @@ window.detectAndApplyUserCurrency = function(forceCurr = null) {
         const vipBtn = document.getElementById("vipCurrBtn_" + c);
         if (vipBtn) {
             vipBtn.className = (c === curr)
-                ? "vip-curr-tab px-2.5 py-1 rounded-lg bg-white text-slate-950 font-bold cursor-pointer"
-                : "vip-curr-tab px-2.5 py-1 rounded-lg text-zinc-300 hover:text-white cursor-pointer";
+                ? "vip-curr-tab px-2.5 py-1 rounded-lg bg-[#c45627] text-white font-bold cursor-pointer shadow-2xs"
+                : "vip-curr-tab px-2.5 py-1 rounded-lg text-[#4a3529] hover:text-[#22140d] hover:bg-white/70 cursor-pointer";
         }
         const upBtn = document.getElementById("vipUpCurrBtn_" + c);
         if (upBtn) {
@@ -5026,14 +5306,33 @@ window.updateVipPurchaseCardsUI = function() {
         const pill = pills[k];
         if (!pill) return;
         const base = k === "1m"
-            ? "pro-tier-pill px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition"
-            : "pro-tier-pill px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer transition flex items-center gap-1.5";
+            ? "pro-tier-pill px-3.5 py-2 rounded-lg text-xs cursor-pointer transition"
+            : "pro-tier-pill px-3.5 py-2 rounded-lg text-xs cursor-pointer transition flex items-center gap-1.5";
+        const badge = pill.querySelector("[id^='vipPillBadge_']");
         if (k === selTierKey) {
-            pill.className = `${base} bg-white text-slate-950 shadow-xs`;
+            pill.className = `${base} bg-[#c45627] text-white font-bold shadow-xs`;
+            if (badge) {
+                badge.className = "text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#fff7f0] text-[#9c3e18]";
+                badge.textContent = k === "6m" ? "Save 35% • Best Value" : "SAVE 30% • Popular";
+            }
         } else {
-            pill.className = `${base} text-zinc-400 hover:text-white`;
+            pill.className = `${base} text-[#4a3529] hover:text-[#22140d] font-semibold`;
+            if (badge) {
+                badge.className = "text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-[#dcfce7] text-[#15803d]";
+                badge.textContent = k === "6m" ? "SAVE 35%" : "SAVE 30%";
+            }
         }
     });
+
+    const freePriceZero = document.getElementById("freeTierPriceZero");
+    if (freePriceZero) freePriceZero.textContent = `${sym}0`;
+
+    const floatingBadge = document.getElementById("proTierFloatingBadge");
+    if (floatingBadge) {
+        if (selMonths === 1) floatingBadge.textContent = "FLEXIBLE 30-DAY PASS";
+        else if (selMonths === 3) floatingBadge.textContent = "POPULAR • SAVE 30%";
+        else floatingBadge.textContent = "BEST VALUE • SAVE 35%";
+    }
 
     const proPriceDisplay = document.getElementById("proCheckoutPriceDisplay");
     if (proPriceDisplay) proPriceDisplay.textContent = `${sym}${selPerMonth}`;
@@ -5067,7 +5366,7 @@ window.updateVipPurchaseCardsUI = function() {
     if (proSavingsNote) {
         if (selMonths === 1) {
             proSavingsNote.textContent = "Flexible 30-day direct portal pass";
-            proSavingsNote.className = "text-[11px] text-zinc-400 font-medium mt-0.5";
+            proSavingsNote.className = "text-[11px] text-[#6b564b] font-medium mt-0.5";
         } else {
             const fullMonthlySum = Number(p1) * selMonths;
             const savingsRaw = Math.max(0, fullMonthlySum - Number(selPrice));
@@ -5076,7 +5375,7 @@ window.updateVipPurchaseCardsUI = function() {
             proSavingsNote.textContent = savingsRaw > 0
                 ? `Save ${sym}${savingsDisp} (${pctLabel} off vs monthly)`
                 : `Save ${pctLabel} vs monthly plan`;
-            proSavingsNote.className = "text-[11px] text-emerald-400 font-medium mt-0.5";
+            proSavingsNote.className = "text-[11px] text-[#15803d] font-bold mt-0.5";
         }
     }
 
@@ -5245,6 +5544,14 @@ window.closeUpgradeModal = function() {
 
 window.executeVipPassCheckout = function() {
     const selTierKey = window.selectedVipPurchaseTierKey || "3m";
+    if (typeof isUserLoggedIn === "function" && !isUserLoggedIn()) {
+        sessionStorage.setItem("almond_pending_checkout_tier", selTierKey);
+        if (typeof window.closeVipPassModal === "function") window.closeVipPassModal();
+        if (typeof window.openAuthModal === "function") {
+            window.openAuthModal("signup", "vip_upgrade", "upgrade_checkout");
+        }
+        return;
+    }
     const curr = window.selectedVipCurrency || "INR";
     const tiers = window.VIP_DYNAMIC_TIERS || {};
     const tierData = tiers[selTierKey] || {};
@@ -5386,6 +5693,14 @@ window.updateVipUpgradeLabels = function() {
 
 window.executeVipUpgradeCheckout = function() {
     const tierKey = window.selectedVipUpgradeTierKey || "3m";
+    if (typeof isUserLoggedIn === "function" && !isUserLoggedIn()) {
+        sessionStorage.setItem("almond_pending_checkout_tier", tierKey);
+        if (typeof window.closeVipPassModal === "function") window.closeVipPassModal();
+        if (typeof window.openAuthModal === "function") {
+            window.openAuthModal("signup", "vip_upgrade", "upgrade_checkout");
+        }
+        return;
+    }
     const curr = window.selectedVipUpgradeCurrency || "INR";
     const tiers = window.VIP_DYNAMIC_TIERS || {};
     const tierData = tiers[tierKey] || {};
@@ -5448,12 +5763,12 @@ window.openVipPassModal = function() {
         if (activeBanner) activeBanner.classList.remove("hidden");
         if (headerBadge) {
             headerBadge.textContent = "Active Pro Member ✓";
-            headerBadge.className = "text-[10px] font-bold text-emerald-300 bg-emerald-500/15 px-2.5 py-0.5 rounded-full border border-emerald-500/30";
+            headerBadge.className = "text-[10px] font-bold text-emerald-200 bg-emerald-900/70 px-2.5 py-0.5 rounded-full border border-emerald-400/40";
         }
         if (freePlanBtn) freePlanBtn.textContent = "Free Plan";
         if (proTierBadge) {
             proTierBadge.textContent = "Active Pro Plan";
-            proTierBadge.className = "text-[10px] font-semibold text-emerald-200 bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 rounded-md";
+            proTierBadge.className = "text-[10px] font-bold text-[#166534] bg-[#dcfce7] border border-[#86efac] px-2.5 py-0.5 rounded-full";
         }
         if (proBtnPrefix) proBtnPrefix.textContent = "Extend Pro — ";
         if (proBottomBtnLabel) proBottomBtnLabel.textContent = "Extend Pro Coverage";
@@ -5501,12 +5816,12 @@ window.openVipPassModal = function() {
         if (activeBanner) activeBanner.classList.add("hidden");
         if (headerBadge) {
             headerBadge.textContent = "Direct Company Feeds";
-            headerBadge.className = "text-[10px] font-semibold text-zinc-300 bg-white/8 px-2 py-0.5 rounded-full border border-white/10";
+            headerBadge.className = "text-[10px] font-bold text-white bg-[#c45627] px-2.5 py-0.5 rounded-full border border-[#e17b4d]/50";
         }
         if (freePlanBtn) freePlanBtn.textContent = "Current Plan";
         if (proTierBadge) {
             proTierBadge.textContent = "Full Early Access";
-            proTierBadge.className = "text-[10px] font-semibold text-violet-200 bg-violet-500/20 border border-violet-400/30 px-2 py-0.5 rounded-md";
+            proTierBadge.className = "text-[10px] font-bold text-[#9a4621] bg-[#fdf3e7] border border-[#f2d6b6] px-2.5 py-0.5 rounded-full";
         }
         if (proBtnPrefix) proBtnPrefix.textContent = "Start Pro now — ";
         if (proBottomBtnLabel) proBottomBtnLabel.textContent = "Start Pro now";
@@ -5569,6 +5884,8 @@ window.switchAuthTab = function(tab) {
     if (window.cancelOtpVerification) window.cancelOtpVerification();
 
     const confirmPassField = document.getElementById("signupConfirmPasswordField");
+    const humanConfirmBox = document.getElementById("signupHumanConfirmBox");
+    const humanConfirmChk = document.getElementById("authHumanConfirmCheckbox");
     const passInput = document.getElementById("authPasswordInput");
     if (tab === 'signup') {
         if (passInput) passInput.setAttribute("autocomplete", "new-password");
@@ -5576,8 +5893,10 @@ window.switchAuthTab = function(tab) {
         if (tabSignup) tabSignup.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all bg-white text-slate-950 shadow-xs cursor-pointer";
         if (nameField) nameField.classList.add("hidden");
         if (confirmPassField) confirmPassField.classList.remove("hidden");
+        if (humanConfirmBox) humanConfirmBox.classList.remove("hidden");
         const confirmPassInput = document.getElementById("authConfirmPasswordInput");
         if (confirmPassInput) confirmPassInput.required = true;
+        if (humanConfirmChk) humanConfirmChk.checked = false;
         if (submitBtnText) submitBtnText.textContent = "Create Free Account";
         if (toggleHint) toggleHint.innerHTML = `Already have an account? <button type="button" onclick="switchAuthTab('login')" class="text-violet-700 font-bold hover:underline cursor-pointer">Log in with Email</button>`;
     } else {
@@ -5586,6 +5905,7 @@ window.switchAuthTab = function(tab) {
         if (tabSignup) tabSignup.className = "flex-1 py-2 text-xs font-bold rounded-lg transition-all text-slate-600 hover:text-slate-950 cursor-pointer";
         if (nameField) nameField.classList.add("hidden");
         if (confirmPassField) confirmPassField.classList.add("hidden");
+        if (humanConfirmBox) humanConfirmBox.classList.add("hidden");
         const confirmPassInput = document.getElementById("authConfirmPasswordInput");
         if (confirmPassInput) confirmPassInput.required = false;
         if (submitBtnText) submitBtnText.textContent = "Log In to Almond Jobs";
@@ -5676,12 +5996,71 @@ window.refreshUnlockedFeedsAfterAuth = function() {
     } catch (_) {}
 };
 
-window.renderDirectApplyActionHtml = function({ isAuthLocked, isVipLocked, safeUrl, externalLabel = "Apply Direct ↗", compact = false }) {
+window._getAppliedJobsMap = function() {
+    try {
+        const raw = localStorage.getItem("almond_applied_jobs_v1");
+        return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+        return {};
+    }
+};
+
+window.isJobAppliedDirect = function(jobId) {
+    if (!jobId) return false;
+    const map = window._getAppliedJobsMap();
+    return Boolean(map && map[String(jobId)]);
+};
+
+window.markJobAppliedDirect = function(jobId, anchorEl) {
+    if (!jobId) return;
+    try {
+        const map = window._getAppliedJobsMap();
+        map[String(jobId)] = Date.now();
+        localStorage.setItem("almond_applied_jobs_v1", JSON.stringify(map));
+    } catch (_) {}
+    if (anchorEl) {
+        anchorEl.classList.remove("bg-[#0d9488]", "hover:bg-[#0f766e]", "bg-[#d93829]", "hover:bg-[#b82b1d]");
+        anchorEl.classList.add("bg-emerald-700", "hover:bg-emerald-600");
+        const txtSpan = anchorEl.querySelector("span");
+        if (txtSpan) txtSpan.textContent = "Applied ✓";
+        const card = anchorEl.closest(".almond-job-card");
+        if (card) {
+            const slot = card.querySelector(".omni-applied-pill-slot");
+            if (slot && !slot.querySelector(".omni-applied-badge")) {
+                const badge = document.createElement("span");
+                badge.className = "omni-applied-badge inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200";
+                badge.textContent = "Applied ✓";
+                slot.appendChild(badge);
+            }
+        }
+    }
+};
+
+window.computeCardMatchedSkills = function(job, activeSkills) {
+    if (!Array.isArray(activeSkills) || activeSkills.length === 0) return [];
+    const jobSkillsArr = Array.isArray(job.skills) ? job.skills : (Array.isArray(job.tags) ? job.tags : []);
+    const haystack = (jobSkillsArr.join(" ") + " " + (job.role || job.title || "") + " " + (job.description || "")).toLowerCase();
+    const matched = [];
+    for (const rawSk of activeSkills) {
+        const cleanSk = String(rawSk || "").trim();
+        if (!cleanSk || cleanSk.length < 2) continue;
+        const lowerSk = cleanSk.toLowerCase();
+        const escaped = lowerSk.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const re = new RegExp(`(^|[^a-z0-9+#.])${escaped}([^a-z0-9+#.]|$)`, "i");
+        if (re.test(haystack) || jobSkillsArr.some(js => String(js).toLowerCase() === lowerSk)) {
+            if (!matched.includes(cleanSk)) matched.push(cleanSk);
+        }
+        if (matched.length >= 3) break;
+    }
+    return matched;
+};
+
+window.renderDirectApplyActionHtml = function({ isAuthLocked, isVipLocked, safeUrl, externalLabel = "Apply Direct ↗", compact = false, jobId = "" }) {
     if (isAuthLocked) {
         const pad = compact ? "px-3.5 py-2" : "w-full sm:w-auto px-4 py-2.5";
         return `
             <div class="flex flex-col items-end gap-1">
-                <button type="button" onclick="openSignupToUnlockLinksModal()" class="${pad} rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                <button type="button" onclick="openSignupToUnlockLinksModal()" class="${pad} rounded-xl bg-[#be4215] hover:bg-[#a6360e] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                     <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                     <span>Sign Up Free to View Link</span>
                 </button>
@@ -5691,15 +6070,19 @@ window.renderDirectApplyActionHtml = function({ isAuthLocked, isVipLocked, safeU
     if (isVipLocked) {
         const pad = compact ? "px-4 py-2" : "w-full sm:w-auto px-5 py-2.5";
         return `<div class="flex flex-col items-stretch sm:items-end gap-1">
-            <button type="button" onclick="openUpgradeModal()" class="${pad} rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+            <button type="button" onclick="openUpgradeModal()" class="${pad} rounded-xl bg-[#be4215] hover:bg-[#a6360e] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                 <i data-lucide="crown" class="w-3.5 h-3.5"></i>
                 <span>Unlock with Pro</span>
             </button>
         </div>`;
     }
+    const isApplied = jobId ? window.isJobAppliedDirect(jobId) : false;
     const pad = compact ? "px-4 py-2" : "w-full sm:w-auto px-5 py-2.5";
-    return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="omni-apply-btn ${pad} rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
-        <span>${externalLabel}</span>
+    const bgCls = isApplied ? "bg-emerald-700 hover:bg-emerald-600" : "bg-[#be4215] hover:bg-[#a6360e]";
+    const labelTxt = isApplied ? "Applied ✓" : externalLabel;
+    const escapedId = window.escapeClean(String(jobId || ""));
+    return `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" onclick="window.markJobAppliedDirect('${escapedId}', this)" class="omni-apply-btn ${pad} rounded-xl ${bgCls} text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+        <span>${labelTxt}</span>
         <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
     </a>`;
 };
@@ -5714,10 +6097,12 @@ window.openProfileModal = function(contextReason = "") {
     const contextNotice = document.getElementById("authContextNotice");
     const contextText = document.getElementById("authContextNoticeText");
     if (contextNotice) {
-        if (contextReason === "save_job" || contextReason === "download_cover_letter") {
+        if (contextReason === "save_job" || contextReason === "download_cover_letter" || contextReason === "vip_upgrade" || contextReason === "upgrade_checkout") {
             if (contextText) {
                 if (contextReason === "download_cover_letter") {
                     contextText.textContent = "Sign in or create a free account to download cover letters.";
+                } else if (contextReason === "vip_upgrade" || contextReason === "upgrade_checkout") {
+                    contextText.textContent = "Sign in or create your free account first so your Almond Jobs Pro plan links directly to your email before payment.";
                 } else {
                     contextText.textContent = "Sign in or create a free account to save jobs to your tracker.";
                 }
@@ -5825,6 +6210,9 @@ window.openProfileModal = function(contextReason = "") {
         if (locCount) {
             locCount.textContent = (selectedLocations && selectedLocations.length > 0) ? `${selectedLocations.length} Selected` : "Worldwide Remote";
         }
+        if (typeof window._almondSyncProfileDetailsUI === "function") {
+            window._almondSyncProfileDetailsUI();
+        }
     } else {
         if (authFormView) authFormView.classList.remove("hidden");
         if (authProfileView) authProfileView.classList.add("hidden");
@@ -5896,7 +6284,164 @@ window.startResendOtpTimer = function(durationSecs = 120) {
     }, 1000);
 };
 
-window.handleWelcomeDone = function() {
+window._almondSyncProfileDetailsUI = function(profileObj = null) {
+    try {
+        const p = profileObj || {};
+        const name = p.full_name || localStorage.getItem("almond_user_name") || "-";
+        const age = p.age !== undefined ? p.age : (Number(localStorage.getItem("almond_user_age") || 0) || 0);
+        const gender = p.gender !== undefined ? p.gender : (localStorage.getItem("almond_user_gender") || "");
+        let loc = p.location !== undefined ? p.location : (localStorage.getItem("almond_user_location") || "");
+        if (!loc) {
+            try {
+                const gm = document.cookie.match(/(?:^|; )almond_geo_location=([^;]+)/);
+                if (gm && gm[1]) loc = decodeURIComponent(gm[1]);
+            } catch (_) {}
+        }
+        const phone = p.phone !== undefined ? p.phone : (localStorage.getItem("almond_user_phone") || "");
+        const searchingFor = p.searching_for || localStorage.getItem("almond_user_searching_for") || "myself";
+        const accountType = p.account_type || localStorage.getItem("almond_user_account_type") || "individual";
+
+        const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+
+        setTxt("profDispName", name || "-");
+        setTxt("profDispAgeGender", `${age > 0 ? age : "-"} · ${gender || "Not specified"}`);
+        setTxt("profDispLocation", loc || "Unspecified");
+        setTxt("profDispPhone", phone || "Not added");
+        setTxt("profDispIntent", `${accountType === "consultancy" ? "Consultancy / Agency" : "Individual"} · ${searchingFor === "someone_else" ? "For Someone Else" : "For Myself"}`);
+
+        setVal("editProfName", name === "-" ? "" : name);
+        setVal("editProfAge", age > 0 ? String(age) : "");
+        setVal("editProfGender", gender || "");
+        setVal("editProfLocation", loc || "");
+        setVal("editProfPhone", phone || "");
+        setVal("editProfSearchingFor", searchingFor);
+        setVal("editProfAccountType", accountType);
+
+        setVal("welcomeFullNameInput", name === "-" ? "" : name);
+        setVal("welcomeAgeInput", age > 0 ? String(age) : "");
+        setVal("welcomeGenderSelect", gender || "");
+        setVal("welcomeLocationInput", loc || "");
+        setVal("welcomePhoneInput", phone || "");
+        setVal("welcomeSearchingForSelect", searchingFor);
+        setVal("welcomeAccountTypeSelect", accountType);
+    } catch (_) {}
+};
+
+window.toggleProfileEditMode = function(forceState = null) {
+    const readView = document.getElementById("profileDetailsReadView");
+    const editForm = document.getElementById("profileDetailsEditForm");
+    const btn = document.getElementById("toggleEditProfileBtn");
+    const toast = document.getElementById("editProfSaveToast");
+    if (toast) toast.classList.add("hidden");
+    if (!readView || !editForm) return;
+    const showEdit = forceState !== null ? Boolean(forceState) : editForm.classList.contains("hidden");
+    if (showEdit) {
+        window._almondSyncProfileDetailsUI();
+        readView.classList.add("hidden");
+        editForm.classList.remove("hidden");
+        if (btn) btn.textContent = "Close Editor";
+    } else {
+        editForm.classList.add("hidden");
+        readView.classList.remove("hidden");
+        if (btn) btn.textContent = "Edit Details";
+    }
+};
+
+window.saveCandidateProfileDetails = async function() {
+    const token = localStorage.getItem("almond_session_token") || localStorage.getItem("almond_auth_token") || "";
+    const btn = document.getElementById("saveProfDetailsBtn");
+    const toast = document.getElementById("editProfSaveToast");
+    const payload = {
+        token,
+        full_name: (document.getElementById("editProfName")?.value || "").trim(),
+        age: Number(document.getElementById("editProfAge")?.value || 0) || 0,
+        gender: document.getElementById("editProfGender")?.value || "",
+        location: (document.getElementById("editProfLocation")?.value || "").trim(),
+        phone: (document.getElementById("editProfPhone")?.value || "").trim(),
+        searching_for: document.getElementById("editProfSearchingFor")?.value || "myself",
+        account_type: document.getElementById("editProfAccountType")?.value || "individual",
+    };
+    if (btn) { btn.disabled = true; btn.textContent = "Saving..."; }
+    try {
+        const res = await fetch("/api/auth/profile", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.status === "error") throw new Error(data.detail || "Could not update profile.");
+        const p = data.profile || payload;
+        if (p.full_name) localStorage.setItem("almond_user_name", p.full_name);
+        localStorage.setItem("almond_user_age", String(p.age || 0));
+        localStorage.setItem("almond_user_gender", p.gender || "");
+        localStorage.setItem("almond_user_location", p.location || "");
+        localStorage.setItem("almond_user_phone", p.phone || "");
+        localStorage.setItem("almond_user_searching_for", p.searching_for || "myself");
+        localStorage.setItem("almond_user_account_type", p.account_type || "individual");
+        window._almondSyncProfileDetailsUI(p);
+        window.updateTopProfileBar();
+        const modalTitle = document.getElementById("modalTitleText");
+        if (modalTitle && p.full_name) modalTitle.textContent = p.full_name;
+        window.toggleProfileEditMode(false);
+    } catch (e) {
+        if (toast) {
+            toast.textContent = e.message || "Update failed.";
+            toast.className = "text-[11px] font-bold text-rose-600";
+            toast.classList.remove("hidden");
+        }
+    } finally {
+        if (btn) { btn.disabled = false; btn.textContent = "Save Profile Changes"; }
+    }
+};
+
+window.handleWelcomeDone = async function() {
+    const enterBtn = document.getElementById("welcomeEnterPlatformBtn");
+    const token = localStorage.getItem("almond_session_token") || localStorage.getItem("almond_auth_token") || "";
+    const fullName = (document.getElementById("welcomeFullNameInput")?.value || "").trim();
+    const age = Number(document.getElementById("welcomeAgeInput")?.value || 0) || 0;
+    const gender = document.getElementById("welcomeGenderSelect")?.value || "";
+    const location = (document.getElementById("welcomeLocationInput")?.value || "").trim();
+    const phone = (document.getElementById("welcomePhoneInput")?.value || "").trim();
+    const searchingFor = document.getElementById("welcomeSearchingForSelect")?.value || "myself";
+    const accountType = document.getElementById("welcomeAccountTypeSelect")?.value || "individual";
+
+    if (token && (fullName || location || age > 0 || gender || phone)) {
+        if (enterBtn) { enterBtn.disabled = true; enterBtn.textContent = "Saving your profile..."; }
+        try {
+            const res = await fetch("/api/auth/profile", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    token,
+                    full_name: fullName,
+                    age,
+                    gender,
+                    location,
+                    phone,
+                    searching_for: searchingFor,
+                    account_type: accountType,
+                }),
+            });
+            if (res.ok) {
+                const d = await res.json();
+                const p = d.profile || {};
+                if (p.full_name) localStorage.setItem("almond_user_name", p.full_name);
+                localStorage.setItem("almond_user_age", String(p.age || age || 0));
+                localStorage.setItem("almond_user_gender", p.gender || gender || "");
+                localStorage.setItem("almond_user_location", p.location || location || "");
+                localStorage.setItem("almond_user_phone", p.phone || phone || "");
+                localStorage.setItem("almond_user_searching_for", p.searching_for || searchingFor);
+                localStorage.setItem("almond_user_account_type", p.account_type || accountType);
+                window._almondSyncProfileDetailsUI(p);
+            }
+        } catch (_) {}
+        if (enterBtn) {
+            enterBtn.disabled = false;
+            enterBtn.innerHTML = `<span>Enter Platform &amp; Explore</span><i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>`;
+        }
+    }
+
     const authWelcomeView = document.getElementById("authWelcomeView");
     if (authWelcomeView) authWelcomeView.classList.add("hidden");
     window.cancelOtpVerification();
@@ -5968,12 +6513,68 @@ window.handleAuthSubmit = async function(e) {
     }
 
     if (window.activeAuthTab === "signup") {
+        const confirmPassInput = document.getElementById("authConfirmPasswordInput");
+        const confirmPassword = confirmPassInput?.value || "";
+        if (password !== confirmPassword) {
+            if (errBox && errText) {
+                errText.textContent = "Passwords do not match. Please enter the exact same password in both fields.";
+                errBox.classList.remove("hidden");
+            }
+            return;
+        }
+        const humanChk = document.getElementById("authHumanConfirmCheckbox");
+        if (!humanChk || !humanChk.checked) {
+            if (errBox && errText) {
+                errText.textContent = "Please tick 'Confirm you are a human' before creating your account.";
+                errBox.classList.remove("hidden");
+            }
+            return;
+        }
 
-        // Instant direct candidate activation (no disruptive email OTP round-trip on mobile WebView)
         const derivedName = fullName || email.split("@")[0].replace(/[._-]+/g, " ").trim() || "Candidate";
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.classList.add("opacity-70");
+            submitBtn.innerHTML = `<span class="animate-spin mr-1">&#9203;</span> Sending Verification Code...`;
+        }
         try {
-            await window.executeDirectSignupFallback(email, password, derivedName);
-        } catch (_) {}
+            const otpResp = await fetch("/api/auth/send-otp", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ email })
+            });
+            const otpData = await otpResp.json().catch(() => ({}));
+            if (otpResp.ok && otpData.status === "success") {
+                const formEl = document.getElementById("candidateAuthForm");
+                const otpStep = document.getElementById("authOtpStep");
+                const otpEmailDisp = document.getElementById("otpEmailDisplay");
+                if (formEl) formEl.classList.add("hidden");
+                if (otpEmailDisp) otpEmailDisp.textContent = email;
+                if (otpStep) otpStep.classList.remove("hidden");
+                if (typeof window.startResendOtpTimer === "function") {
+                    window.startResendOtpTimer(120);
+                }
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+            if (otpData.fallback_available) {
+                await window.executeDirectSignupFallback(email, password, derivedName);
+                return;
+            }
+            throw new Error(otpData.detail || otpData.message || "Could not send verification email.");
+        } catch (err) {
+            if (errBox && errText) {
+                errText.textContent = err.message || "Verification failed.";
+                errBox.classList.remove("hidden");
+            }
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.classList.remove("opacity-70");
+                submitBtn.innerHTML = `<span id="authSubmitBtnText">Create Free Account</span><i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>`;
+                if (window.lucide) lucide.createIcons();
+            }
+        }
         return;
     }
 
@@ -6011,12 +6612,22 @@ window.handleAuthSubmit = async function(e) {
         window.closeProfileModal();
 
         const postAuthAction = sessionStorage.getItem("almond_post_auth_action") || (window._pendingVipUpgrade ? "upgrade" : "");
-        if (postAuthAction === "upgrade") {
+        if (postAuthAction === "upgrade" || postAuthAction === "upgrade_checkout") {
             sessionStorage.removeItem("almond_post_auth_action");
+            const pendingTier = sessionStorage.getItem("almond_pending_checkout_tier");
+            sessionStorage.removeItem("almond_pending_checkout_tier");
             window._pendingVipUpgrade = false;
             setTimeout(() => {
                 if (typeof window.openVipPassModal === "function") {
                     window.openVipPassModal();
+                    if (pendingTier && typeof window.selectVipPurchaseTier === "function") {
+                        window.selectVipPurchaseTier(pendingTier);
+                    }
+                    if (postAuthAction === "upgrade_checkout" && typeof window.isUserPaid === "function" && !window.isUserPaid()) {
+                        setTimeout(() => {
+                            if (typeof window.executeVipPassCheckout === "function") window.executeVipPassCheckout();
+                        }, 300);
+                    }
                 }
             }, 350);
             return;
@@ -6164,6 +6775,7 @@ window.handleVerifyOtpSubmit = async function() {
         if (modalTitleText) modalTitleText.textContent = "Welcome to Almond Jobs";
         if (modalSubtitleText) modalSubtitleText.textContent = "Account Verified & Active";
         if (welcomeUserName) welcomeUserName.textContent = data.full_name || "Candidate";
+        if (typeof window._almondSyncProfileDetailsUI === "function") window._almondSyncProfileDetailsUI(data);
         if (authWelcomeView) authWelcomeView.classList.remove("hidden");
         const contribFtr = document.getElementById("profileBottomContributeSection");
         const postAuthAction = sessionStorage.getItem("almond_post_auth_action");
@@ -6227,7 +6839,7 @@ window.handleResendOtp = async function() {
 
         // Show feedback inside spam notice box
         if (spamText) {
-            spamText.innerHTML = `<span class="text-emerald-800 font-bold">&#10003; Fresh 6-digit verification code sent to ${email}!</span> Please check your inbox or spam folder.`;
+            spamText.innerHTML = `<span class="text-emerald-800 font-bold">&#10003; Fresh 6-digit verification code sent to ${window.escapeClean(email)}!</span> Please check your inbox or spam folder.`;
         }
     } catch (err) {
         const errMsg = String(err && (err.message || err.detail || ""));
@@ -6314,13 +6926,23 @@ window.executeDirectSignupFallback = async function(email, password, fullName) {
         if (typeof window.refreshUnlockedFeedsAfterAuth === "function") window.refreshUnlockedFeedsAfterAuth();
 
         const postAuthAction = sessionStorage.getItem("almond_post_auth_action") || (window._pendingVipUpgrade ? "upgrade" : "");
-        if (postAuthAction === "upgrade") {
+        if (postAuthAction === "upgrade" || postAuthAction === "upgrade_checkout") {
             sessionStorage.removeItem("almond_post_auth_action");
+            const pendingTier = sessionStorage.getItem("almond_pending_checkout_tier");
+            sessionStorage.removeItem("almond_pending_checkout_tier");
             window._pendingVipUpgrade = false;
             window.closeProfileModal();
             setTimeout(() => {
                 if (typeof window.openVipPassModal === "function") {
                     window.openVipPassModal();
+                    if (pendingTier && typeof window.selectVipPurchaseTier === "function") {
+                        window.selectVipPurchaseTier(pendingTier);
+                    }
+                    if (postAuthAction === "upgrade_checkout" && typeof window.isUserPaid === "function" && !window.isUserPaid()) {
+                        setTimeout(() => {
+                            if (typeof window.executeVipPassCheckout === "function") window.executeVipPassCheckout();
+                        }, 300);
+                    }
                 }
             }, 350);
             return data;
@@ -6358,6 +6980,7 @@ window.executeDirectSignupFallback = async function(email, password, fullName) {
         if (modalTitleText) modalTitleText.textContent = "Welcome to Almond Jobs";
         if (modalSubtitleText) modalSubtitleText.textContent = "Account Active & Ready";
         if (welcomeUserName) welcomeUserName.textContent = data.full_name || "Candidate";
+        if (typeof window._almondSyncProfileDetailsUI === "function") window._almondSyncProfileDetailsUI(data);
         if (authWelcomeView) authWelcomeView.classList.remove("hidden");
         const contribFtr = document.getElementById("profileBottomContributeSection");
         if (contribFtr) contribFtr.classList.add("hidden");
@@ -6638,11 +7261,12 @@ window.updateTopProfileBar = function() {
     const upgradeLbl = document.getElementById("topUpgradeLabel");
     if (upgradeLbl) upgradeLbl.textContent = paid ? "Pro Active ✓" : "Upgrade";
     if (upgradeBtn) {
-        upgradeBtn.classList.toggle("hidden", !loggedIn);
-        if (paid) {
-            upgradeBtn.className = `${loggedIn ? "" : "hidden "}px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-[11px] sm:text-xs shadow-2xs whitespace-nowrap cursor-pointer transition active:scale-95 flex items-center gap-1`;
+        if (!loggedIn) {
+            upgradeBtn.className = "hidden";
+        } else if (paid) {
+            upgradeBtn.className = "px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-300 border border-emerald-500/30 font-bold text-xs shadow-2xs whitespace-nowrap cursor-pointer transition active:scale-95 flex items-center gap-1";
         } else {
-            upgradeBtn.className = `${loggedIn ? "" : "hidden "}px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-[11px] sm:text-xs shadow-xs whitespace-nowrap cursor-pointer transition active:scale-95 flex items-center gap-1`;
+            upgradeBtn.className = "px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-lg bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-slate-950 font-black text-xs shadow-xs whitespace-nowrap cursor-pointer transition active:scale-95 flex items-center gap-1";
         }
     }
 
@@ -6654,7 +7278,7 @@ window.updateTopProfileBar = function() {
             if (vipBadge) vipBadge.classList.remove("hidden");
             if (indicator) indicator.classList.add("hidden");
         } else {
-            topBtn.className = "relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-slate-100 hover:bg-violet-50 border border-slate-300 hover:border-violet-300 text-slate-700 hover:text-violet-700 flex items-center justify-center transition shadow-2xs cursor-pointer group shrink-0";
+            topBtn.className = "relative w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#16161b] hover:bg-[#222229] border border-slate-300/70 text-white flex items-center justify-center transition shadow-2xs cursor-pointer group shrink-0";
             if (vipCrown) vipCrown.classList.add("hidden");
             if (vipBadge) vipBadge.classList.add("hidden");
             if (indicator) {
@@ -6668,7 +7292,7 @@ window.updateTopProfileBar = function() {
         if (paid) {
             modalAvatarBox.className = "w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-400 to-yellow-500 text-slate-950 flex items-center justify-center border-2 border-amber-300 shadow-md ring-2 ring-amber-400/40";
         } else {
-            modalAvatarBox.className = "w-10 h-10 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center border border-violet-200 shadow-2xs";
+            modalAvatarBox.className = "w-10 h-10 rounded-2xl bg-[#1c1c24] text-violet-300 flex items-center justify-center border border-white/15 shadow-2xs";
         }
     }
 
@@ -6677,7 +7301,7 @@ window.updateTopProfileBar = function() {
         const initials = name.split(" ").map(w => w[0]).join("").toUpperCase().substring(0, 2) || "CA";
         if (initialsSpan) {
             initialsSpan.textContent = initials;
-            initialsSpan.className = paid ? "text-[10px] font-black text-slate-950 uppercase" : "text-[10px] font-black text-violet-800 uppercase";
+            initialsSpan.className = paid ? "text-[10px] font-black text-slate-950 uppercase" : "text-[10px] font-black text-white uppercase";
             initialsSpan.classList.remove("hidden");
         }
         if (topIcon) topIcon.classList.add("hidden");
@@ -6748,7 +7372,14 @@ window.initAuthSession = async function() {
                 if (data.plan_tier) localStorage.setItem("almond_plan_tier", data.plan_tier);
                 if (data.paid_until_formatted) localStorage.setItem("almond_paid_until_formatted", data.paid_until_formatted);
                 if (data.paid_until) localStorage.setItem("almond_paid_until", String(data.paid_until));
+                localStorage.setItem("almond_user_age", String(data.age || 0));
+                localStorage.setItem("almond_user_gender", data.gender || "");
+                localStorage.setItem("almond_user_location", data.location || "");
+                localStorage.setItem("almond_user_phone", data.phone || "");
+                localStorage.setItem("almond_user_searching_for", data.searching_for || "myself");
+                localStorage.setItem("almond_user_account_type", data.account_type || "individual");
                 localStorage.setItem("almond_is_paid", data.is_paid ? "true" : "false");
+                if (typeof window._almondSyncProfileDetailsUI === "function") window._almondSyncProfileDetailsUI(data);
                 window.updateTopProfileBar();
                 if (typeof window.fetchAiQuotaStatus === "function") {
                     window.fetchAiQuotaStatus();
@@ -6756,8 +7387,8 @@ window.initAuthSession = async function() {
                 if (typeof window.fetchKanbanFromCloud === "function") {
                     window.fetchKanbanFromCloud();
                 }
-                if (!data.is_paid && data.recovery_offer && data.recovery_offer.active && typeof window.showAlmondRecoveryOfferPopup === "function") {
-                    window.showAlmondRecoveryOfferPopup(data.recovery_offer);
+                if (data.recovery_offer && data.recovery_offer.active && (!data.is_paid || data.recovery_offer.force_show) && typeof window.showAlmondRecoveryOfferPopup === "function") {
+                    window.showAlmondRecoveryOfferPopup(data.recovery_offer, !!data.is_paid);
                 }
             } else if (data.invalid_token === true) {
                 localStorage.removeItem("almond_session_token");
@@ -6795,6 +7426,15 @@ function loadRazorpaySdk() {
 // 9. Razorpay Pro Checkout Flow
 
 window.triggerRazorpayCheckout = async function(amountInr = 699, planName = 'Almond Jobs 1-Month Pro Plan', optionsConfig = {}) {
+    const isContribution = (optionsConfig && optionsConfig.purchaseType === "contribution");
+    if (!isContribution && typeof isUserLoggedIn === "function" && !isUserLoggedIn()) {
+        sessionStorage.setItem("almond_pending_checkout_tier", (optionsConfig && optionsConfig.plan_tier) || window.selectedVipPurchaseTierKey || "6m");
+        if (typeof window.closeVipPassModal === "function") window.closeVipPassModal();
+        if (typeof window.openAuthModal === "function") {
+            window.openAuthModal("signup", "vip_upgrade", "upgrade_checkout");
+        }
+        return;
+    }
     const parsedInr = parseInt(amountInr, 10);
     const finalAmount = Number.isFinite(parsedInr) ? parsedInr : 1;
     const amountPaise = finalAmount * 100;
@@ -7005,14 +7645,22 @@ function isHumanVerified() {
     }
 }
 
+let _mandatorySessionGateActive = false;
+let _humanChallengePayload = null;
+
+function _fetchHumanChallenge() {
+    return fetch("/api/security/human-challenge")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+            if (d && d.challenge) _humanChallengePayload = d.challenge;
+            return _humanChallengePayload;
+        })
+        .catch(() => null);
+}
+
 function openHumanVerification(targetResourceName, onSuccessCallback) {
-    try {
-        sessionStorage.setItem("almond_human_verified", "true");
-        document.cookie = "almond_human_verified=1; path=/; samesite=lax";
-    } catch (_) {}
-    if (onSuccessCallback) onSuccessCallback();
-    return;
     pendingHumanAction = onSuccessCallback;
+    _mandatorySessionGateActive = false;
     const modal = document.getElementById("humanVerifyModal");
     const targetLabel = document.getElementById("verifyTargetName");
     if (targetLabel && targetResourceName) {
@@ -7020,6 +7668,7 @@ function openHumanVerification(targetResourceName, onSuccessCallback) {
     }
 
     resetVerifierUI();
+    _fetchHumanChallenge();
     if (modal) {
         modal.classList.remove("hidden");
         const closeBtn = document.getElementById("closeVerifyModal");
@@ -7044,7 +7693,7 @@ function resetVerifierUI() {
         btnText.className = "text-sm font-extrabold text-slate-900 tracking-tight transition-colors";
     }
     if (hintText) {
-        hintText.textContent = "Just one tap to verify and continue.";
+        hintText.textContent = "Tick the box above to verify your session and continue.";
         hintText.className = "text-xs text-slate-500 text-center mt-3 font-medium leading-relaxed transition-colors";
     }
     if (successIcon) successIcon.classList.add("hidden");
@@ -7064,22 +7713,31 @@ function initHumanVerifier() {
 
     if (!modal) return;
 
-    // Never block new visitors on homepage entry with a fullscreen gate.
-    modal.classList.add("hidden");
-    if (!isHumanVerified()) {
-        const markVerifiedPassively = () => {
-            try {
-                sessionStorage.setItem("almond_human_verified", "true");
-                document.cookie = "almond_human_verified=1; path=/; samesite=lax";
-            } catch (err) {}
-        };
-        ["pointerdown", "touchstart", "keydown", "scroll"].forEach((evt) => {
-            window.addEventListener(evt, markVerifiedPassively, { once: true, passive: true });
-        });
+    const unlockPageScroll = () => {
+        try {
+            document.documentElement.style.overflow = "";
+            document.body.style.overflow = "";
+        } catch (_) {}
+    };
+
+    // Mandatory verification gate on every new browser session (even for signed-in users)
+    if (!window.location.pathname.startsWith("/admin") && !isHumanVerified()) {
+        _mandatorySessionGateActive = true;
+        resetVerifierUI();
+        modal.classList.remove("hidden");
+        if (closeBtn) closeBtn.classList.add("hidden");
+        try { document.documentElement.style.overflow = "hidden"; } catch (_) {}
+        _fetchHumanChallenge();
+    } else {
+        _mandatorySessionGateActive = false;
+        modal.classList.add("hidden");
+        unlockPageScroll();
     }
 
     const closeModal = () => {
+        if (_mandatorySessionGateActive && !isHumanVerified()) return;
         modal.classList.add("hidden");
+        unlockPageScroll();
         pendingHumanAction = null;
     };
 
@@ -7099,21 +7757,64 @@ function initHumanVerifier() {
 
     if (!tickBox) return;
 
-    tickBox.addEventListener("change", () => {
+    tickBox.addEventListener("change", async (e) => {
         if (!tickBox.checked) return;
+
+        // Require genuine trusted user interaction (blocks scripted DOM .click() bots)
+        if (!e.isTrusted) {
+            tickBox.checked = false;
+            if (hintText) {
+                hintText.textContent = "Automated interaction blocked. Please click manually.";
+                hintText.className = "text-xs text-rose-600 font-bold text-center mt-3";
+            }
+            return;
+        }
+
+        tickBox.disabled = true;
+        if (hintText) {
+            hintText.textContent = "Validating session with Almond Security Shield...";
+            hintText.className = "text-xs text-violet-700 font-semibold text-center mt-3";
+        }
+
+        try {
+            if (!_humanChallengePayload) {
+                await _fetchHumanChallenge();
+            }
+            const resp = await fetch("/api/security/verify-human", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    check_method: "checkbox",
+                    is_trusted: true,
+                    challenge: _humanChallengePayload || null
+                })
+            });
+            if (!resp.ok) {
+                _humanChallengePayload = null;
+                await _fetchHumanChallenge();
+                tickBox.checked = false;
+                tickBox.disabled = false;
+                if (hintText) {
+                    hintText.textContent = "Security check expired or invalid. Please tick again.";
+                    hintText.className = "text-xs text-rose-600 font-bold text-center mt-3";
+                }
+                return;
+            }
+        } catch (err) {
+            tickBox.checked = false;
+            tickBox.disabled = false;
+            if (hintText) {
+                hintText.textContent = "Network check interrupted. Please try again.";
+                hintText.className = "text-xs text-rose-600 font-bold text-center mt-3";
+            }
+            return;
+        }
 
         try {
             sessionStorage.setItem("almond_human_verified", "true");
-            document.cookie = "almond_human_verified=1; path=/; samesite=lax";
         } catch (err) {}
 
-        try {
-            fetch("/api/security/verify-human", {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ check_method: "checkbox" })
-            }).catch(() => {});
-        } catch (err) {}
+        _mandatorySessionGateActive = false;
 
         if (btnText) {
             btnText.textContent = "Human Verified ✓";
@@ -7130,6 +7831,7 @@ function initHumanVerifier() {
 
         setTimeout(() => {
             modal.classList.add("hidden");
+            unlockPageScroll();
             const cb = pendingHumanAction;
             pendingHumanAction = null;
             if (cb) cb();
@@ -7168,32 +7870,29 @@ window.openPaymentExitIntent = function(planName = "Career Sprint", displayPrice
     const is1m = !is6m && !is3m;
 
     if (is1m) {
-        // 1-Month Plan: Movie ticket comparison
-        if (emojiEl) emojiEl.textContent = "🎬";
+        if (emojiEl) emojiEl.textContent = "🚀";
         if (badgeEl) badgeEl.textContent = "1-Month Pro Plan";
-        if (titleEl) titleEl.textContent = "A Career Upgrade Costs Less Than a Movie Ticket.";
-        if (msgEl) msgEl.textContent = `Your career leap deserves at least the price of a movie ticket. For just ${currencySymbol}${displayPrice}, unlock 30 full days of direct corporate career postings, live founder feeds, and tailored application pitches.`;
+        if (titleEl) titleEl.textContent = "Be First in Company Hiring Queues.";
+        if (msgEl) msgEl.textContent = `For ${currencySymbol}${displayPrice}, unlock 30 full days of verified Day-0 company career portals (Workday, Greenhouse, Lever, Ashby), instant resume matching, and unlimited AI interview pitches.`;
         if (planNameEl) planNameEl.textContent = "1-Month Pro Plan (30 Days)";
-        if (planSubEl) planSubEl.textContent = "30 Days of Unlimited Direct Applications & Zero Recruiter Ghosting";
-        if (discountEl) discountEl.textContent = "Standard Pricing";
+        if (planSubEl) planSubEl.textContent = "Unlimited Direct Portals • Day-0 Early Window • 0% Cut";
+        if (discountEl) discountEl.textContent = "One-Time Pass";
     } else if (is3m) {
-        // 3-Month Plan: Casual dinner comparison
-        if (emojiEl) emojiEl.textContent = "🍽️";
-        if (badgeEl) badgeEl.textContent = "3-Month Career Sprint • 30% OFF";
-        if (titleEl) titleEl.textContent = "Transform Your Career for the Price of Dinner.";
-        if (msgEl) msgEl.textContent = `Your career transformation deserves at least the price of a nice weekend dinner. For just ${currencySymbol}${displayPrice}, unlock 90 continuous days of priority corporate openings, verified salary benchmarks, and direct hiring manager channels.`;
-        if (planNameEl) planNameEl.textContent = "Career Sprint (90 Days)";
-        if (planSubEl) planSubEl.textContent = "90 Days of Uninterrupted Search Dominance (Most Popular)";
-        if (discountEl) discountEl.textContent = "30% Off Limited Time Offer";
+        if (emojiEl) emojiEl.textContent = "⚡";
+        if (badgeEl) badgeEl.textContent = "3-Month Pro Sprint • SAVE 30%";
+        if (titleEl) titleEl.textContent = "Stay First in Line for 90 Full Days.";
+        if (msgEl) msgEl.textContent = `For ${currencySymbol}${displayPrice}, unlock 90 continuous days of first-hour company career portal links, unlimited resume scans, verified salary bands, and tailored cover letters.`;
+        if (planNameEl) planNameEl.textContent = "3-Month Pro Sprint (90 Days)";
+        if (planSubEl) planSubEl.textContent = "90 Days of Unblurred Day-0 Corporate Portals (Popular)";
+        if (discountEl) discountEl.textContent = "Save 30% • One-Time Pass";
     } else {
-        // 6-Month Plan: Smart shirt / sneakers investment comparison
-        if (emojiEl) emojiEl.textContent = "👔";
-        if (badgeEl) badgeEl.textContent = "6-Month Career Dominance • 35% OFF";
-        if (titleEl) titleEl.textContent = "Half a Year of High-Growth Roles for the Cost of a Shirt.";
-        if (msgEl) msgEl.textContent = `Invest what you'd spend on a single shirt to unlock 6 continuous months of early-bird corporate listings, the executive career vault, and unredacted hiring signals.`;
-        if (planNameEl) planNameEl.textContent = "Career Dominance (180 Days)";
-        if (planSubEl) planSubEl.textContent = "Full 180 Days of Continuous High-Compensation Role Monitoring";
-        if (discountEl) discountEl.textContent = "35% Off Limited Time Offer";
+        if (emojiEl) emojiEl.textContent = "🏆";
+        if (badgeEl) badgeEl.textContent = "6-Month Pro Plan • SAVE 35%";
+        if (titleEl) titleEl.textContent = "Half a Year of Day-0 Career Portal Access.";
+        if (msgEl) msgEl.textContent = `For ${currencySymbol}${displayPrice}, lock in 180 full days of first-hour official company portals, unlimited AI career assets, CSV/PDF shortlists, and 0% consultancy cuts.`;
+        if (planNameEl) planNameEl.textContent = "6-Month Pro Plan (180 Days)";
+        if (planSubEl) planSubEl.textContent = "180 Days Full Early Access • Best Value";
+        if (discountEl) discountEl.textContent = "Save 35% • Best Value";
     }
 
     if (priceEl) priceEl.textContent = `${currencySymbol}${displayPrice}`;
@@ -7210,6 +7909,12 @@ window.closeExitIntentModal = function() {
 
 window.resumePaymentFromExitIntent = function() {
     window.closeExitIntentModal();
+    if (typeof isUserLoggedIn === "function" && !isUserLoggedIn()) {
+        if (typeof window.openAuthModal === "function") {
+            window.openAuthModal("signup", "vip_upgrade", "upgrade_checkout");
+        }
+        return;
+    }
     if (window._lastExitIntentData) {
         const { planName, inrAmount, optionsConfig } = window._lastExitIntentData;
         triggerRazorpayCheckout(inrAmount, planName, optionsConfig || {});
@@ -8060,6 +8765,19 @@ window.openCandidateFeedbackModal = function(defaultCat = "feature_suggestion") 
     if (modal) {
         modal.classList.remove("hidden");
         window.selectFeedbackCategory(defaultCat);
+        const nameInp = document.getElementById("feedbackNameInput");
+        const emailInp = document.getElementById("feedbackEmailInput");
+        if (nameInp && !nameInp.value) {
+            let storedName = localStorage.getItem("almond_user_name") || "";
+            if (!storedName) {
+                try { storedName = (JSON.parse(localStorage.getItem("almond_candidate_profile") || "{}").name) || ""; } catch (_) {}
+            }
+            if (storedName) nameInp.value = storedName;
+        }
+        if (emailInp && !emailInp.value) {
+            const storedEmail = localStorage.getItem("almond_user_email") || "";
+            if (storedEmail) emailInp.value = storedEmail;
+        }
     }
 };
 
@@ -8121,12 +8839,25 @@ window.submitCandidateFeedback = async function() {
     const msg = msgInput ? msgInput.value.trim() : "";
     const compInput = document.getElementById("feedbackCompanyInput");
     const comp = compInput ? compInput.value.trim() : "";
+    const nameInput = document.getElementById("feedbackNameInput");
+    const userName = nameInput ? nameInput.value.trim() : "";
     const emailInput = document.getElementById("feedbackEmailInput");
     const email = emailInput ? emailInput.value.trim() : "";
     const submitBtn = document.getElementById("feedbackSubmitBtn");
 
+    if (!userName || userName.length < 2) {
+        alert("Please enter your name so we know who reached out.");
+        if (nameInput) nameInput.focus();
+        return;
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        alert("Please enter a valid email address so our team can reply directly to you.");
+        if (emailInput) emailInput.focus();
+        return;
+    }
     if (!msg) {
         alert("Please enter a short message for our team.");
+        if (msgInput) msgInput.focus();
         return;
     }
 
@@ -8145,8 +8876,9 @@ window.submitCandidateFeedback = async function() {
                 message: msg,
                 hired_company: comp,
                 page_url: window.location.href,
+                user_name: userName,
                 user_email: email,
-                user_id: window.currentUserId || "guest"
+                user_id: window.currentUserId || localStorage.getItem("almond_user_id") || "guest"
             })
         });
         const data = await res.json();
@@ -8193,11 +8925,288 @@ window.omniCurrentOffset = 0;
 window.omniCurrentQuery = "";
 window.omniCurrentProfile = null;
 
+window._liveJobsDropdownOpen = false;
+window._liveJobsPinnedOpen = false;
+
+window.openLiveJobsDropdown = function(isPinned = false) {
+    const bodyEl = document.getElementById("omniResultsDrawerBody");
+    const btnEl = document.getElementById("liveJobsDropdownBtn");
+    const lblEl = document.getElementById("liveJobsDropdownLabel");
+    const chevEl = document.getElementById("liveJobsDropdownChevron");
+    window._liveJobsDropdownOpen = true;
+    if (isPinned) window._liveJobsPinnedOpen = true;
+    if (bodyEl) bodyEl.classList.remove("hidden");
+    if (btnEl) btnEl.setAttribute("aria-expanded", "true");
+    if (lblEl) lblEl.textContent = "Hide Jobs";
+    if (chevEl) chevEl.style.transform = "rotate(180deg)";
+};
+
+window.isJobsWorkspacePage = function() {
+    return Boolean(window.__ALMOND_JOBS_PAGE__ || (window.location && window.location.pathname === "/jobs"));
+};
+
+window.buildJobsPageUrl = function(opts = {}) {
+    const params = new URLSearchParams();
+    if (opts.q) params.set("q", String(opts.q).trim());
+    if (opts.loc && opts.loc !== "all") params.set("loc", String(opts.loc).trim());
+    if (opts.filter && opts.filter !== "all") params.set("filter", String(opts.filter).trim());
+    if (opts.exp !== undefined && opts.exp !== "" && opts.exp !== null) params.set("exp", String(opts.exp));
+    if (opts.pkg && Number(opts.pkg) > 0) params.set("pkg", String(opts.pkg));
+    if (opts.mode && opts.mode !== "all") params.set("mode", String(opts.mode));
+    if (opts.resume) params.set("resume", "1");
+    if (opts.from) params.set("from", String(opts.from));
+    const qs = params.toString();
+    return "/jobs" + (qs ? `?${qs}` : "");
+};
+
+window.closeOrExitJobsView = function() {
+    if (typeof window.isJobsWorkspacePage === "function" && window.isJobsWorkspacePage()) {
+        window.location.href = "/";
+        return;
+    }
+    if (typeof window.closeLiveJobsDropdown === "function") {
+        window.closeLiveJobsDropdown(true);
+    }
+};
+
+window.closeLiveJobsDropdown = function(forceClose = false) {
+    if (typeof window.isJobsWorkspacePage === "function" && window.isJobsWorkspacePage()) return;
+    if (!forceClose && (window._liveJobsPinnedOpen || window.omniMatchResumeMode)) return;
+    const bodyEl = document.getElementById("omniResultsDrawerBody");
+    const btnEl = document.getElementById("liveJobsDropdownBtn");
+    const lblEl = document.getElementById("liveJobsDropdownLabel");
+    const chevEl = document.getElementById("liveJobsDropdownChevron");
+    window._liveJobsDropdownOpen = false;
+    window._liveJobsPinnedOpen = false;
+    if (bodyEl) bodyEl.classList.add("hidden");
+    if (btnEl) btnEl.setAttribute("aria-expanded", "false");
+    if (lblEl) lblEl.textContent = "Show All Jobs";
+    if (chevEl) chevEl.style.transform = "rotate(0deg)";
+};
+
+window.toggleLiveJobsDropdown = function() {
+    const bodyEl = document.getElementById("omniResultsDrawerBody");
+    const isCurrentlyHidden = bodyEl ? bodyEl.classList.contains("hidden") : !window._liveJobsDropdownOpen;
+    if (isCurrentlyHidden) {
+        window.openLiveJobsDropdown(true);
+        const gridEl = document.getElementById("omniResultsCardsGrid");
+        if (gridEl && gridEl.children.length === 0) {
+            if (window.__ALMOND_INITIAL_FEED_DATA__ && typeof window.renderOmniResults === "function" && !(window.omniCurrentQuery || "").trim()) {
+                window.renderOmniResults(window.__ALMOND_INITIAL_FEED_DATA__, "", false);
+            } else if (typeof window.executeOmniSearch === "function") {
+                window.executeOmniSearch(window.omniCurrentQuery || "", false);
+            }
+        }
+    } else {
+        window.closeLiveJobsDropdown(true);
+    }
+};
+
+const OMNI_EXTRA_ROLES_AND_COMPANIES = [
+    { label: "Financial Analyst", badge: "Finance & Non-IT" },
+    { label: "Investment Banking Analyst", badge: "Finance & Non-IT" },
+    { label: "Chartered Accountant (CA)", badge: "Finance & Non-IT" },
+    { label: "Management Consultant", badge: "Consulting" },
+    { label: "Operations Manager", badge: "Operations & Supply" },
+    { label: "Supply Chain Manager", badge: "Operations & Supply" },
+    { label: "Human Resources (HR) Specialist", badge: "People & HR" },
+    { label: "Marketing & Growth Manager", badge: "Marketing" },
+    { label: "Business Development Manager", badge: "Sales & BD" },
+    { label: "Product Analyst", badge: "Product" },
+    { label: "Risk & Compliance Analyst", badge: "Finance & Non-IT" },
+    { label: "Customer Success Manager", badge: "Operations & CS" },
+    { label: "Google", badge: "Top Employer" },
+    { label: "Goldman Sachs", badge: "Top Employer" },
+    { label: "Amazon", badge: "Top Employer" },
+    { label: "Microsoft", badge: "Top Employer" },
+    { label: "Deloitte", badge: "Top Employer" },
+    { label: "NVIDIA", badge: "Top Employer" },
+    { label: "JPMorgan Chase", badge: "Top Employer" },
+    { label: "Stripe", badge: "Top Employer" },
+    { label: "Coinbase", badge: "Top Employer" },
+    { label: "Flipkart", badge: "Top Employer" }
+];
+
+window._omniSuggestActiveIndex = -1;
+
+window.closeOmniSearchSuggestions = function() {
+    const dd = document.getElementById("omniSearchSuggestDropdown");
+    const inp = document.getElementById("omniSearchInput");
+    if (dd) dd.classList.add("hidden");
+    if (inp) inp.setAttribute("aria-expanded", "false");
+    window._omniSuggestActiveIndex = -1;
+};
+
+window.selectOmniSearchSuggestion = function(value) {
+    const inp = document.getElementById("omniSearchInput");
+    const clearBtn = document.getElementById("omniClearBtn");
+    if (inp) inp.value = value;
+    if (clearBtn) clearBtn.classList.remove("hidden");
+    window.closeOmniSearchSuggestions();
+    clearTimeout(window.omniSearchDebounceTimer);
+    window.omniMatchResumeMode = false;
+    window.omniActiveLocation = document.getElementById("omniLocationSelect")?.value || "all";
+    window.omniCurrentOffset = 0;
+    window.omniCurrentQuery = value;
+    if (!window.isJobsWorkspacePage()) {
+        window.location.href = window.buildJobsPageUrl({ q: value, loc: window.omniActiveLocation });
+        return;
+    }
+    try { window.history.replaceState({}, "", window.buildJobsPageUrl({ q: value, loc: window.omniActiveLocation, exp: window.omniActiveExperience, pkg: window.omniActiveMinPackage, mode: window.omniActiveWorkMode })); } catch (_) {}
+    if (typeof window.openLiveJobsDropdown === "function") {
+        window.openLiveJobsDropdown(false);
+    }
+    if (typeof window.executeOmniSearch === "function") {
+        window.executeOmniSearch(value, false);
+    }
+};
+
+window.renderOmniSearchSuggestions = function(rawVal) {
+    const dd = document.getElementById("omniSearchSuggestDropdown");
+    const inp = document.getElementById("omniSearchInput");
+    if (!dd || !inp) return;
+
+    const q = String(rawVal || "").trim().toLowerCase();
+    if (!q) {
+        window.closeOmniSearchSuggestions();
+        return;
+    }
+
+    const seen = new Set();
+    const startsMatches = [];
+    const containsMatches = [];
+
+    const pushCandidate = (label, badge) => {
+        const clean = String(label || "").trim();
+        if (!clean) return;
+        const key = clean.toLowerCase();
+        if (seen.has(key)) return;
+        if (key.startsWith(q)) {
+            seen.add(key);
+            startsMatches.push({ label: clean, badge });
+        } else if (key.includes(q)) {
+            seen.add(key);
+            containsMatches.push({ label: clean, badge });
+        }
+    };
+
+    // Include live jobs currently loaded in memory first
+    const pool = Array.isArray(window.omniCurrentItems) ? window.omniCurrentItems : [];
+    pool.forEach(item => {
+        if (item && item.role) pushCandidate(item.role, item.company ? `Live · ${item.company}` : "Live Opening");
+    });
+
+    // Include admin-pinned trending roles first
+    ((window.__ALMOND_CONTROLS__ && Array.isArray(window.__ALMOND_CONTROLS__.trending_roles)) ? window.__ALMOND_CONTROLS__.trending_roles : []).forEach(role => pushCandidate(role, "Trending Role"));
+
+    // Include curated IT & Engineering designations
+    (window.ONBOARD_DESIGNATIONS || []).forEach(role => pushCandidate(role, "IT & Tech Role"));
+
+    // Include Non-IT roles and leading companies
+    OMNI_EXTRA_ROLES_AND_COMPANIES.forEach(entry => pushCandidate(entry.label, entry.badge));
+
+    const results = startsMatches.concat(containsMatches).slice(0, 8);
+    dd.replaceChildren();
+    window._omniSuggestActiveIndex = -1;
+
+    if (results.length === 0) {
+        window.closeOmniSearchSuggestions();
+        return;
+    }
+
+    results.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("role", "option");
+        btn.setAttribute("data-suggest-idx", String(idx));
+        btn.className = "omni-suggest-option w-full px-4 py-2.5 text-left hover:bg-rose-50/70 focus:bg-rose-50/70 flex items-center justify-between gap-3 transition cursor-pointer";
+
+        const leftWrap = document.createElement("span");
+        leftWrap.className = "flex items-center gap-2 min-w-0 text-xs sm:text-sm font-semibold text-slate-800 truncate";
+
+        const lower = item.label.toLowerCase();
+        const matchIdx = lower.indexOf(q);
+        const textSpan = document.createElement("span");
+        textSpan.className = "truncate";
+        if (matchIdx >= 0) {
+            textSpan.appendChild(document.createTextNode(item.label.slice(0, matchIdx)));
+            const strong = document.createElement("strong");
+            strong.className = "text-[#c83223] font-black";
+            strong.textContent = item.label.slice(matchIdx, matchIdx + q.length);
+            textSpan.appendChild(strong);
+            textSpan.appendChild(document.createTextNode(item.label.slice(matchIdx + q.length)));
+        } else {
+            textSpan.textContent = item.label;
+        }
+        leftWrap.appendChild(textSpan);
+
+        const badgeSpan = document.createElement("span");
+        badgeSpan.className = "text-[10px] font-bold text-slate-500 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full shrink-0";
+        badgeSpan.textContent = item.badge;
+
+        btn.appendChild(leftWrap);
+        btn.appendChild(badgeSpan);
+
+        btn.addEventListener("mousedown", (ev) => {
+            ev.preventDefault();
+            window.selectOmniSearchSuggestion(item.label);
+        });
+        dd.appendChild(btn);
+    });
+
+    dd.classList.remove("hidden");
+    inp.setAttribute("aria-expanded", "true");
+};
+
+window.handleOmniSearchFocus = function() {
+    const val = (document.getElementById("omniSearchInput")?.value || "").trim();
+    if (val) {
+        window.renderOmniSearchSuggestions(val);
+    }
+};
+
+window.handleOmniSearchKeydown = function(e) {
+    const dd = document.getElementById("omniSearchSuggestDropdown");
+    const options = dd && !dd.classList.contains("hidden") ? Array.from(dd.querySelectorAll(".omni-suggest-option")) : [];
+
+    if (e.key === "ArrowDown" && options.length > 0) {
+        e.preventDefault();
+        window._omniSuggestActiveIndex = (window._omniSuggestActiveIndex + 1) % options.length;
+        options.forEach((el, i) => el.classList.toggle("bg-rose-50", i === window._omniSuggestActiveIndex));
+        return;
+    }
+    if (e.key === "ArrowUp" && options.length > 0) {
+        e.preventDefault();
+        window._omniSuggestActiveIndex = window._omniSuggestActiveIndex <= 0 ? options.length - 1 : window._omniSuggestActiveIndex - 1;
+        options.forEach((el, i) => el.classList.toggle("bg-rose-50", i === window._omniSuggestActiveIndex));
+        return;
+    }
+    if (e.key === "Escape") {
+        window.closeOmniSearchSuggestions();
+        return;
+    }
+    if (e.key === "Enter") {
+        e.preventDefault();
+        if (window._omniSuggestActiveIndex >= 0 && options[window._omniSuggestActiveIndex]) {
+            options[window._omniSuggestActiveIndex].dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+            return;
+        }
+        window.closeOmniSearchSuggestions();
+        window.submitOmniManualSearch();
+    }
+};
+
+document.addEventListener("click", (ev) => {
+    const wrap = document.getElementById("omniSearchInputWrapper");
+    if (wrap && !wrap.contains(ev.target)) {
+        window.closeOmniSearchSuggestions();
+    }
+});
+
 window.handleOmniSearchInput = function(e) {
     const rawVal = e && e.target ? e.target.value : (document.getElementById("omniSearchInput")?.value || "");
     const trimmed = rawVal.trim();
     const clearBtn = document.getElementById("omniClearBtn");
-    const container = document.getElementById("omniSearchResultsContainer");
 
     if (clearBtn) {
         if (trimmed.length > 0) {
@@ -8207,31 +9216,36 @@ window.handleOmniSearchInput = function(e) {
         }
     }
 
-    // Reset resume matching mode AND stale resume filters when user searches manually
+    // Reset resume matching mode while preserving active location filter
     window.omniMatchResumeMode = false;
-    window.omniActiveLocation = "all";
+    window.omniActiveLocation = document.getElementById("omniLocationSelect")?.value || "all";
     window.omniActiveMinPackage = 0;
     window.omniActiveWorkMode = "all";
     window.omniActiveContractType = "all";
     window.omniActiveMaxDays = 0;
 
     if (!trimmed) {
-        // User cleared the search box -> hide Direct Corporate Openings container
-        if (container) container.classList.add("hidden");
-        const gridEl = document.getElementById("omniResultsCardsGrid");
-        if (gridEl) gridEl.replaceChildren();
         window.omniCurrentQuery = "";
         window.omniCurrentOffset = 0;
+        window.closeOmniSearchSuggestions();
+        window.closeLiveJobsDropdown(false);
         return;
     }
 
-    // User is typing -> display results at bottom
-    if (container) container.classList.remove("hidden");
+    // Instant clickable role & job suggestions directly under the input
+    window.renderOmniSearchSuggestions(trimmed);
 
+    if (!window.isJobsWorkspacePage()) {
+        return;
+    }
+
+    // On /jobs workspace: debounce live results & sync URL
+    window.openLiveJobsDropdown(false);
     clearTimeout(window.omniSearchDebounceTimer);
     window.omniSearchDebounceTimer = setTimeout(() => {
         window.omniCurrentOffset = 0;
         window.omniCurrentQuery = trimmed;
+        try { window.history.replaceState({}, "", window.buildJobsPageUrl({ q: trimmed, loc: window.omniActiveLocation, exp: window.omniActiveExperience, pkg: window.omniActiveMinPackage, mode: window.omniActiveWorkMode })); } catch (_) {}
         window.executeOmniSearch(trimmed, false);
     }, 120);
 };
@@ -8239,81 +9253,100 @@ window.handleOmniSearchInput = function(e) {
 window.submitOmniManualSearch = function() {
     const input = document.getElementById("omniSearchInput");
     const trimmed = (input?.value || "").trim();
-    if (!trimmed) {
-        if (input) input.focus();
+    const locVal = document.getElementById("omniLocationSelect")?.value || "all";
+    clearTimeout(window.omniSearchDebounceTimer);
+    if (!window.isJobsWorkspacePage()) {
+        window.location.href = window.buildJobsPageUrl({ q: trimmed, loc: locVal });
         return;
     }
-    clearTimeout(window.omniSearchDebounceTimer);
     window.omniMatchResumeMode = false;
-    window.omniActiveLocation = "all";
-    window.omniActiveMinPackage = 0;
-    window.omniActiveWorkMode = "all";
+    window.omniActiveLocation = locVal;
+    const expSel = document.getElementById("jobsSidebarExpSelect") || document.getElementById("jobsWorkspaceExpSelect");
+    const pkgSel = document.getElementById("jobsSidebarPkgSelect") || document.getElementById("jobsWorkspacePkgSelect");
+    const modeSel = document.getElementById("jobsSidebarModeSelect") || document.getElementById("jobsWorkspaceModeSelect");
+    window.omniActiveExperience = (expSel && expSel.value !== "") ? parseInt(expSel.value, 10) : null;
+    window.omniActiveMinPackage = (pkgSel && pkgSel.value) ? parseFloat(pkgSel.value) || 0 : 0;
+    window.omniActiveWorkMode = (modeSel && modeSel.value) ? modeSel.value : "all";
     window.omniActiveContractType = "all";
     window.omniActiveMaxDays = 0;
-    const container = document.getElementById("omniSearchResultsContainer");
-    if (container) container.classList.remove("hidden");
+    window.openLiveJobsDropdown(false);
     window.omniCurrentOffset = 0;
     window.omniCurrentQuery = trimmed;
-    if (container) {
-        requestAnimationFrame(() => container.scrollIntoView({ behavior: "smooth", block: "start" }));
-    }
+    try { window.history.replaceState({}, "", window.buildJobsPageUrl({ q: trimmed, loc: locVal, exp: expSel?.value || "", pkg: window.omniActiveMinPackage, mode: window.omniActiveWorkMode })); } catch (_) {}
     window.executeOmniSearch(trimmed, false);
 };
 
-window.renderActiveResumeCard = function() {
-    const card = document.getElementById("omniActiveResumeCard");
-    if (!card) return;
+window._syncJobsSidebarResumeCard = function(candName, fileName, pillsHtml) {
+    const sbCard = document.getElementById("jobsSidebarResumeCard");
+    if (!sbCard) return;
+    const av = document.getElementById("jobsSidebarResumeAvatar");
+    const ttl = document.getElementById("jobsSidebarResumeTitle");
+    const sub = document.getElementById("jobsSidebarResumeSubtitle");
+    const fnEl = document.getElementById("jobsSidebarResumeFile");
+    const pillsEl = document.getElementById("jobsSidebarResumePills");
+    const btnLbl = document.getElementById("jobsSidebarResumeBtnLabel");
+    const clrBtn = document.getElementById("jobsSidebarClearResumeBtn");
+
     if (!window.omniMatchResumeMode) {
-        card.classList.add("hidden");
+        if (av) av.textContent = "R";
+        if (ttl) ttl.textContent = "Your Career Resume";
+        if (sub) sub.textContent = "Upload for 100% Best Match";
+        if (fnEl) fnEl.textContent = "PDF / DOCX / TXT supported";
+        if (pillsEl) pillsEl.innerHTML = "";
+        if (btnLbl) btnLbl.textContent = "Upload Resume";
+        if (clrBtn) clrBtn.classList.add("hidden");
+        return;
+    }
+    if (av) av.textContent = (candName || "C").charAt(0).toUpperCase();
+    if (ttl) ttl.textContent = candName === "Candidate" ? "Candidate Resume" : `${candName}'s Resume`;
+    if (sub) sub.textContent = "Active • Best Match Synced";
+    if (fnEl) {
+        fnEl.textContent = fileName || "Resume Parsed";
+        fnEl.title = fileName || "";
+    }
+    if (pillsEl) pillsEl.innerHTML = pillsHtml || "";
+    if (btnLbl) btnLbl.textContent = "Swap Resume";
+    if (clrBtn) clrBtn.classList.remove("hidden");
+};
+
+window._syncBarResumeMatchButtonVisibility = function() {
+    const barResumeBtn = document.getElementById("omniBarResumeMatchBtn");
+    if (!barResumeBtn) return;
+    if (window.omniMatchResumeMode) {
+        barResumeBtn.classList.add("hidden");
+    } else {
+        barResumeBtn.classList.remove("hidden");
+    }
+};
+
+window.renderActiveResumeCard = function() {
+    window._syncBarResumeMatchButtonVisibility();
+    if (!window.omniMatchResumeMode) {
+        window._syncJobsSidebarResumeCard("Candidate", "", "");
         return;
     }
 
     const prof = window.omniCurrentProfile || {};
     const candName = (prof.name && String(prof.name).trim()) || "Candidate";
     const fileName = (window.omniUploadedFileName && String(window.omniUploadedFileName).trim()) || "";
-
-    const avatarEl = document.getElementById("omniActiveResumeAvatar");
-    if (avatarEl) {
-        avatarEl.textContent = candName.charAt(0).toUpperCase() || "C";
+    const pills = [];
+    if (window.omniTargetRole) {
+        pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-900">🎯 ${window.escapeClean(window.omniTargetRole)}</span>`);
     }
-    const titleEl = document.getElementById("omniActiveResumeTitle");
-    if (titleEl) {
-        titleEl.textContent = candName === "Candidate" ? "Active Resume Inputs" : `${candName}'s Resume Inputs`;
+    if (Number(window.omniActiveMinPackage) > 0) {
+        pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">💰 ${window.escapeClean(String(window.omniActiveMinPackage))}+ LPA</span>`);
     }
-    const fileBadge = document.getElementById("omniActiveResumeFileBadge");
-    if (fileBadge) {
-        if (fileName) {
-            fileBadge.textContent = fileName;
-            fileBadge.title = fileName;
-            fileBadge.classList.remove("hidden");
-        } else {
-            fileBadge.classList.add("hidden");
-        }
+    const locs = (window.omniSelectedLocations && window.omniSelectedLocations.length > 0)
+        ? window.omniSelectedLocations.slice(0, 3).join(", ") + (window.omniSelectedLocations.length > 3 ? ` +${window.omniSelectedLocations.length - 3}` : "")
+        : "";
+    if (locs) {
+        pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700">📍 ${window.escapeClean(locs)}</span>`);
     }
-
-    const summaryEl = document.getElementById("omniActiveResumeSummary");
-    if (summaryEl) {
-        const pills = [];
-        if (window.omniTargetRole) {
-            pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-violet-50 border border-violet-200 text-violet-900">🎯 ${window.escapeClean(window.omniTargetRole)}</span>`);
-        }
-        if (Number(window.omniActiveMinPackage) > 0) {
-            pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800">💰 ${window.escapeClean(String(window.omniActiveMinPackage))}+ LPA</span>`);
-        }
-        const locs = (window.omniSelectedLocations && window.omniSelectedLocations.length > 0)
-            ? window.omniSelectedLocations.slice(0, 3).join(", ") + (window.omniSelectedLocations.length > 3 ? ` +${window.omniSelectedLocations.length - 3}` : "")
-            : "";
-        if (locs) {
-            pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700">📍 ${window.escapeClean(locs)}</span>`);
-        }
-        const skillCount = (window.omniDerivedSkills || []).length;
-        if (skillCount > 0) {
-            pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900">⚡ ${skillCount} Skills</span>`);
-        }
-        summaryEl.innerHTML = pills.join("");
+    const skillCount = (window.omniDerivedSkills || []).length;
+    if (skillCount > 0) {
+        pills.push(`<span class="px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900">⚡ ${skillCount} Skills</span>`);
     }
-
-    card.classList.remove("hidden");
+    window._syncJobsSidebarResumeCard(candName, fileName, pills.join(""));
 };
 
 window.clearOmniResumeMatch = function() {
@@ -8341,14 +9374,26 @@ window.clearOmniSearch = function() {
     if (input) input.value = "";
     const clearBtn = document.getElementById("omniClearBtn");
     if (clearBtn) clearBtn.classList.add("hidden");
-    const container = document.getElementById("omniSearchResultsContainer");
-    if (container) container.classList.add("hidden");
-    const gridEl = document.getElementById("omniResultsCardsGrid");
-    if (gridEl) gridEl.replaceChildren();
+    window.closeOmniSearchSuggestions();
     window.omniCurrentQuery = "";
     window.omniCurrentOffset = 0;
     window.omniMatchResumeMode = false;
     window.renderActiveResumeCard();
+    if (typeof window.isJobsWorkspacePage === "function" && window.isJobsWorkspacePage()) {
+        try {
+            window.history.replaceState({}, "", window.buildJobsPageUrl({
+                q: "",
+                loc: window.omniActiveLocation || "all",
+                exp: window.omniActiveExperience !== null && window.omniActiveExperience !== undefined ? String(window.omniActiveExperience) : "",
+                pkg: window.omniActiveMinPackage || 0,
+                mode: window.omniActiveWorkMode || "all"
+            }));
+        } catch (_) {}
+        if (typeof window.openLiveJobsDropdown === "function") window.openLiveJobsDropdown(false);
+        if (typeof window.executeOmniSearch === "function") window.executeOmniSearch("", false);
+        return;
+    }
+    window.closeLiveJobsDropdown(true);
 };
 
 window.omniSortMode = "best_match";
@@ -8356,6 +9401,7 @@ window.omniSortMode = "best_match";
 window.setOmniSortMode = function(mode) {
     window.omniSortMode = mode || "best_match";
     window.omniCurrentOffset = 0;
+    window.openLiveJobsDropdown(false);
     window.executeOmniSearch(window.omniCurrentQuery, false);
 };
 
@@ -8364,7 +9410,12 @@ window.setOmniLocationFilter = function(loc) {
     const sel = document.getElementById("omniLocationSelect");
     if (sel && sel.value !== loc) sel.value = loc;
     window.omniCurrentOffset = 0;
-    window.executeOmniSearch(window.omniCurrentQuery, false);
+    if (window.omniActiveLocation !== "all") {
+        window.openLiveJobsDropdown(false);
+        window.executeOmniSearch(window.omniCurrentQuery, false);
+    } else if (window._liveJobsDropdownOpen) {
+        window.executeOmniSearch(window.omniCurrentQuery, false);
+    }
 };
 
 window.setOmniCategoryFilter = function(category) {
@@ -8425,11 +9476,18 @@ window.executeOmniSearch = async function(query = "", append = false, forceRefre
         }
     }
 
+    if (window._omniLoadingTimer) {
+        clearTimeout(window._omniLoadingTimer);
+        window._omniLoadingTimer = null;
+    }
     if (!append) {
-        if (loadingEl) loadingEl.classList.remove("hidden");
-        if (gridEl) gridEl.classList.add("opacity-40", "pointer-events-none");
         if (emptyEl) emptyEl.classList.add("hidden");
         if (loadMoreContainer) loadMoreContainer.classList.add("hidden");
+        // Defer buffer loader briefly so fast cached queries paint instantaneously with zero flash
+        window._omniLoadingTimer = setTimeout(() => {
+            if (loadingEl) loadingEl.classList.remove("hidden");
+            if (gridEl) gridEl.classList.add("opacity-40", "pointer-events-none");
+        }, 260);
     }
 
     try {
@@ -8481,12 +9539,19 @@ window.executeOmniSearch = async function(query = "", append = false, forceRefre
         if (!res.ok) throw new Error("Search API responded with status " + res.status);
         const data = await res.json();
         window.renderOmniResults(data.result, query, append);
+        if (!append && !(typeof window.isJobsWorkspacePage === "function" && window.isJobsWorkspacePage()) && typeof window.syncLatestShowcaseWithQuery === "function") {
+            window.syncLatestShowcaseWithQuery(query || "");
+        }
         const loadMoreBtn = document.getElementById("omniLoadMoreBtn");
         if (loadMoreBtn) {
             loadMoreBtn.disabled = false;
             loadMoreBtn.innerHTML = "<span>Show More Direct Jobs (+5)</span>";
         }
     } catch (err) {
+        if (window._omniLoadingTimer) {
+            clearTimeout(window._omniLoadingTimer);
+            window._omniLoadingTimer = null;
+        }
         if (err.name === "AbortError") return; // Handled silently
         console.warn("[OMNI-SEARCH] Query error:", err);
         if (loadingEl) loadingEl.classList.add("hidden");
@@ -8615,22 +9680,28 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
     const ejLoc = window.escapeClean(ej.location || "Remote / India");
     const ejDate = window.escapeClean(ej.date_posted_str || "Recent");
     const ejUrl = (ej.url && /^(https?:\/\/)/i.test(ej.url)) ? encodeURI(ej.url) : "#";
+    const letter = window.escapeClean(ejComp.charAt(0).toUpperCase() || "L");
 
     if (isBlurredVip) {
         return `
-            <div onclick="window.openVipUpgradeAuth()" class="w-full p-4 rounded-2xl bg-white/95 border border-slate-200/90 hover:border-blue-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer group shadow-2xs">
-                <div class="min-w-0 space-y-1.5 flex-1">
-                    <div class="flex items-center gap-2 flex-wrap">
-                        <span class="text-sm font-extrabold text-slate-900 group-hover:text-blue-700 transition">🏢 ${ejComp}</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 text-blue-800 border border-blue-200">Also on LinkedIn</span>
+            <div onclick="window.openVipUpgradeAuth()" class="almond-job-card w-full p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 cursor-pointer group">
+                <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                    <div class="w-11 h-11 rounded-xl bg-blue-600 text-white font-black text-base flex items-center justify-center shrink-0">
+                        ${letter}
                     </div>
-                    <div class="filter blur-[4.5px] opacity-60 select-none pointer-events-none space-y-0.5">
-                        <h4 class="text-sm font-black text-slate-900">${ejRole}</h4>
-                        <div class="text-xs text-slate-600">📍 ${ejLoc} &bull; ${ejDate}</div>
+                    <div class="min-w-0 space-y-1.5 flex-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="text-xs sm:text-sm font-bold text-slate-700 group-hover:text-slate-950 transition">${ejComp}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Also on LinkedIn</span>
+                        </div>
+                        <div class="filter blur-[4.5px] opacity-60 select-none pointer-events-none space-y-0.5">
+                            <h4 class="text-sm font-extrabold text-slate-950">${ejRole}</h4>
+                            <div class="text-xs text-slate-500">📍 ${ejLoc} &bull; ${ejDate}</div>
+                        </div>
                     </div>
                 </div>
                 <div class="shrink-0">
-                    <button type="button" onclick="event.stopPropagation(); if(!isUserLoggedIn()){window.openAuthModal('signup','signup_links','');}else{window.openUpgradeModal();}" class="px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shadow-xs cursor-pointer">
+                    <button type="button" onclick="event.stopPropagation(); if(!isUserLoggedIn()){window.openAuthModal('signup','signup_links','');}else{window.openUpgradeModal();}" class="px-4 py-2 rounded-xl bg-[#be4215] hover:bg-[#a6360e] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap shadow-xs cursor-pointer">
                         <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                         <span>${(typeof isUserLoggedIn === "function" && isUserLoggedIn()) ? "Unlock with Pro" : "Sign Up Free"}</span>
                     </button>
@@ -8654,37 +9725,43 @@ window.buildExternalLinkedinCardHtml = function(ej, isBlurredVip) {
     window._omniJobRegistry[ejJobId] = ejJobObj;
     const alreadySaved = userLoggedIn ? window.isJobSavedInKanban(ejJobObj) : false;
     const saveBtnClass = alreadySaved
-        ? "omni-save-btn px-3 py-1.5 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-        : "omni-save-btn px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
+        ? "omni-save-btn px-3 py-2 rounded-xl bg-teal-50 text-teal-800 border border-teal-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+        : "omni-save-btn px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shadow-2xs";
     const saveBtnHtml = alreadySaved
-        ? `<i data-lucide="check" class="w-3.5 h-3.5 text-violet-700"></i><span>Saved</span>`
+        ? `<i data-lucide="check" class="w-3.5 h-3.5 text-teal-700"></i><span>Saved</span>`
         : `<i data-lucide="bookmark" class="w-3.5 h-3.5 text-slate-500"></i><span>Save</span>`;
 
     const isAuthLocked = Boolean(ej.is_auth_locked);
+    const ejApplied = window.isJobAppliedDirect(ejJobId);
     const actionEl = isAuthLocked
-        ? window.renderDirectApplyActionHtml({ isAuthLocked: true, isVipLocked: false, safeUrl: "#", compact: true })
-        : `<a href="${ejUrl}" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0 whitespace-nowrap shadow-xs">
-                <span>View on LinkedIn ↗</span>
+        ? window.renderDirectApplyActionHtml({ isAuthLocked: true, isVipLocked: false, safeUrl: "#", compact: true, jobId: ejJobId })
+        : `<a href="${ejUrl}" target="_blank" rel="noopener noreferrer" onclick="window.markJobAppliedDirect('${window.escapeClean(ejJobId)}', this)" class="w-full sm:w-auto px-4 py-2 rounded-xl ${ejApplied ? "bg-emerald-700 hover:bg-emerald-600" : "bg-[#be4215] hover:bg-[#a6360e]"} text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shrink-0 whitespace-nowrap shadow-xs">
+                <span>${ejApplied ? "Applied ✓" : "View on LinkedIn ↗"}</span>
                 <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
            </a>`;
     return `
-        <div class="w-full p-4 rounded-2xl bg-white border border-slate-200 hover:border-slate-300 transition flex flex-col md:flex-row md:items-center justify-between gap-3.5">
-            <div class="min-w-0 space-y-1">
-                <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-sm font-extrabold text-slate-900">${ejComp}</span>
-                    <span class="text-[11px] font-medium text-slate-500">&bull; Also on LinkedIn</span>
-                    <span class="text-[11px] font-medium text-slate-400">&bull; ${ejDate}</span>
+        <div class="almond-job-card w-full p-4 sm:p-5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-3.5">
+            <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                <div class="w-11 h-11 rounded-xl bg-blue-600 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
+                    ${letter}
                 </div>
-                <h4 class="text-sm font-bold text-slate-900">${ejRole}</h4>
-                <div class="text-xs text-slate-500">${ejLoc}</div>
+                <div class="min-w-0 space-y-1">
+                    <div class="omni-applied-pill-slot flex items-center gap-2 flex-wrap">
+                        <span class="text-xs font-bold text-slate-600">${ejComp}</span>
+                        <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sky-50 text-sky-700 border border-sky-200">Also on LinkedIn</span>
+                        <span class="text-[11px] font-medium text-slate-500">&bull; ${ejDate}</span>
+                    </div>
+                    <h4 class="text-sm sm:text-base font-extrabold text-slate-950 leading-snug">${ejRole}</h4>
+                    <div class="text-xs text-slate-600 font-medium">${ejLoc}</div>
+                </div>
             </div>
             <div class="flex items-center justify-end gap-2 shrink-0 pt-2.5 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
-                <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored STAR application pitch">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-slate-500"></i>
+                <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs" title="Generate tailored STAR application pitch">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
                     <span>AI Pitch</span>
                 </button>
 
-                <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored Cover Letter">
+                <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(ejJobId)}', '${window.escapeClean(ejComp)}', '${window.escapeClean(ejRole)}')" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs" title="Generate tailored Cover Letter">
                     <i data-lucide="file-pen-line" class="w-3.5 h-3.5 text-slate-500"></i>
                     <span>Cover Letter</span>
                 </button>
@@ -8812,7 +9889,8 @@ window.formatCenterDateBadge = function(job) {
     let isF = false;
     let isJ = false;
     if (diff === 0) {
-        p = "Just Now";
+        const rawAge = String(job.date_posted_str || "").trim();
+        p = /^(\d+[mh]\s+ago|Just now)$/i.test(rawAge) ? rawAge : "Just Now";
         s = dateMonthDay;
         isF = true;
         isJ = true;
@@ -8840,6 +9918,10 @@ window.formatCenterDateBadge = function(job) {
 };
 
 window.renderOmniResults = function(result, query, append) {
+    if (window._omniLoadingTimer) {
+        clearTimeout(window._omniLoadingTimer);
+        window._omniLoadingTimer = null;
+    }
     const loadingEl = document.getElementById("omniResultsLoading");
     const gridEl = document.getElementById("omniResultsCardsGrid");
     const emptyEl = document.getElementById("omniResultsEmptyState");
@@ -8869,7 +9951,7 @@ window.renderOmniResults = function(result, query, append) {
 
     const editPrefsBtn = document.getElementById("omniEditPrefsBtn");
     if (editPrefsBtn) {
-        editPrefsBtn.classList.toggle("hidden", Boolean(window.omniMatchResumeMode));
+        editPrefsBtn.classList.remove("hidden");
     }
 
     if (headerTitle) {
@@ -8899,7 +9981,7 @@ window.renderOmniResults = function(result, query, append) {
     if (!append && result.is_broadened && items.length > 0) {
         const notice = document.createElement("div");
         notice.id = "omniBroadenedNoticeBanner";
-        notice.className = "w-full mb-3 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-medium text-slate-700 flex items-center justify-between gap-2";
+        notice.className = "w-full mb-2 px-4 py-2.5 rounded-xl bg-[#fcf3e4] border border-[#ecd5b2] text-xs font-semibold text-[#6d451a] flex items-center justify-between gap-2 shadow-2xs";
         notice.innerHTML = `<span>${window.escapeClean(result.fallback_note || "Showing close matches — we widened your filters to include related openings.")}</span>`;
         gridEl.appendChild(notice);
     }
@@ -8965,15 +10047,15 @@ window.renderOmniResults = function(result, query, append) {
         // Consistent Single Gate Divider before the 11th job (index 10)
         if (!userPaid && !append && jobIdx === freeLimit) {
             const vipCard = document.createElement("div");
-            vipCard.className = "w-full p-6 sm:p-8 rounded-3xl bg-slate-950 text-white text-center space-y-4 my-4 shadow-xl border border-slate-800";
+            vipCard.className = "almond-jobs-teal-banner w-full p-6 sm:p-8 rounded-3xl text-white text-center space-y-4 my-4 shadow-lg";
             if (!userLoggedIn) {
                 vipCard.innerHTML = `
                     <h3 class="text-xl sm:text-2xl font-black tracking-tight">You've seen ${freeLimit} of ${total.toLocaleString()} matches.</h3>
-                    <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                    <p class="text-xs sm:text-sm text-teal-100/85 max-w-md mx-auto">
                         Create a free account in seconds to unlock more direct company career links.
                     </p>
                     <div class="pt-1 flex justify-center">
-                        <button type="button" onclick="window.openAuthModal('signup', 'signup_links', '')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-600 text-white font-bold text-xs sm:text-sm transition shadow-md cursor-pointer flex items-center justify-center gap-2">
+                        <button type="button" onclick="window.openAuthModal('signup', 'signup_links', '')" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[#0d9488] hover:bg-[#14b8a6] text-white font-bold text-xs sm:text-sm transition shadow-md cursor-pointer flex items-center justify-center gap-2">
                             <span>Sign Up Free</span>
                             <i data-lucide="arrow-right" class="w-4 h-4"></i>
                         </button>
@@ -8982,11 +10064,11 @@ window.renderOmniResults = function(result, query, append) {
             } else {
                 vipCard.innerHTML = `
                     <h3 class="text-xl sm:text-2xl font-black tracking-tight">Unlock All ${total.toLocaleString()} Matches with Pro</h3>
-                    <p class="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                    <p class="text-xs sm:text-sm text-teal-100/85 max-w-md mx-auto">
                         Fresh openings from the last 4 days and matches beyond the first ${freeLimit} are unlocked for Pro members.
                     </p>
                     <div class="pt-1 flex justify-center">
-                        <button type="button" onclick="window.openUpgradeModal()" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-violet-700 hover:bg-violet-600 text-white font-bold text-xs sm:text-sm transition shadow-md cursor-pointer flex items-center justify-center gap-2">
+                        <button type="button" onclick="window.openUpgradeModal()" class="w-full sm:w-auto px-8 py-3.5 rounded-full bg-[#0d9488] hover:bg-[#14b8a6] text-white font-bold text-xs sm:text-sm transition shadow-md cursor-pointer flex items-center justify-center gap-2">
                             <i data-lucide="crown" class="w-4 h-4"></i>
                             <span>Unlock with Pro</span>
                         </button>
@@ -8996,9 +10078,11 @@ window.renderOmniResults = function(result, query, append) {
             gridEl.appendChild(vipCard);
         }
 
+        const isTopFeatured = (!append && jobIdx === 0 && !isBlurredVip);
+        const cardSurfaceCls = isTopFeatured ? "almond-job-card almond-job-card--featured" : "almond-job-card";
         const card = document.createElement("div");
         if (isBlurredVip) {
-            card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white/95 border border-slate-200/90 shadow-2xs hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group cursor-pointer relative overflow-hidden";
+            card.className = `${cardSurfaceCls} w-full p-4 sm:p-5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 group cursor-pointer relative overflow-hidden`;
             card.onclick = () => {
                 if (!userLoggedIn) {
                     window.openAuthModal("signup", "signup_links", "");
@@ -9007,7 +10091,7 @@ window.renderOmniResults = function(result, query, append) {
                 }
             };
         } else {
-            card.className = "w-full p-4 sm:p-5 rounded-2xl bg-white border border-slate-200/90 shadow-2xs hover:shadow-md hover:border-violet-300 transition-all duration-200 flex flex-col md:flex-row md:items-center justify-between gap-4 group";
+            card.className = `${cardSurfaceCls} w-full p-4 sm:p-5 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4 group`;
         }
 
         const compName = window.escapeClean(job.company || "Direct Corporate");
@@ -9033,14 +10117,21 @@ window.renderOmniResults = function(result, query, append) {
             return s;
         };
         const displayComp = window.escapeClean(formatCompanyLabel(compName));
-        const hasActiveMatchContext = Boolean(window.omniMatchResumeMode) && Array.isArray(window.activeParsedSkills) && window.activeParsedSkills.length > 0;
+        const activeUserSkills = (Array.isArray(window.omniDerivedSkills) && window.omniDerivedSkills.length > 0)
+            ? window.omniDerivedSkills
+            : (Array.isArray(window.activeParsedSkills) ? window.activeParsedSkills : []);
+        const hasActiveMatchContext = activeUserSkills.length > 0;
         const matchPct = (typeof job.match_score === "number" && job.match_score > 0) ? Math.min(99, Math.max(50, Math.round(job.match_score))) : 0;
-        const matchBadgeHtml = !isBlurredVip
-            ? ((hasActiveMatchContext && matchPct > 0)
-                ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-600">${matchPct}% Match</span>`
-                : `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Verified Portal</span>`)
+        const matchBadgeHtml = !isBlurredVip && hasActiveMatchContext && matchPct > 0
+            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-teal-50 text-teal-800 border border-teal-200">${matchPct}% Match</span>`
+            : "";
+        const matchedCardSkills = !isBlurredVip ? window.computeCardMatchedSkills(job, activeUserSkills) : [];
+        const matchedSkillsRowHtml = matchedCardSkills.length > 0
+            ? `<div class="flex flex-wrap items-center gap-1.5 pt-0.5">${matchedCardSkills.map(sk => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-teal-50/90 text-teal-800 border border-teal-200"><span>✓</span><span>${window.escapeClean(sk)}</span></span>`).join("")}</div>`
             : "";
         const letter = window.escapeClean(displayComp.charAt(0).toUpperCase());
+        const avatarColors = ["bg-blue-600", "bg-[#0d9488]", "bg-indigo-600", "bg-emerald-600", "bg-slate-800"];
+        const avatarBg = avatarColors[(displayComp.charCodeAt(0) || 0) % avatarColors.length];
         const safeUrl = (job.url && /^(https?:\/\/)/i.test(job.url)) ? encodeURI(job.url) : "#";
         let portalHost = "";
         if (safeUrl && safeUrl !== "#") {
@@ -9048,9 +10139,9 @@ window.renderOmniResults = function(result, query, append) {
                 portalHost = new URL(safeUrl).hostname.replace(/^www\./i, "");
             } catch (_) {}
         }
-        const portalHostBadgeHtml = (!isBlurredVip && portalHost)
-            ? `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-violet-50 text-violet-700 border border-violet-200/70" title="Direct corporate application portal">${window.escapeClean(portalHost)}</span>`
-            : "";
+        const verifiedPortalSubline = portalHost
+            ? `Verified Company Portal (${window.escapeClean(portalHost)})`
+            : `Verified Company Portal (${portalProvider})`;
 
         const jobObj = {
             id: job.id || (compName + "_" + roleName),
@@ -9067,19 +10158,23 @@ window.renderOmniResults = function(result, query, append) {
 
         window._omniJobRegistry[jobObj.id] = jobObj;
         const alreadySaved = userLoggedIn ? window.isJobSavedInKanban(jobObj) : false;
+        const alreadyApplied = window.isJobAppliedDirect(jobObj.id);
+        const appliedBadgeHtml = !isBlurredVip && alreadyApplied
+            ? `<span class="omni-applied-badge inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Applied ✓</span>`
+            : "";
 
         let applyActionHtml = "";
         if (isFreeJob) {
             if (safeUrl && safeUrl !== "#" && safeUrl !== "#signup-required") {
                 applyActionHtml = `
-                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="omni-apply-btn w-full sm:w-auto px-5 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
-                        <span>Apply Direct</span>
+                    <a href="${safeUrl}" target="_blank" rel="noopener noreferrer" onclick="window.markJobAppliedDirect('${window.escapeClean(jobObj.id)}', this)" class="omni-apply-btn w-full sm:w-auto px-5 py-2.5 rounded-xl ${alreadyApplied ? "bg-emerald-700 hover:bg-emerald-600" : "bg-[#be4215] hover:bg-[#a6360e]"} text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition cursor-pointer whitespace-nowrap">
+                        <span>${alreadyApplied ? "Applied ✓" : "Apply Direct"}</span>
                         <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
                     </a>
                 `;
             } else {
                 applyActionHtml = `
-                    <span class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 text-slate-500 border border-slate-200 font-semibold text-xs flex items-center justify-center whitespace-nowrap">
+                    <span class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 font-semibold text-xs flex items-center justify-center whitespace-nowrap">
                         Direct Link Unavailable
                     </span>
                 `;
@@ -9091,11 +10186,11 @@ window.renderOmniResults = function(result, query, append) {
                 : "event.stopPropagation(); window.openUpgradeModal();";
             applyActionHtml = `
                 <div class="flex flex-col items-end gap-1">
-                    <button type="button" onclick="${lockClick}" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                    <button type="button" onclick="${lockClick}" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#be4215] hover:bg-[#a6360e] text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
                         <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                         <span>${lockLabel}</span>
                     </button>
-                    <span class="text-[10px] font-semibold text-violet-700">Early-bird window &bull; Direct company link</span>
+                    <span class="text-[10px] font-semibold text-[#b45309]">Early-bird window &bull; Direct company link</span>
                 </div>
             `;
         } else {
@@ -9103,32 +10198,33 @@ window.renderOmniResults = function(result, query, append) {
                 isAuthLocked,
                 isVipLocked: isLocked,
                 safeUrl,
-                externalLabel: "Apply Direct ↗"
+                externalLabel: "Apply Direct ↗",
+                jobId: jobObj.id
             });
         }
 
         const saveBtnClass = alreadySaved
-            ? "omni-save-btn px-3 py-1.5 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
-            : "omni-save-btn px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap";
+            ? "omni-save-btn px-3 py-2 rounded-xl bg-teal-50 text-teal-800 border border-teal-300 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
+            : "omni-save-btn px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap shadow-2xs";
 
         const saveBtnHtml = alreadySaved
-            ? `<i data-lucide="check" class="w-3.5 h-3.5 text-violet-700"></i><span>Saved</span>`
+            ? `<i data-lucide="check" class="w-3.5 h-3.5 text-teal-700"></i><span>Saved</span>`
             : `<i data-lucide="bookmark" class="w-3.5 h-3.5 text-slate-500"></i><span>Save</span>`;
 
         const dateInlineHtml = dateBadge.isJustNow
-            ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700 just-now-blink"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span><span>Just Now</span></span>`
-            : `<span class="text-xs font-medium text-slate-400 whitespace-nowrap">${dateBadge.primary || dateBadge.primaryText || "Verified"}${(dateBadge.secondary || dateBadge.exactDateStr) ? " &bull; " + (dateBadge.secondary || dateBadge.exactDateStr) : ""}</span>`;
+            ? `<span class="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 just-now-dot-pulse"></span><span>Just Now &bull; Early Window</span></span>`
+            : `<span class="text-[11px] font-medium text-slate-500 whitespace-nowrap">${dateBadge.primary || dateBadge.primaryText || "Verified"}${(dateBadge.secondary || dateBadge.exactDateStr) ? " &bull; " + (dateBadge.secondary || dateBadge.exactDateStr) : ""}${dateBadge.isFresh ? ' <span class="text-teal-700 font-semibold">&bull; Day-0</span>' : ""}</span>`;
 
         if (isBlurredVip) {
-            // Blurred VIP Card: UNBLURRED Company Name zone, BLURRED details, NO match percentage badge
+            // Blurred VIP Card: Crisp White Card Surface, UNBLURRED Company Name zone, BLURRED details
             card.innerHTML = `
                 <div class="flex items-start gap-3.5 min-w-0 flex-1">
-                    <div class="w-11 h-11 rounded-xl bg-slate-900 text-white font-bold text-base flex items-center justify-center shrink-0">
+                    <div class="w-11 h-11 rounded-xl ${avatarBg} text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
                         ${letter}
                     </div>
                     <div class="min-w-0 flex-1 space-y-1.5">
                         <div class="flex items-center gap-2 flex-wrap">
-                            <h4 class="text-base font-extrabold text-slate-950 tracking-tight leading-tight group-hover:text-violet-700 transition">
+                            <h4 class="text-xs sm:text-sm font-bold text-slate-700 tracking-tight leading-tight group-hover:text-slate-950 transition">
                                 ${displayComp}
                             </h4>
                             <span class="text-[11px] font-medium text-slate-500">Verified Corporate</span>
@@ -9136,14 +10232,14 @@ window.renderOmniResults = function(result, query, append) {
 
                         <!-- BLURRED Details Zone (Role, Package, Location) -->
                         <div class="filter blur-[4.5px] opacity-60 select-none pointer-events-none space-y-1">
-                            <div class="text-xs sm:text-sm font-semibold text-slate-800 leading-snug">
+                            <div class="text-sm sm:text-base font-extrabold text-slate-950 leading-snug">
                                 ${roleName}
                             </div>
-                            <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 font-medium">
-                                <span class="font-semibold text-slate-700">${pkgDisplay}</span>
-                                <span class="text-slate-300">&bull;</span>
+                            <div class="flex flex-wrap items-center gap-1.5 text-xs text-slate-600 font-medium">
+                                <span>${pkgDisplay}</span>
+                                <span class="text-slate-400">&bull;</span>
                                 <span>${locName}</span>
-                                <span class="text-slate-300">&bull;</span>
+                                <span class="text-slate-400">&bull;</span>
                                 <span>${empType}</span>
                             </div>
                         </div>
@@ -9159,45 +10255,50 @@ window.renderOmniResults = function(result, query, append) {
                 </div>
             `;
         } else {
-            // Standard Unrestricted Card (Clean 60-30-10 Hierarchy)
+            // Standard Unrestricted Card (Clean White Card + Teal Border Accent + Teal Apply Direct CTA)
             card.innerHTML = `
             <div class="flex items-start gap-3.5 min-w-0 flex-1">
-                <div class="w-11 h-11 rounded-xl bg-slate-900 text-white font-bold text-base flex items-center justify-center shrink-0">
+                <div class="w-11 h-11 rounded-xl ${avatarBg} text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
                     ${letter}
                 </div>
                 <div class="min-w-0 flex-1 space-y-1">
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <h4 class="text-base font-extrabold text-slate-950 tracking-tight leading-tight">
+                        <div class="omni-applied-pill-slot flex items-center gap-2 flex-wrap">
+                            <h4 class="text-xs font-bold text-slate-600 tracking-tight leading-tight">
                                 ${displayComp}
                             </h4>
                             ${matchBadgeHtml}
-                            ${portalHostBadgeHtml}
+                            ${appliedBadgeHtml}
                         </div>
                         ${dateInlineHtml}
                     </div>
-                    <div class="text-sm font-bold text-slate-900 leading-snug">
+                    <div class="text-sm sm:text-base font-extrabold text-slate-950 leading-snug">
                         ${roleName}
                     </div>
-                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 font-medium pt-0.5">
-                        <span class="font-semibold text-slate-800">${pkgDisplay}</span>
-                        <span class="text-slate-300">&bull;</span>
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-600 font-medium">
+                        <span class="text-slate-800 font-semibold">${pkgDisplay}</span>
+                        <span class="text-slate-400">&bull;</span>
                         <span title="${window.escapeClean(job.location || '')}">${locName}</span>
-                        <span class="text-slate-300">&bull;</span>
+                        <span class="text-slate-400">&bull;</span>
                         <span>${empType}</span>
+                    </div>
+                    ${matchedSkillsRowHtml}
+                    <div class="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700 pt-0.5">
+                        <span class="w-3.5 h-3.5 rounded-full bg-emerald-100 text-emerald-700 inline-flex items-center justify-center text-[9px] font-black">✓</span>
+                        <span>${verifiedPortalSubline}</span>
                     </div>
                 </div>
             </div>
 
-            <!-- Right / Bottom Zone: Uniform Secondary Tools + Single Royal Indigo Primary CTA -->
+            <!-- Right / Bottom Zone: Crisp Light Secondary Tools + Teal Primary CTA -->
             <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-3 md:pt-0 border-t md:border-t-0 border-slate-100 flex-wrap">
                 <div class="flex items-center gap-1.5 flex-wrap">
-                    <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored STAR application pitch">
-                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-slate-500"></i>
+                    <button type="button" onclick="window.openOmniPitchModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs" title="Generate tailored STAR application pitch">
+                        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>
                         <span>AI Pitch</span>
                     </button>
 
-                    <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer" title="Generate tailored Cover Letter">
+                    <button type="button" onclick="window.openOmniCoverLetterModal('${window.escapeClean(jobObj.id)}', '${window.escapeClean(compName)}', '${window.escapeClean(roleName)}')" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs" title="Generate tailored Cover Letter">
                         <i data-lucide="file-pen-line" class="w-3.5 h-3.5 text-slate-500"></i>
                         <span>Cover Letter</span>
                     </button>
@@ -9217,23 +10318,23 @@ window.renderOmniResults = function(result, query, append) {
     // Single-Digit Helper Notice: If matching jobs are < 10, prompt user to adjust filters
     if (!append && displayItems.length > 0 && displayItems.length < 10) {
         const singleNotice = document.createElement("div");
-        singleNotice.className = "w-full my-6 p-6 rounded-2xl bg-gradient-to-r from-violet-50/90 via-slate-50 to-indigo-50/90 border border-violet-100 text-center space-y-2.5 shadow-2xs";
+        singleNotice.className = "almond-job-card w-full my-6 p-6 rounded-2xl text-center space-y-2.5";
         singleNotice.innerHTML = `
-            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-violet-100 text-violet-900 text-xs font-bold">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-bold">
                 <span>⚡</span>
                 <span>Specific Filter Matches (${displayItems.length} jobs found)</span>
             </div>
-            <h4 class="text-base sm:text-lg font-black text-slate-900 tracking-tight">
+            <h4 class="text-base sm:text-lg font-black text-slate-950 tracking-tight">
                 Showing specific matches for your current filter
             </h4>
             <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto">
-                Adjust or broaden your location and role filters to explore <strong>3,315,000+</strong> direct corporate jobs across all global hubs.
+                Adjust or broaden your location and role filters to explore <strong class="text-slate-950">3,315,000+</strong> direct corporate jobs across all global hubs.
             </p>
             <div class="pt-1 flex items-center justify-center gap-2.5">
-                <button type="button" onclick="openSuperOnboarding(1)" class="px-5 py-2.5 rounded-xl bg-slate-950 hover:bg-violet-700 text-white font-bold text-xs transition cursor-pointer flex items-center gap-1.5 shadow-xs">
-                    <span>✏️ Edit Target Profile</span>
+                <button type="button" onclick="openUnifiedPreferencesSheet()" class="almond-cta-teal px-5 py-2.5 rounded-xl text-white font-bold text-xs cursor-pointer flex items-center gap-1.5">
+                    <span>✏️ Edit Preferences</span>
                 </button>
-                <button type="button" onclick="window.clearOmniSearch ? window.clearOmniSearch() : (window.location.href='/')" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs transition cursor-pointer">
+                <button type="button" onclick="window.clearOmniSearch ? window.clearOmniSearch() : (window.location.href='/')" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 font-bold text-xs transition cursor-pointer">
                     Clear Filters
                 </button>
             </div>
@@ -9247,18 +10348,18 @@ window.renderOmniResults = function(result, query, append) {
             loadMoreContainer.classList.remove("hidden");
             const remainingMatches = Math.max(0, total - freeLimit);
             loadMoreContainer.innerHTML = userLoggedIn
-                ? `<button type="button" id="omniLoadMoreBtn" onclick="window.openUpgradeModal()" class="px-6 py-2.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
+                ? `<button type="button" id="omniLoadMoreBtn" onclick="window.openUpgradeModal()" class="px-6 py-2.5 rounded-full bg-[#be4215] hover:bg-[#a6360e] text-white font-bold text-xs shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
                         <i data-lucide="crown" class="w-3.5 h-3.5"></i>
                         <span>Unlock All ${remainingMatches.toLocaleString()} Remaining Matches</span>
                    </button>`
-                : `<button type="button" id="omniLoadMoreBtn" onclick="window.openAuthModal('signup', 'signup_links', '')" class="px-6 py-2.5 rounded-full bg-violet-700 hover:bg-violet-800 text-white font-bold text-xs shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
+                : `<button type="button" id="omniLoadMoreBtn" onclick="window.openAuthModal('signup', 'signup_links', '')" class="px-6 py-2.5 rounded-full bg-[#be4215] hover:bg-[#a6360e] text-white font-bold text-xs shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
                         <i data-lucide="lock" class="w-3.5 h-3.5"></i>
                         <span>Sign Up Free to Unlock ${remainingMatches.toLocaleString()} More Jobs</span>
                    </button>`;
         } else if (total > (window.omniCurrentItems || []).length) {
             loadMoreContainer.classList.remove("hidden");
             loadMoreContainer.innerHTML = `
-                <button type="button" id="omniLoadMoreBtn" onclick="loadMoreOmniResults()" class="px-5 py-2.5 rounded-full bg-white hover:bg-slate-50 text-slate-800 hover:text-violet-700 font-bold text-xs border border-slate-200 shadow-2xs hover:shadow-xs transition cursor-pointer inline-flex items-center gap-1.5">
+                <button type="button" id="omniLoadMoreBtn" onclick="loadMoreOmniResults()" class="px-5 py-2.5 rounded-full bg-[#16161b] hover:bg-[#1e1e26] text-zinc-200 hover:text-white font-bold text-xs border border-white/15 shadow-sm transition cursor-pointer inline-flex items-center gap-1.5">
                     <span>Show More Direct Jobs (+5)</span>
                 </button>`;
         } else {
@@ -9274,21 +10375,21 @@ window.renderOmniResults = function(result, query, append) {
         if (extJobs.length > 0 && gridEl.parentElement) {
             extSection = document.createElement("div");
             extSection.id = "omniExternalJobsSection";
-            extSection.className = "mt-8 pt-6 border-t border-slate-200/90 space-y-3.5";
+            extSection.className = "mt-8 pt-6 border-t border-white/10 space-y-3.5";
 
             const cardsHtml = extJobs.map((ej, idx) => window.buildExternalLinkedinCardHtml(ej, !userPaid && idx >= 10)).join("");
 
             extSection.innerHTML = `
-                <div class="px-3.5 py-2 sm:py-2.5 rounded-xl bg-slate-100/90 border border-slate-200/90 flex items-center justify-between gap-2.5 text-slate-700 shadow-2xs">
+                <div class="px-3.5 py-2.5 rounded-xl bg-[#16161b] border border-white/10 flex items-center justify-between gap-2.5 text-zinc-300 shadow-sm">
                     <div class="flex items-center gap-2 min-w-0">
-                        <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white text-[10px] font-bold uppercase tracking-wider shrink-0 flex items-center gap-1">
+                        <span class="px-2 py-0.5 rounded-md bg-blue-500/15 border border-blue-500/30 text-blue-300 text-[10px] font-bold uppercase tracking-wider shrink-0 flex items-center gap-1">
                             <span>Also on LinkedIn</span>
                         </span>
-                        <p class="text-[11px] sm:text-xs text-slate-600 truncate sm:whitespace-normal font-medium">
-                            Third-party public job posts — separate from our direct company career pages above.
+                        <p class="text-[11px] sm:text-xs text-zinc-400 truncate sm:whitespace-normal font-medium">
+                            Third-party public job posts — styled uniformly with our direct company career pages above.
                         </p>
                     </div>
-                    <span class="hidden md:inline-flex items-center text-[10px] font-semibold text-slate-500 shrink-0">
+                    <span class="hidden md:inline-flex items-center text-[10px] font-semibold text-zinc-400 shrink-0">
                         External Public Posts
                     </span>
                 </div>
@@ -9296,7 +10397,7 @@ window.renderOmniResults = function(result, query, append) {
                     ${cardsHtml}
                 </div>
                 <div class="pt-2 text-center">
-                    <button type="button" id="omniLoadMoreLinkedinBtn" onclick="loadMoreLinkedinResults()" class="px-5 py-2.5 rounded-full bg-white hover:bg-blue-50 text-blue-700 font-bold text-xs border border-blue-200 shadow-2xs hover:shadow-xs transition cursor-pointer">
+                    <button type="button" id="omniLoadMoreLinkedinBtn" onclick="loadMoreLinkedinResults()" class="px-5 py-2.5 rounded-full bg-[#16161b] hover:bg-[#1e1e26] text-blue-300 hover:text-white font-bold text-xs border border-blue-500/30 shadow-sm transition cursor-pointer">
                         Show More LinkedIn Jobs
                     </button>
                 </div>
@@ -9802,6 +10903,66 @@ window.updateOmniPillStyles = function() {
     });
 };
 
+window._uploadResumeFileToApi = async function(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const candUid = localStorage.getItem("almond_user_id") || "";
+    if (candUid) formData.append("user_id", candUid);
+
+    const resp = await fetch("/api/upload-resume", { method: "POST", body: formData });
+    if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        if (resp.status === 403) {
+            if (typeof window.openProFeatureGateModal === "function") {
+                window.openProFeatureGateModal(
+                    "Resume Upload Limit Reached",
+                    errData.detail || "You have reached the Free plan limit of 5 resume uploads. Upgrade to Pro for unlimited resume matching and deep ATS access."
+                );
+            } else if (typeof window.openVipPassModal === "function") {
+                window.openVipPassModal();
+            }
+        }
+        throw new Error(errData.detail || "Failed to parse resume.");
+    }
+    const data = await resp.json();
+    return data.profile || {};
+};
+
+window.handleOnboardStep5Resume = async function(event) {
+    const file = event && event.target && event.target.files && event.target.files[0];
+    if (!file) return;
+    const statusEl = document.getElementById("onboardStep5ResumeStatus");
+    const finishLbl = document.getElementById("onboardFinishBtnLabel");
+    if (statusEl) {
+        statusEl.classList.remove("hidden");
+        statusEl.textContent = `Parsing ${file.name}...`;
+    }
+    try {
+        const profile = await window._uploadResumeFileToApi(file);
+        window.omniUploadedFileName = file.name || "";
+        window.omniCurrentProfile = profile;
+        window.omniDerivedSkills = Array.isArray(profile.skills) ? [...profile.skills] : [];
+        if (!window.onboardState.role && profile.current_role) {
+            window.onboardState.role = profile.current_role;
+        }
+        window._onboardResumeUploaded = true;
+        if (statusEl) {
+            const skillCount = window.omniDerivedSkills.length;
+            statusEl.textContent = `✓ ${file.name} (${skillCount} skills ready for 100% match)`;
+        }
+        if (finishLbl) {
+            finishLbl.textContent = "Match 100% With My Resume";
+        }
+    } catch (err) {
+        if (statusEl) {
+            statusEl.classList.remove("hidden");
+            statusEl.textContent = "Upload skipped: " + err.message;
+        }
+    } finally {
+        if (event && event.target) event.target.value = "";
+    }
+};
+
 window.handleOmniResumeSelected = async function(event) {
     const file = event && event.target && event.target.files && event.target.files[0];
     if (!file) return;
@@ -9811,34 +10972,8 @@ window.handleOmniResumeSelected = async function(event) {
     const originalLabel = uploadLabel ? uploadLabel.textContent : "Drop Resume (PDF/DOCX)";
     if (uploadLabel) uploadLabel.textContent = "Analyzing Profile Vector...";
 
-    const formData = new FormData();
-    formData.append("file", file);
-    const candUid2 = localStorage.getItem("almond_user_id") || "";
-    if (candUid2) {
-        formData.append("user_id", candUid2);
-    }
-
     try {
-        const resp = await fetch("/api/upload-resume", {
-            method: "POST",
-            body: formData
-        });
-        if (!resp.ok) {
-            const errData = await resp.json().catch(() => ({}));
-            if (resp.status === 403) {
-                if (typeof window.openProFeatureGateModal === "function") {
-                    window.openProFeatureGateModal(
-                        "Resume Upload Limit Reached",
-                        errData.detail || "You have reached the Free plan limit of 5 resume uploads. Upgrade to Pro for unlimited resume matching and deep ATS access."
-                    );
-                } else if (typeof window.openVipPassModal === "function") {
-                    window.openVipPassModal();
-                }
-            }
-            throw new Error(errData.detail || "Failed to parse resume.");
-        }
-        const data = await resp.json();
-        const profile = data.profile || {};
+        const profile = await window._uploadResumeFileToApi(file);
         window.omniCurrentProfile = profile;
         if (typeof window.almondTrackFunnel === "function") {
             window.almondTrackFunnel("resume_upload", {
@@ -9947,8 +11082,10 @@ window.closeOmniCriteriaModal = function() {
 
 window.submitOmniCriteria = async function() {
     const role = (document.getElementById("omniCriteriaTargetRole")?.value || "").trim();
+    const expSelect = document.getElementById("omniCriteriaExpSelect");
+    const expStr = expSelect ? expSelect.value : "";
     const pkgSelect = document.getElementById("omniCriteriaPackageSelect");
-    const pkgVal = pkgSelect ? parseFloat(pkgSelect.value) || 0 : 7;
+    const pkgVal = pkgSelect ? parseFloat(pkgSelect.value) || 0 : 0;
     const freshnessSelect = document.getElementById("omniCriteriaFreshnessSelect");
     const maxDaysVal = freshnessSelect ? parseInt(freshnessSelect.value, 10) || 0 : 0;
 
@@ -9962,14 +11099,18 @@ window.submitOmniCriteria = async function() {
 
     const selectedLocs = window.omniSelectedLocations || [];
     const locErrEl = document.getElementById("omniLocationError");
-    if (selectedLocs.length === 0) {
-        if (locErrEl) locErrEl.classList.remove("hidden");
-        if (locInputEl) locInputEl.focus();
-        return;
-    }
     if (locErrEl) locErrEl.classList.add("hidden");
 
-    const loc = selectedLocs.join(",");
+    const loc = selectedLocs.length > 0 ? selectedLocs.join(",") : "all";
+    window.omniActiveExperience = (expStr !== "") ? parseInt(expStr, 10) : null;
+    try {
+        window.onboardState = window.onboardState || {};
+        if (role) window.onboardState.role = role;
+        window.onboardState.experience = expStr;
+        window.onboardState.packageLpa = pkgVal;
+        window.onboardState.locations = selectedLocs.length > 0 ? [...selectedLocs] : [];
+        localStorage.setItem("almond_candidate_preferences", JSON.stringify(window.onboardState));
+    } catch (_) {}
     const workMode = document.querySelector('input[name="omni_work_mode"]:checked')?.value || "all";
     const contractType = document.querySelector('input[name="omni_contract_type"]:checked')?.value || "all";
 
@@ -9983,9 +11124,26 @@ window.submitOmniCriteria = async function() {
     if (sortSel) sortSel.value = "best_match";
     window.currentProfile = window.omniCurrentProfile || { name: "Candidate", role: role, skills: window.omniDerivedSkills || [] };
 
-    // Do NOT restrict search query strictly to designation: role is optional criteria
     window.omniTargetRole = role;
-    window.omniMatchResumeMode = true;
+    window.omniMatchResumeMode = Boolean((window.omniDerivedSkills && window.omniDerivedSkills.length > 0) || window.omniUploadedFileName);
+    if (typeof window._applyJobsSearchAndSelectControls === "function") {
+        window._applyJobsSearchAndSelectControls({ q: role, loc: selectedLocs.join(",") || "all", exp: expStr, pkg: pkgVal || 0, mode: workMode || "all" });
+    }
+    const locSel = document.getElementById("omniLocationSelect");
+    if (locSel) {
+        const firstLoc = (selectedLocs[0] || "all");
+        const found = Array.from(locSel.options).find(o => o.value.toLowerCase() === firstLoc.toLowerCase());
+        if (found) locSel.value = found.value;
+        else if (firstLoc !== "all") {
+            const c = document.createElement("option");
+            c.value = firstLoc;
+            c.textContent = firstLoc;
+            locSel.appendChild(c);
+            locSel.value = firstLoc;
+        } else {
+            locSel.value = "all";
+        }
+    }
 
     // Clean up omni search input box
     const input = document.getElementById("omniSearchInput");
@@ -9996,19 +11154,40 @@ window.submitOmniCriteria = async function() {
 
     window.closeOmniCriteriaModal();
 
+    try {
+        sessionStorage.setItem("almond_resume_session", JSON.stringify({
+            profile: window.omniCurrentProfile || {},
+            skills: window.omniDerivedSkills || [],
+            fileName: window.omniUploadedFileName || "",
+            targetRole: role,
+            location: loc,
+            minLpa: pkgVal,
+            workMode: workMode,
+            contractType: contractType,
+            maxDays: maxDaysVal
+        }));
+    } catch (_) {}
+
+    if (!window.isJobsWorkspacePage()) {
+        window.location.href = window.buildJobsPageUrl({ resume: 1, loc: loc, pkg: pkgVal, mode: workMode });
+        return;
+    }
+
     if (typeof window.renderActiveResumeCard === "function") {
         window.renderActiveResumeCard();
     }
 
-    // Reveal search results container
     const streamContainer = document.getElementById("omniSearchResultsContainer");
-    if (streamContainer) {
-        streamContainer.classList.remove("hidden");
-    }
+    if (streamContainer) streamContainer.classList.remove("hidden");
+    if (typeof window.openLiveJobsDropdown === "function") window.openLiveJobsDropdown(false);
 
-    window.omniCurrentQuery = "";
+    try { window.history.replaceState({}, "", window.buildJobsPageUrl({ resume: 1, loc: loc, pkg: pkgVal, mode: workMode })); } catch (_) {}
+    const qExec = window.omniMatchResumeMode ? "" : role;
+    const si = document.getElementById("omniSearchInput");
+    if (si && qExec) si.value = qExec;
+    window.omniCurrentQuery = qExec;
     window.omniCurrentOffset = 0;
-    await window.executeOmniSearch("", false);
+    await window.executeOmniSearch(qExec, false);
 
     const scrollTarget = document.getElementById("omniActiveResumeCard") || streamContainer;
     if (scrollTarget) {
@@ -10052,30 +11231,34 @@ window.initOmniSearch = function() {
         });
     }
 
-    const searchContainer = document.getElementById("omniSearchBarContainer");
-    if (searchContainer) {
+    const _bindResumeDropzone = (el, hoverClasses) => {
+        if (!el || el.dataset.dropBound === "true") return;
+        el.dataset.dropBound = "true";
         ["dragenter", "dragover"].forEach(evtName => {
-            searchContainer.addEventListener(evtName, (e) => {
+            el.addEventListener(evtName, (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                searchContainer.classList.add("ring-2", "ring-violet-500", "bg-violet-50/50");
+                el.classList.add(...hoverClasses);
             });
         });
         ["dragleave", "drop"].forEach(evtName => {
-            searchContainer.addEventListener(evtName, (e) => {
+            el.addEventListener(evtName, (e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                searchContainer.classList.remove("ring-2", "ring-violet-500", "bg-violet-50/50");
+                el.classList.remove(...hoverClasses);
             });
         });
-        searchContainer.addEventListener("drop", (e) => {
+        el.addEventListener("drop", (e) => {
             e.preventDefault();
             const files = e.dataTransfer && e.dataTransfer.files;
             if (files && files.length > 0) {
                 window.handleOmniResumeSelected({ target: { files: files } });
             }
         });
-    }
+    };
+
+    _bindResumeDropzone(document.getElementById("omniSearchBarContainer"), ["ring-2", "ring-[#c83223]", "bg-rose-50/40"]);
+    _bindResumeDropzone(document.getElementById("omniCriteriaDropzone"), ["border-[#c83223]", "bg-rose-50/70"]);
 
     // Auto-close location dropdown on outside click
     document.addEventListener("click", (e) => {
@@ -10093,11 +11276,19 @@ window.applyQuickJobFilter = function(preset, clickedBtn) {
         window.almondTrackFunnel("filter_chip_click", { meta: { chip: preset, label: chipLabel } });
     } catch (_) {}
     document.querySelectorAll(".omni-quick-chip").forEach(btn => {
-        const isFreeBtn = btn.getAttribute("data-quick-filter") === "free";
-        if (btn === clickedBtn) {
-            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-bold bg-slate-900 text-white border border-slate-900 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
+        const isMatch = (btn === clickedBtn) || (preset && btn.getAttribute("data-quick-filter") === preset);
+        if (isMatch) {
+            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#be4215] text-white border border-[#be4215] shadow-xs transition cursor-pointer flex items-center gap-1.5";
         } else {
-            btn.className = "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-2xs transition cursor-pointer flex items-center gap-1.5";
+            btn.className = "omni-quick-chip shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#fcf7ef] hover:bg-[#f6ede0] text-[#5c4534] border border-[#eadcc9] transition cursor-pointer flex items-center gap-1.5";
+        }
+    });
+    document.querySelectorAll(".jobs-sidebar-cat-btn").forEach(btn => {
+        const isMatch = (btn === clickedBtn) || (preset && btn.getAttribute("data-sidebar-filter") === preset);
+        if (isMatch) {
+            btn.className = "jobs-sidebar-cat-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#be4215] text-white border border-[#be4215] transition cursor-pointer";
+        } else {
+            btn.className = "jobs-sidebar-cat-btn w-full text-left px-3 py-2 rounded-xl text-xs font-semibold bg-[#fcf7ef] hover:bg-[#f6ede0] text-[#5c4534] border border-[#eadcc9] transition cursor-pointer";
         }
     });
 
@@ -10124,6 +11315,10 @@ window.applyQuickJobFilter = function(preset, clickedBtn) {
         window.omniActiveWorkMode = "remote";
     } else if (preset === "product") {
         window.omniActiveCategory = "Product";
+    } else if (preset === "finance") {
+        q = "Finance";
+    } else if (preset === "ops") {
+        q = "Operations";
     } else if (preset === "free") {
         window.omniSortMode = "free_jobs";
         const sortSel = document.getElementById("omniSortSelect");
@@ -10137,20 +11332,43 @@ window.applyQuickJobFilter = function(preset, clickedBtn) {
     }
     window.omniCurrentQuery = q;
 
+    if (typeof window._setSelectValueEnsureOption === "function") {
+        const syncedLoc = window.omniActiveLocation || "all";
+        const syncedLocLabel = syncedLoc === "India" ? "India (All Cities)" : "Any Location (All)";
+        window._setSelectValueEnsureOption("omniLocationSelect", syncedLoc, syncedLocLabel);
+        const syncedMode = window.omniActiveWorkMode || "all";
+        window._setSelectValueEnsureOption("jobsSidebarModeSelect", syncedMode, syncedMode);
+        window._setSelectValueEnsureOption("jobsWorkspaceModeSelect", syncedMode, syncedMode);
+        if (typeof window._syncJobsWorkspaceFilterSelects === "function") window._syncJobsWorkspaceFilterSelects(null);
+    }
+
+    if (!window.isJobsWorkspacePage()) {
+        window.location.href = window.buildJobsPageUrl({ filter: preset });
+        return;
+    }
+
     const streamContainer = document.getElementById("omniSearchResultsContainer");
     if (streamContainer) streamContainer.classList.remove("hidden");
+    try { window.history.replaceState({}, "", window.buildJobsPageUrl({ filter: preset, q: q })); } catch (_) {}
+    if (typeof window.openLiveJobsDropdown === "function") {
+        window.openLiveJobsDropdown(false);
+    }
     if (typeof window.executeOmniSearch === "function") {
         window.executeOmniSearch(q, false);
     }
 };
 
-// Initial load: render server-inlined geo-matched feed synchronously at 0ms, or fetch via /api/omni-search
+// Initial load: keep jobs dropdown collapsed on fresh load/refresh so page starts cleanly at Page 1 without DOM jump
 window.initInitialLiveFeed = function() {
+    if (typeof window.isJobsWorkspacePage === "function" && window.isJobsWorkspacePage()) return;
     const streamContainer = document.getElementById("omniSearchResultsContainer");
     if (!streamContainer) return;
     streamContainer.classList.remove("hidden");
     window.omniCurrentQuery = "";
     window.omniCurrentOffset = 0;
+
+    const urlParams = new URLSearchParams(window.location.search || "");
+    const hasUrlLocation = Boolean((urlParams.get("location") || "").trim());
 
     try {
         const boot = window.__ALMOND_INITIAL_FEED__;
@@ -10159,16 +11377,31 @@ window.initInitialLiveFeed = function() {
         const bootCountry = (boot && boot.country) || "";
         const countryCompatible = !clientCountry || !bootCountry || bootCountry.toLowerCase() === clientCountry.toLowerCase();
         if (boot && boot.result && Array.isArray(boot.result.items) && boot.result.items.length > 0 && Boolean(boot.logged_in) === clientLoggedIn && countryCompatible) {
+            window.__ALMOND_INITIAL_FEED_DATA__ = boot.result;
             window.__ALMOND_INITIAL_FEED__ = null;
-            if (typeof window.renderOmniResults === "function") {
-                window.renderOmniResults(boot.result, "", false);
-                return;
+            const badgeEl = document.getElementById("omniResultsCountBadge");
+            if (badgeEl && boot.result.total) {
+                badgeEl.textContent = `${Number(boot.result.total).toLocaleString()} Direct Postings`;
             }
+            if (hasUrlLocation || window.omniMatchResumeMode) {
+                if (typeof window.openLiveJobsDropdown === "function") window.openLiveJobsDropdown(false);
+                if (typeof window.renderOmniResults === "function") {
+                    window.renderOmniResults(window.__ALMOND_INITIAL_FEED_DATA__, "", false);
+                }
+            } else if (typeof window.closeLiveJobsDropdown === "function") {
+                window.closeLiveJobsDropdown(true);
+            }
+            return;
         }
     } catch (_) {}
 
-    if (typeof window.executeOmniSearch === "function") {
-        window.executeOmniSearch("", false);
+    if (hasUrlLocation || window.omniMatchResumeMode) {
+        if (typeof window.openLiveJobsDropdown === "function") window.openLiveJobsDropdown(false);
+        if (typeof window.executeOmniSearch === "function") {
+            window.executeOmniSearch("", false);
+        }
+    } else if (typeof window.closeLiveJobsDropdown === "function") {
+        window.closeLiveJobsDropdown(true);
     }
 };
 
@@ -10455,8 +11688,11 @@ function dismissPwaPrompt() {
 }
 window.dismissPwaPrompt = dismissPwaPrompt;
 
-window.showAlmondRecoveryOfferPopup = function(offer) {
+window.showAlmondRecoveryOfferPopup = function(offer, userIsPaid = false) {
     if (!offer || !offer.active || document.getElementById('almond-recovery-offer-dialog')) return;
+    if (typeof window.almondTrackFunnel === 'function') {
+        window.almondTrackFunnel('reminder_shown', { meta: { headline: offer.headline || 'Notification' } });
+    }
     const dlg = document.createElement('dialog');
     dlg.id = 'almond-recovery-offer-dialog';
     dlg.setAttribute('aria-labelledby', 'almond-recovery-offer-title');
@@ -10496,12 +11732,21 @@ window.showAlmondRecoveryOfferPopup = function(offer) {
 
     const upgradeBtn = document.createElement('button');
     upgradeBtn.type = 'button';
-    upgradeBtn.textContent = 'Claim Pro Offer';
+    upgradeBtn.textContent = offer.cta_text || (userIsPaid ? 'Got It · Explore Jobs' : 'Claim Pro Offer');
     upgradeBtn.style.cssText = 'min-height:40px;padding:8px 18px;border-radius:980px;border:none;background:#0071e3;color:#ffffff;font-size:13px;font-weight:600;cursor:pointer;';
     upgradeBtn.addEventListener('click', () => {
         dlg.close();
         dlg.remove();
-        if (typeof window.openVipPricingModal === 'function') {
+        const tk = localStorage.getItem('almond_session_token') || '';
+        const em = localStorage.getItem('almond_user_email') || '';
+        fetch('/api/recovery-offer/dismiss', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ token: tk, email: em })
+        }).catch(() => {});
+        if (userIsPaid) {
+            if (!window.location.pathname.startsWith('/jobs')) window.location.href = '/jobs';
+        } else if (typeof window.openVipPricingModal === 'function') {
             window.openVipPricingModal();
         } else {
             document.querySelector('[onclick*="openVipPricingModal"]')?.click();
@@ -10526,8 +11771,9 @@ window.showAlmondRecoveryOfferPopup = function(offer) {
 
 // Comprehensive Global Directory: All Nations & Exhaustive Cities A-Z
 window.ONBOARD_GLOBAL_LOCATIONS = [
-    // Global / Remote
-    { name: "Remote / Worldwide", code: "Remote", flag: "🌐", country: "Global", aliases: ["remote", "worldwide", "wfh", "anywhere", "global", "telecommute"] },
+    // Global / Flexibility
+    { name: "Any Location (Worldwide)", code: "all", flag: "🌍", country: "Global", aliases: ["any", "any location", "all locations", "worldwide", "all"] },
+    { name: "Remote / Work From Home", code: "remote", flag: "🌐", country: "Global", aliases: ["remote", "work from home", "wfh", "worldwide", "anywhere", "global", "telecommute"] },
 
     // Nations of the World (A-Z)
     { name: "Afghanistan", code: "Afghanistan", flag: "🇦🇫", country: "Asia", aliases: ["afghanistan"] },
@@ -10830,42 +12076,34 @@ window.ONBOARD_GLOBAL_LOCATIONS = [
 
 // Comprehensive Designation Catalog (A-Z Corporate & Tech Titles)
 window.ONBOARD_DESIGNATIONS = [
-    // A
-    "AI / ML Engineer", "AI Research Scientist", "Android Developer", "Angular Developer", "Applications Engineer", "Architect (Solutions)", "Associate Software Engineer", "Automation QA Engineer", "AWS Cloud Engineer", "Azure Cloud Engineer",
+    // A (IT + Finance/Accounts/Non-IT)
+    "Accounts Executive", "Accounts Manager", "Accounts Payable Specialist", "Accounts Receivable Analyst", "AI / ML Engineer", "AI Research Scientist", "Android Developer", "Angular Developer", "Applications Engineer", "Architect (Solutions)", "Associate Software Engineer", "Audit Associate", "Automation QA Engineer", "AWS Cloud Engineer", "Azure Cloud Engineer",
     // B
-    "Backend Developer", "Backend Engineer", "Big Data Engineer", "Blockchain Developer", "Business Analyst", "BI Developer",
+    "Backend Developer", "Backend Engineer", "Banking Operations Analyst", "Big Data Engineer", "Blockchain Developer", "Brand Manager", "Business Analyst", "Business Development Manager", "BI Developer",
     // C
-    "Cloud Architect", "Cloud Engineer", "Cloud Security Engineer", "Computer Vision Engineer", "Cyber Security Analyst",
+    "Chartered Accountant (CA)", "Civil Engineer", "Cloud Architect", "Cloud Engineer", "Cloud Security Engineer", "Compliance Officer", "Computer Vision Engineer", "Content Strategist", "Corporate Finance Analyst", "Cost Accountant", "Customer Success Manager", "Cyber Security Analyst",
     // D
-    "Data Analyst", "Data Engineer", "Data Scientist", "Database Administrator (DBA)", "DevOps Architect", "DevOps Engineer", "DevOps Lead", "DevSecOps Engineer", "Director of Engineering",
+    "Data Analyst", "Data Engineer", "Data Scientist", "Database Administrator (DBA)", "DevOps Architect", "DevOps Engineer", "DevOps Lead", "DevSecOps Engineer", "Digital Marketing Manager", "Director of Engineering",
     // E
-    "Embedded Systems Engineer", "Engineering Manager", "Enterprise Architect", "ETL Developer",
+    "Electrical Engineer", "Embedded Systems Engineer", "Engineering Manager", "Enterprise Account Executive", "Enterprise Architect", "Equity Research Analyst", "ETL Developer", "Executive Assistant",
     // F
-    "Flutter Developer", "Frontend Developer", "Frontend Engineer", "Full Stack Developer", "Full Stack Engineer", "Firmware Engineer",
+    "Finance Controller", "Finance Manager", "Financial Analyst", "Financial Planning & Analysis (FP&A)", "Firmware Engineer", "Flutter Developer", "Frontend Developer", "Frontend Engineer", "Full Stack Developer", "Full Stack Engineer",
     // G
-    "Golang Developer", "Game Developer", "Growth Product Manager",
-    // I
-    "iOS Developer", "Information Security Analyst", "Infrastructure Engineer", "Integration Engineer",
-    // J
-    "Java Developer", "Java Full Stack Developer", "JavaScript Engineer",
-    // L
-    "Lead Software Engineer", "Linux Systems Administrator", "LLM / Generative AI Engineer",
-    // M
-    "Machine Learning Engineer", "Microservices Architect", "Mobile App Developer", "MLOps Engineer",
-    // N
-    "Network Engineer", "Node.js Developer", "NLP Engineer",
-    // P
-    "Platform Engineer", "Product Designer (UI/UX)", "Product Manager", "Program Manager", "Project Manager", "Python Developer",
-    // Q
-    "QA Automation Engineer", "QA Manual Tester", "Quality Assurance Lead",
-    // R
-    "React Developer", "React Native Developer", "Release Engineer", "Rust Developer",
+    "General Accountant", "Golang Developer", "Game Developer", "Growth Marketing Manager", "Growth Product Manager",
+    // H / I
+    "HR Business Partner", "HR Executive", "HR Specialist", "iOS Developer", "Information Security Analyst", "Infrastructure Engineer", "Integration Engineer", "Internal Auditor", "Investment Banking Analyst",
+    // J / L
+    "Java Developer", "Java Full Stack Developer", "JavaScript Engineer", "Lead Software Engineer", "Legal Counsel", "Linux Systems Administrator", "LLM / Generative AI Engineer", "Logistics Coordinator",
+    // M / N
+    "Machine Learning Engineer", "Management Consultant", "Marketing Manager", "Mechanical Design Engineer", "Microservices Architect", "MLOps Engineer", "Mobile App Developer", "Network Engineer", "NLP Engineer", "Node.js Developer",
+    // O / P
+    "Operations Analyst", "Operations Manager", "Payroll Specialist", "Performance Marketing Lead", "Platform Engineer", "Procurement Manager", "Product Analyst", "Product Designer (UI/UX)", "Product Manager", "Program Manager", "Project Manager", "Python Developer",
+    // Q / R
+    "QA Automation Engineer", "QA Manual Tester", "Quality Assurance Lead", "React Developer", "React Native Developer", "Recruiter / Talent Acquisition", "Release Engineer", "Risk & Compliance Analyst", "Rust Developer",
     // S
-    "Salesforce Developer", "SAP Consultant", "Scrum Master", "Security Engineer", "Senior Backend Engineer", "Senior Data Engineer", "Senior Frontend Engineer", "Senior Product Manager", "Senior Software Engineer", "Site Reliability Engineer (SRE)", "Software Architect", "Software Engineer", "Solutions Architect", "Staff Software Engineer", "Systems Engineer",
-    // T
-    "Technical Lead", "Technical Program Manager (TPM)", "Technical Writer", "Test Automation Architect",
-    // U / V / W
-    "UI Designer", "UI/UX Designer", "UX Researcher", "Web Developer"
+    "Sales Operations Manager", "Salesforce Developer", "SAP FICO Consultant", "SAP Consultant", "Scrum Master", "Security Engineer", "Senior Accountant", "Senior Backend Engineer", "Senior Data Engineer", "Senior Financial Analyst", "Senior Frontend Engineer", "Senior Product Manager", "Senior Software Engineer", "Site Reliability Engineer (SRE)", "Software Architect", "Software Engineer", "Solutions Architect", "Staff Software Engineer", "Supply Chain Manager", "Systems Engineer",
+    // T / U / W
+    "Talent Acquisition Specialist", "Tax Consultant", "Technical Lead", "Technical Program Manager (TPM)", "Technical Writer", "Test Automation Architect", "Treasury Analyst", "UI Designer", "UI/UX Designer", "UX Researcher", "Web Developer"
 ];
 
 window.onboardState = {
@@ -10889,7 +12127,7 @@ window._isAdTrafficVisitor = function() {
     }
 };
 
-window.openSuperOnboarding = function(startStep = 0) {
+window.openSuperOnboarding = function(startStep = 1) {
     const modal = document.getElementById("superOnboardingModal");
     if (!modal) return;
     modal.classList.remove("hidden");
@@ -10898,10 +12136,11 @@ window.openSuperOnboarding = function(startStep = 0) {
     const closeAuthBtn = document.getElementById("onboardCloseAuthBtn");
     const loggedIn = (typeof isUserLoggedIn === "function" && isUserLoggedIn());
     if (loginBtn) loginBtn.classList.toggle("hidden", loggedIn);
-    if (closeAuthBtn) closeAuthBtn.classList.toggle("hidden", !loggedIn);
+    if (closeAuthBtn) closeAuthBtn.classList.remove("hidden");
+    const resolvedStep = (typeof startStep === "number" && startStep >= 1) ? startStep : 1;
 
     window.renderOnboardLocationTags();
-    window.goToOnboardStep(typeof startStep === "number" ? startStep : 0);
+    window.goToOnboardStep(resolvedStep);
     if (typeof window.almondTrackFunnel === "function") {
         window.almondTrackFunnel("onboarding_open", { meta: { trigger: "apple_ceramic_minimal" } });
     }
@@ -10933,7 +12172,7 @@ window.goToOnboardStep = function(targetStep) {
 
     document.querySelectorAll(".onboard-step-card").forEach(el => el.classList.add("hidden"));
 
-    if (targetStep === 5) {
+    if (targetStep === 6 || targetStep === "jarvis") {
         const jCard = document.getElementById("onboardStepJarvis");
         if (jCard) jCard.classList.remove("hidden");
     } else {
@@ -10941,13 +12180,14 @@ window.goToOnboardStep = function(targetStep) {
         if (targetCard) targetCard.classList.remove("hidden");
     }
 
-    for (let i = 0; i <= 4; i++) {
+    const numericStep = (targetStep === 6 || targetStep === "jarvis") ? 5 : Number(targetStep || 1);
+    for (let i = 1; i <= 5; i++) {
         const dot = document.getElementById("onboardStepDot" + i);
         if (dot) {
-            if (i <= targetStep) {
-                dot.className = "w-6 h-1 rounded-full bg-violet-700 transition-all duration-300";
+            if (i <= numericStep) {
+                dot.className = "w-6 h-1.5 rounded-full bg-[#d93829] transition-all duration-300";
             } else {
-                dot.className = "w-6 h-1 rounded-full bg-slate-200 transition-all duration-300";
+                dot.className = "w-6 h-1.5 rounded-full bg-white/20 transition-all duration-300";
             }
         }
     }
@@ -10976,7 +12216,7 @@ window.goToOnboardStep = function(targetStep) {
 };
 
 // --- LEVEL 1: PACKAGE CONTROLLERS ---
-window.setOnboardPackage = function(lpa, clickedBtn) {
+window.setOnboardPackage = function(lpa, clickedBtn, autoAdvance = true) {
     window.onboardState.packageLpa = lpa;
     const slider = document.getElementById("onboardPackageSlider");
     const display = document.getElementById("onboardPackageDisplay");
@@ -10984,26 +12224,34 @@ window.setOnboardPackage = function(lpa, clickedBtn) {
     if (display) display.textContent = `₹ ${lpa} LPA Minimum`;
 
     document.querySelectorAll(".onboard-pkg-card").forEach(c => {
-        c.className = "onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 hover:border-slate-400 text-left transition cursor-pointer shadow-2xs";
+        c.className = "onboard-pkg-card p-4 rounded-2xl bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-[#c83223] text-left transition cursor-pointer shadow-2xs";
         const t1 = c.querySelector("span:first-child");
         const t2 = c.querySelector("span:last-child");
         if (t1) t1.className = "text-base font-black text-slate-950 block";
         if (t2) t2.className = "text-xs text-slate-500 font-medium block mt-0.5";
     });
     if (clickedBtn) {
-        clickedBtn.className = "onboard-pkg-card p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs";
+        clickedBtn.className = "onboard-pkg-card p-4 rounded-2xl bg-[#c83223] text-white border border-[#c83223] text-left transition cursor-pointer shadow-xs";
         const t1 = clickedBtn.querySelector("span:first-child");
         const t2 = clickedBtn.querySelector("span:last-child");
         if (t1) t1.className = "text-base font-black text-white block";
-        if (t2) t2.className = "text-xs text-slate-300 font-medium block mt-0.5";
+        if (t2) t2.className = "text-xs text-rose-100 font-medium block mt-0.5";
+        if (autoAdvance) {
+            clearTimeout(window._onboardStepAdvanceTimer);
+            window._onboardStepAdvanceTimer = setTimeout(() => window.goToOnboardStep(4), 140);
+        }
     }
 };
 
-window.updateOnboardPackageSlider = function(val) {
+window.updateOnboardPackageSlider = function(val, autoAdvance = false) {
     const lpa = parseInt(val, 10) || 0;
     window.onboardState.packageLpa = lpa;
     const display = document.getElementById("onboardPackageDisplay");
     if (display) display.textContent = lpa > 0 ? `₹ ${lpa} LPA Minimum` : "Any Package";
+    if (autoAdvance) {
+        clearTimeout(window._onboardStepAdvanceTimer);
+        window._onboardStepAdvanceTimer = setTimeout(() => window.goToOnboardStep(4), 180);
+    }
 };
 
 // --- LEVEL 2: LOCATION CONTROLLERS (A-Z WORLDWIDE AUTOCOMPLETE) ---
@@ -11043,7 +12291,7 @@ window.handleOnboardLocationInput = function(rawVal) {
         row.innerHTML = `
             <div class="flex items-center gap-2 min-w-0">
                 <span class="text-base shrink-0">${item.flag || "📍"}</span>
-                <span class="font-bold text-slate-900 group-hover:text-violet-700 truncate">${item.name}</span>
+                <span class="font-bold text-slate-900 group-hover:text-[#c83223] truncate">${item.name}</span>
             </div>
             <span class="text-[10px] font-bold text-slate-400 group-hover:text-slate-600 shrink-0 ml-2">${item.country}</span>
         `;
@@ -11057,8 +12305,8 @@ window.handleOnboardLocationInput = function(rawVal) {
     // 2. Add custom option at the bottom if user typed custom keywords
     if (q) {
         const customItem = document.createElement("div");
-        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-t border-violet-100";
-        customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Add custom: <strong>${q.toUpperCase()}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
+        customItem.className = "px-4 py-2.5 text-xs font-bold text-[#c83223] bg-rose-50/90 hover:bg-rose-100 cursor-pointer flex items-center justify-between transition border-t border-rose-100";
+        customItem.innerHTML = `<span class="flex items-center gap-2"><span>➕</span><span>Add custom: <strong>${window.escapeClean(q.toUpperCase())}</strong></span></span><span class="text-[10px] text-[#c83223] font-semibold uppercase">Custom</span>`;
         customItem.onclick = () => {
             window.addOnboardLocation(q);
             window.closeOnboardLocationDropdown();
@@ -11081,9 +12329,58 @@ window.closeOnboardLocationDropdown = function() {
     if (input) input.value = "";
 };
 
+const ONBOARD_LOC_DISPLAY_MAP = {
+    all: "Any Location",
+    remote: "Remote / Work From Home",
+    bengaluru: "Bengaluru",
+    bangalore: "Bengaluru",
+    mumbai: "Mumbai",
+    delhi: "Delhi NCR",
+    hyderabad: "Hyderabad",
+    pune: "Pune",
+    chennai: "Chennai",
+    "new york": "New York",
+    "san francisco": "San Francisco",
+    seattle: "Seattle",
+    austin: "Austin",
+    london: "London",
+    manchester: "Manchester",
+    toronto: "Toronto",
+    vancouver: "Vancouver",
+    berlin: "Berlin",
+    munich: "Munich",
+    amsterdam: "Amsterdam",
+    paris: "Paris",
+    dublin: "Dublin",
+    zurich: "Zurich",
+    singapore: "Singapore",
+    tokyo: "Tokyo",
+    sydney: "Sydney",
+    dubai: "Dubai",
+    "abu dhabi": "Abu Dhabi",
+    india: "India",
+    "united states": "United States",
+    "united kingdom": "United Kingdom",
+    canada: "Canada",
+    germany: "Germany",
+    australia: "Australia",
+    uae: "UAE"
+};
+
+function formatOnboardLocationLabel(loc) {
+    const key = String(loc || "").trim().toLowerCase();
+    if (ONBOARD_LOC_DISPLAY_MAP[key]) return ONBOARD_LOC_DISPLAY_MAP[key];
+    return key.split(/\s+/).filter(Boolean).map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
 window.addOnboardLocation = function(rawLoc) {
     const loc = String(rawLoc || "").trim().toLowerCase();
     if (!loc) return;
+    if (["all", "any", "any location", "all locations", "worldwide"].includes(loc)) {
+        window.onboardState.locations = [];
+        window.renderOnboardLocationTags();
+        return;
+    }
     if (!window.onboardState.locations.includes(loc)) {
         window.onboardState.locations.push(loc);
     }
@@ -11098,6 +12395,11 @@ window.removeOnboardLocation = function(loc) {
 };
 
 window.toggleOnboardLocationQuick = function(loc) {
+    if (loc === "all") {
+        window.onboardState.locations = [];
+        window.renderOnboardLocationTags();
+        return;
+    }
     if (window.onboardState.locations.includes(loc)) {
         window.removeOnboardLocation(loc);
     } else {
@@ -11124,28 +12426,39 @@ window.renderOnboardLocationTags = function() {
 
     const locs = window.onboardState.locations || [];
     if (countEl) {
-        countEl.textContent = locs.length > 0 ? `${locs.length} location${locs.length === 1 ? '' : 's'} selected` : "All locations";
+        countEl.textContent = locs.length > 0 ? `${locs.length} location${locs.length === 1 ? '' : 's'} selected` : "Any Location (All)";
     }
 
     if (locs.length === 0) {
-        container.innerHTML = `<span class="text-xs text-slate-400 italic py-1 px-2">All locations (tap cities below to narrow down)</span>`;
+        container.innerHTML = `<span class="text-xs text-slate-500 font-medium py-1 px-2">🌍 Any Location (tap cities below or Remote / Work From Home to narrow down)</span>`;
     }
 
     locs.forEach(loc => {
         const tag = document.createElement("span");
         tag.className = "inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-900 text-white font-bold text-xs select-none shadow-2xs";
-        const cap = loc.charAt(0).toUpperCase() + loc.slice(1);
-        tag.innerHTML = `<span>📍 ${cap}</span><button type="button" onclick="removeOnboardLocation('${loc}')" class="text-slate-400 hover:text-white transition cursor-pointer font-bold text-xs ml-0.5" aria-label="Remove location">&times;</button>`;
+        const labelText = document.createElement("span");
+        labelText.textContent = `${loc === "remote" ? "🌐" : "📍"} ${formatOnboardLocationLabel(loc)}`;
+        const removeBtn = document.createElement("button");
+        removeBtn.type = "button";
+        removeBtn.className = "text-slate-400 hover:text-white transition cursor-pointer font-bold text-xs ml-0.5";
+        removeBtn.setAttribute("aria-label", `Remove ${formatOnboardLocationLabel(loc)}`);
+        removeBtn.textContent = "×";
+        removeBtn.addEventListener("click", () => window.removeOnboardLocation(loc));
+        tag.appendChild(labelText);
+        tag.appendChild(removeBtn);
         container.appendChild(tag);
     });
 
-    // Update 7 city pills styling
+    // Update quick location pills styling (including Any Location active when locs is empty)
     document.querySelectorAll(".onboard-loc-pill").forEach(pill => {
         const ql = pill.getAttribute("data-loc-quick");
-        if (locs.includes(ql)) {
-            pill.className = "onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-950 bg-slate-950 text-white transition cursor-pointer shadow-2xs";
+        const isActive = (ql === "all") ? locs.length === 0 : locs.includes(ql);
+        const isTopPill = ql === "all" || ql === "remote";
+        const padClass = isTopPill ? "px-3 py-1" : "px-2.5 py-1";
+        if (isActive) {
+            pill.className = `onboard-loc-pill ${padClass} rounded-full text-[11px] font-bold border border-[#c83223] bg-[#c83223] text-white transition cursor-pointer shadow-2xs`;
         } else {
-            pill.className = "onboard-loc-pill px-3.5 py-1.5 rounded-full text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition cursor-pointer";
+            pill.className = `onboard-loc-pill ${padClass} rounded-full text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-rose-50 hover:text-[#c83223] transition cursor-pointer`;
         }
     });
 };
@@ -11202,7 +12515,13 @@ window.handleOnboardRoleInput = function(rawVal) {
             }
         });
     } else {
-        startsList = window.ONBOARD_DESIGNATIONS.slice(0, 15);
+        startsList = [
+            "Financial Analyst", "Chartered Accountant (CA)", "Accounts Executive",
+            "Operations Manager", "HR Specialist", "Marketing Manager",
+            "Software Engineer", "Data Analyst", "Product Manager",
+            "Business Development Manager", "Investment Banking Analyst",
+            "Supply Chain Manager", "Backend Developer", "Tax Consultant", "Customer Success Manager"
+        ];
     }
 
     const matches = startsList.concat(containsList).slice(0, 20);
@@ -11213,7 +12532,7 @@ window.handleOnboardRoleInput = function(rawVal) {
         const row = document.createElement("div");
         row.className = "px-4 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-50 cursor-pointer flex items-center justify-between transition group";
         row.innerHTML = `
-            <span class="font-bold text-slate-900 group-hover:text-violet-700">${role}</span>
+            <span class="font-bold text-slate-900 group-hover:text-[#c83223]">${role}</span>
             <span class="text-[10px] text-slate-400 font-bold">Target Role</span>
         `;
         row.onclick = () => {
@@ -11225,8 +12544,8 @@ window.handleOnboardRoleInput = function(rawVal) {
     // 2. Custom role option at bottom
     if (q) {
         const customItem = document.createElement("div");
-        customItem.className = "px-4 py-2.5 text-xs font-bold text-violet-800 bg-violet-50/90 hover:bg-violet-100 cursor-pointer flex items-center justify-between transition border-t border-violet-100";
-        customItem.innerHTML = `<span class="flex items-center gap-2"><span>🎯</span><span>Use target role: <strong>${q}</strong></span></span><span class="text-[10px] text-violet-600 font-semibold uppercase">Custom</span>`;
+        customItem.className = "px-4 py-2.5 text-xs font-bold text-[#c83223] bg-rose-50/90 hover:bg-rose-100 cursor-pointer flex items-center justify-between transition border-t border-rose-100";
+        customItem.innerHTML = `<span class="flex items-center gap-2"><span>🎯</span><span>Use target role: <strong>${window.escapeClean(q)}</strong></span></span><span class="text-[10px] text-[#c83223] font-semibold uppercase">Custom</span>`;
         customItem.onclick = () => {
             window.setOnboardRoleQuick(q);
         };
@@ -11259,21 +12578,25 @@ window.setOnboardRoleQuick = function(role) {
 };
 
 
-window.setOnboardExperience = function(exp, clickedBtn) {
+window.setOnboardExperience = function(exp, clickedBtn, autoAdvance = true) {
     window.onboardState.experience = exp;
     const expWarn = document.getElementById("onboardExpWarning");
     if (expWarn) expWarn.classList.add("hidden");
     document.querySelectorAll(".onboard-exp-btn").forEach(b => {
-        b.className = "onboard-exp-btn p-4 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-left transition cursor-pointer shadow-2xs";
+        b.className = "onboard-exp-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border border-slate-200 hover:border-[#c83223] text-left transition cursor-pointer shadow-2xs";
         const spans = b.querySelectorAll("span");
         if (spans[0]) spans[0].className = "text-base font-black text-slate-950 block";
         if (spans[1]) spans[1].className = "text-xs text-slate-500 font-medium block mt-0.5";
     });
     if (clickedBtn) {
-        clickedBtn.className = "onboard-exp-btn p-4 rounded-2xl bg-slate-950 text-white border border-slate-950 text-left transition cursor-pointer shadow-xs";
+        clickedBtn.className = "onboard-exp-btn p-4 rounded-2xl bg-[#c83223] text-white border border-[#c83223] text-left transition cursor-pointer shadow-xs";
         const spans = clickedBtn.querySelectorAll("span");
         if (spans[0]) spans[0].className = "text-base font-black text-white block";
-        if (spans[1]) spans[1].className = "text-xs text-slate-300 font-medium block mt-0.5";
+        if (spans[1]) spans[1].className = "text-xs text-rose-100 font-medium block mt-0.5";
+        if (autoAdvance) {
+            clearTimeout(window._onboardStepAdvanceTimer);
+            window._onboardStepAdvanceTimer = setTimeout(() => window.goToOnboardStep(3), 140);
+        }
     }
 };
 
@@ -11305,7 +12628,7 @@ window.setOnboardStatus = function(status, clickedBtn) {
     if (status === "fresher") {
         const fresherBtn = document.querySelector(".onboard-exp-btn");
         if (fresherBtn && typeof window.setOnboardExperience === "function") {
-            window.setOnboardExperience("0", fresherBtn);
+            window.setOnboardExperience("0", fresherBtn, false);
         }
     }
 };
@@ -11363,8 +12686,8 @@ window.launchAlmondNeuralEngine = function() {
     if (roleInput) roleInput.classList.remove("input-shake-error");
     window.onboardState.role = roleVal;
 
-    // Advance to step 5 (Brain Engine calibration screen)
-    window.goToOnboardStep(5);
+    // Advance to Brain Engine calibration screen for >= 3.5s
+    window.goToOnboardStep(6);
     const onboardModalEl = document.getElementById("superOnboardingModal");
     if (onboardModalEl) onboardModalEl.scrollTo({ top: 0, behavior: "smooth" });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -11372,15 +12695,15 @@ window.launchAlmondNeuralEngine = function() {
     const pct = document.getElementById("jarvisProgressPercent");
     if (pct) pct.textContent = "10%";
 
-    // Fast calibration sequence (800ms)
-    setTimeout(() => { if (pct) pct.textContent = "38%"; }, 150);
-    setTimeout(() => { if (pct) pct.textContent = "68%"; }, 350);
-    setTimeout(() => { if (pct) pct.textContent = "92%"; }, 550);
-    setTimeout(() => { if (pct) pct.textContent = "100%"; }, 720);
+    // Minimum 3.5-second neural match calibration showcase
+    setTimeout(() => { if (pct) pct.textContent = "34%"; }, 750);
+    setTimeout(() => { if (pct) pct.textContent = "62%"; }, 1550);
+    setTimeout(() => { if (pct) pct.textContent = "86%"; }, 2350);
+    setTimeout(() => { if (pct) pct.textContent = "100%"; }, 3150);
 
     setTimeout(() => {
         window.completeOnboardingHandoff();
-    }, 800);
+    }, 3500);
 };
 
 // Backward-compatible alias
@@ -11396,41 +12719,84 @@ window.completeOnboardingHandoff = function() {
     sessionStorage.setItem("almond_session_onboarded", "true");
     localStorage.setItem("almond_candidate_preferences", JSON.stringify(window.onboardState));
 
-    // 3. Apply criteria to main feed
-    const role = window.onboardState.role || "Software Engineer";
-    const primaryLoc = (window.onboardState.locations && window.onboardState.locations.length > 0) ? window.onboardState.locations[0] : "all";
-    const minLpa = window.onboardState.packageLpa || 0;
+    // 3. Apply ALL onboarding criteria cleanly (role, multi-locations, experience, package, work mode)
+    const role = (window.onboardState.role || "").trim() || "Software Engineer";
+    const locsArr = (window.onboardState.locations && window.onboardState.locations.length > 0) ? [...window.onboardState.locations] : [];
+    const locJoined = locsArr.length > 0 ? locsArr.join(",") : "all";
+    const minLpa = Number(window.onboardState.packageLpa || 0);
+    const modeStr = (window.onboardState.workArrangement && String(window.onboardState.workArrangement).trim()) || "all";
 
-    const searchInput = document.getElementById("omniSearchInput");
-    if (searchInput) {
-        searchInput.value = role;
-    }
-
-    const locSelect = document.getElementById("omniLocationSelect");
-    if (locSelect) {
-        const foundOpt = Array.from(locSelect.options).find(o => o.value.toLowerCase() === primaryLoc.toLowerCase());
-        if (foundOpt) {
-            locSelect.value = foundOpt.value;
-        } else {
-            locSelect.value = "all";
-        }
-    }
-
-    window.omniActiveLocation = primaryLoc;
-    window.omniActiveMinPackage = minLpa;
+    let expMappedStr = "";
     if (window.onboardState && window.onboardState.experience !== undefined && window.onboardState.experience !== "") {
-        const expMap = { "0": 0, "1-3": 2, "3-5": 4, "5+": 6 };
+        const expMap = { "0": "0", "1-3": "2", "3-5": "4", "5+": "6" };
         const rawExp = String(window.onboardState.experience);
-        window.omniActiveExperience = (rawExp in expMap) ? expMap[rawExp] : parseInt(rawExp, 10);
+        expMappedStr = (rawExp in expMap) ? expMap[rawExp] : String(parseInt(rawExp, 10) || "");
     }
+
+    window.omniSelectedLocations = locsArr;
+    window.omniTargetRole = role;
+    window.omniActiveLocation = locJoined;
+    window.omniActiveMinPackage = minLpa;
+    window.omniActiveExperience = expMappedStr !== "" ? parseInt(expMappedStr, 10) : null;
+    window.omniActiveWorkMode = modeStr;
+    window.omniCurrentQuery = role;
     window.omniCurrentOffset = 0;
 
-    // 4. Trigger omni search query
+    if (typeof window._applyJobsSearchAndSelectControls === "function") {
+        window._applyJobsSearchAndSelectControls({ q: role, loc: locJoined, exp: expMappedStr, pkg: minLpa, mode: modeStr });
+    }
+
+    const hasOnboardResume = Boolean(window._onboardResumeUploaded && ((window.omniDerivedSkills && window.omniDerivedSkills.length > 0) || window.omniUploadedFileName));
+    if (hasOnboardResume) {
+        window.omniMatchResumeMode = true;
+        try {
+            sessionStorage.setItem("almond_resume_session", JSON.stringify({
+                profile: window.omniCurrentProfile || { current_role: role },
+                skills: window.omniDerivedSkills || [],
+                fileName: window.omniUploadedFileName || "",
+                targetRole: role,
+                location: locJoined,
+                exp: expMappedStr,
+                minLpa: minLpa,
+                workMode: modeStr,
+                contractType: "all",
+                maxDays: 0
+            }));
+        } catch (_) {}
+    }
+
+    if (!window.isJobsWorkspacePage()) {
+        window.location.href = window.buildJobsPageUrl({
+            q: role,
+            loc: locJoined,
+            exp: expMappedStr,
+            pkg: minLpa,
+            mode: modeStr,
+            resume: hasOnboardResume ? 1 : 0,
+            from: "onboarding"
+        });
+        return;
+    }
+
+    try {
+        window.history.replaceState({}, "", window.buildJobsPageUrl({
+            q: role,
+            loc: locJoined,
+            exp: expMappedStr,
+            pkg: minLpa,
+            mode: modeStr,
+            resume: hasOnboardResume ? 1 : 0,
+            from: "onboarding"
+        }));
+    } catch (_) {}
+
+    if (typeof window.openLiveJobsDropdown === "function") {
+        window.openLiveJobsDropdown(false);
+    }
     if (typeof window.executeOmniSearch === "function") {
         window.executeOmniSearch(role, false);
     }
 
-    // 5. Scroll smoothly to results
     const resultsContainer = document.getElementById("omniSearchResultsContainer") || document.getElementById("omniSearchBarContainer");
     if (resultsContainer) {
         resultsContainer.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -11449,7 +12815,7 @@ window.completeOnboardingHandoff = function() {
         });
     }
 
-    if (typeof fbq === "function") {
+    if (window.almondCanUseAdvertising?.() && typeof fbq === "function") {
         fbq('trackCustom', 'OnboardingComplete', {
             content_name: role,
             content_category: primaryLoc,
@@ -11565,7 +12931,7 @@ window.ALMOND_PLACEMENT_REVIEWS = [
 
 window._buildTestimonialCard = function(item) {
     const card = document.createElement("div");
-    card.className = "w-[300px] sm:w-[360px] shrink-0 bg-white/95 rounded-3xl p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between space-y-4";
+    card.className = "almond-glass-card w-[300px] sm:w-[360px] shrink-0 rounded-3xl p-5 flex flex-col justify-between space-y-4";
 
     const topRow = document.createElement("div");
     topRow.className = "flex items-center justify-between gap-2";
@@ -11587,13 +12953,13 @@ window._buildTestimonialCard = function(item) {
     const rawName = String(item.name || "Verified Candidate").trim();
     const initials = rawName.split(/\s+/).map(w => w[0] || "").join("").toUpperCase().slice(0, 2) || "AJ";
     const avatar = document.createElement("div");
-    avatar.className = "w-8 h-8 rounded-full bg-violet-100 text-violet-800 font-black text-xs flex items-center justify-center shrink-0";
+    avatar.className = "w-8 h-8 rounded-full bg-rose-50 border border-rose-200 text-[#c83223] font-black text-xs flex items-center justify-center shrink-0";
     avatar.textContent = initials;
 
     const meta = document.createElement("div");
     meta.className = "min-w-0";
     const nameEl = document.createElement("div");
-    nameEl.className = "text-xs font-bold text-slate-900 truncate";
+    nameEl.className = "text-xs font-bold text-slate-950 truncate";
     nameEl.textContent = rawName;
     const roleEl = document.createElement("div");
     roleEl.className = "text-[11px] text-slate-500 font-medium truncate";
@@ -11641,6 +13007,150 @@ window.loadHomepageTestimonials = async function() {
     populateTrack(row2, group2.length ? group2 : group1);
 };
 
+window.toggleHeroMotion = function() {
+    const stage = document.getElementById("hero");
+    const onboardModal = document.getElementById("superOnboardingModal");
+    const label = document.getElementById("heroMotionToggleLabel");
+    if (!stage) return;
+    const isPaused = stage.classList.toggle("motion-paused");
+    if (onboardModal) onboardModal.classList.toggle("motion-paused", isPaused);
+    if (label) {
+        label.textContent = isPaused ? "Play Motion" : "Pause Motion";
+    }
+};
+
+window.searchRoleFromDomainCard = function(roleQuery) {
+    const input = document.getElementById("omniSearchInput");
+    if (input) {
+        input.value = roleQuery || "";
+        if (typeof window.submitOmniManualSearch === "function") {
+            window.submitOmniManualSearch();
+        }
+        const resultsEl = document.getElementById("omniSearchResultsContainer");
+        if (resultsEl) {
+            resultsEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+    }
+};
+
+window.showHeroThumbnailOverlay = function() {
+    const thumb = document.getElementById("heroThumbnailLayer");
+    const track = document.getElementById("heroDomainScrollTrack");
+    const video = document.getElementById("heroExplainerVideo");
+    if (video) {
+        video.classList.add("hidden");
+    }
+    if (thumb) thumb.classList.remove("hidden");
+    if (track) track.classList.remove("hidden");
+};
+
+window.playHeroExplainerVideo = function() {
+    const stage = document.getElementById("heroAmbientStage");
+    const thumb = document.getElementById("heroThumbnailLayer");
+    const track = document.getElementById("heroDomainScrollTrack");
+    const video = document.getElementById("heroExplainerVideo");
+    if (!video) return;
+    if (stage) {
+        stage.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+    if (thumb) thumb.classList.add("hidden");
+    if (track) track.classList.add("hidden");
+    video.classList.remove("hidden");
+    try {
+        const playPromise = video.play();
+        if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(() => {});
+        }
+    } catch (_) {}
+};
+
+window._initScrollingDomainStacks = function() {
+    const domains = [
+        { time: "Posted now", live: true, role: "Google • Software Engineer", meta: "IT & Cloud · Bengaluru / Remote", domain: "careers.google.com" },
+        { time: "30 mins ago", live: true, role: "Goldman Sachs • Financial Analyst", meta: "Banking & Finance · Mumbai / Hybrid", domain: "goldmansachs.com/careers" },
+        { time: "Today", live: true, role: "Amazon • Operations Manager", meta: "Supply Chain & Non-IT · Hyderabad", domain: "amazon.jobs" },
+        { time: "Posted now", live: true, role: "Microsoft • Product Manager", meta: "Enterprise · Bengaluru / Remote", domain: "careers.microsoft.com" },
+        { time: "30 mins ago", live: true, role: "Deloitte • Business Consultant", meta: "Advisory & Audit · Delhi NCR", domain: "apply.deloitte.com" },
+        { time: "Today", live: false, role: "NVIDIA • AI Systems Engineer", meta: "AI Hardware · Remote / Pune", domain: "nvidia.com/careers" },
+        { time: "Posted now", live: true, role: "JPMorgan Chase • Risk & Compliance Lead", meta: "Corporate Banking · Mumbai", domain: "jpmorganchase.com/careers" },
+        { time: "30 mins ago", live: false, role: "Flipkart • Category & Growth Lead", meta: "E-Commerce & Non-IT · Bengaluru", domain: "flipkartcareers.com" }
+    ];
+
+    const renderTrack = (trackId, interactive) => {
+        const track = document.getElementById(trackId);
+        if (!track || !track.classList.contains("almond-domain-scroll-track")) return;
+        const renderItem = (item, idx, isClone) => {
+            const staggerClass = idx % 2 === 0 ? "sm:mr-8" : "sm:ml-8";
+            const dotColor = item.live ? "bg-emerald-400" : "bg-violet-400";
+            const textColor = item.live ? "text-emerald-400" : "text-violet-300";
+            const tag = interactive ? "button" : "div";
+            const el = document.createElement(tag);
+            if (interactive) {
+                el.type = "button";
+                if (isClone) {
+                    el.tabIndex = -1;
+                } else {
+                    el.onclick = () => window.searchRoleFromDomainCard(item.role);
+                }
+            }
+            if (isClone) {
+                el.setAttribute("aria-hidden", "true");
+            }
+            el.className = `${interactive ? "hero-floating-card cursor-pointer hover:border-violet-300/40 text-left " : ""}almond-domain-stack-card rounded-2xl p-4 sm:p-5 ${staggerClass} transition`;
+            el.innerHTML = `
+                <div class="flex items-center justify-between gap-2 text-[11px] font-bold ${textColor} mb-1">
+                    <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${dotColor}"></span><span>${item.time}</span></span>
+                    <span class="font-mono text-[10px] text-violet-200 bg-violet-500/20 border border-violet-300/25 px-2.5 py-0.5 rounded-full truncate max-w-[185px]">${item.domain}</span>
+                </div>
+                <div class="text-base sm:text-lg font-extrabold text-white tracking-tight">${item.role}</div>
+                <div class="text-xs text-zinc-400 font-medium mt-0.5">${item.meta} &middot; Direct Portal</div>
+            `;
+            return el;
+        };
+
+        track.innerHTML = "";
+        domains.forEach((item, idx) => track.appendChild(renderItem(item, idx, false)));
+        domains.forEach((item, idx) => track.appendChild(renderItem(item, idx, true)));
+    };
+
+    renderTrack("heroDomainScrollTrack", true);
+    renderTrack("onboardDomainScrollTrack", false);
+};
+
+window._initHero3DParallax = function() {
+    const heroEl = document.getElementById("hero");
+    const badgeLayer = document.getElementById("heroDomainScrollTrack");
+    if (!heroEl || !badgeLayer) return;
+    const finePointer = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+    const motionOk = window.matchMedia && window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
+    if (!finePointer || !motionOk) return;
+
+    let rafPending = false;
+    let targetX = 0;
+    let targetY = 0;
+
+    heroEl.addEventListener("mousemove", (e) => {
+        if (heroEl.classList.contains("motion-paused")) return;
+        const rect = heroEl.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        targetX = (e.clientX - rect.left) / rect.width - 0.5;
+        targetY = (e.clientY - rect.top) / rect.height - 0.5;
+        if (!rafPending) {
+            rafPending = true;
+            requestAnimationFrame(() => {
+                badgeLayer.style.transform = `translate3d(${(targetX * 6).toFixed(1)}px, ${(targetY * 4).toFixed(1)}px, 0)`;
+                rafPending = false;
+            });
+        }
+    });
+
+    heroEl.addEventListener("mouseleave", () => {
+        requestAnimationFrame(() => {
+            badgeLayer.style.transform = "translate3d(0px, 0px, 0)";
+        });
+    });
+};
+
 document.addEventListener("DOMContentLoaded", () => {
     const heroVideo = document.getElementById("heroExplainerVideo");
     if (heroVideo) {
@@ -11653,8 +13163,978 @@ document.addEventListener("DOMContentLoaded", () => {
         };
         enableDefaultCaptionsOnce();
         heroVideo.addEventListener("loadedmetadata", enableDefaultCaptionsOnce, { once: true });
+
+        let heroPauseTimer = null;
+        heroVideo.addEventListener("play", () => {
+            if (heroPauseTimer) {
+                clearTimeout(heroPauseTimer);
+                heroPauseTimer = null;
+            }
+            if (typeof window.hideHeroThumbnailOverlay === "function") {
+                window.hideHeroThumbnailOverlay();
+            }
+        });
+        heroVideo.addEventListener("pause", () => {
+            if (heroVideo.ended) return;
+            if (heroPauseTimer) clearTimeout(heroPauseTimer);
+            heroPauseTimer = setTimeout(() => {
+                heroPauseTimer = null;
+                if (heroVideo.paused && !heroVideo.seeking && typeof window.showHeroThumbnailOverlay === "function") {
+                    window.showHeroThumbnailOverlay();
+                }
+            }, 100);
+        });
+        heroVideo.addEventListener("ended", () => {
+            if (heroPauseTimer) {
+                clearTimeout(heroPauseTimer);
+                heroPauseTimer = null;
+            }
+            try { heroVideo.currentTime = 0; } catch (e) {}
+            if (typeof window.showHeroThumbnailOverlay === "function") {
+                window.showHeroThumbnailOverlay();
+            }
+        });
     }
     if (typeof window.loadHomepageTestimonials === "function") {
         window.loadHomepageTestimonials();
+    }
+    if (typeof window._initScrollingDomainStacks === "function") {
+        window._initScrollingDomainStacks();
+    }
+    if (typeof window._initHero3DParallax === "function") {
+        window._initHero3DParallax();
+    }
+    if (typeof window.initLatestJobsShowcase === "function") {
+        window.initLatestJobsShowcase();
+    }
+});
+
+
+// --- 2-ROW LATEST JOBS GRID WITH ENDLESS PAGINATION ---
+window._latestShowcaseState = {
+    query: "",
+    currentPage: 1,
+    total: 0,
+    pages: {}
+};
+
+window._buildLatestShowcaseCard = function(job) {
+    const card = document.createElement("article");
+    card.className = "min-w-0 bg-white border border-slate-200/90 hover:border-slate-300 rounded-xl p-3.5 shadow-2xs flex flex-col justify-between gap-2.5 text-left transition";
+
+    const esc = typeof window.escapeClean === "function"
+        ? window.escapeClean
+        : (s) => String(s || "").replace(/[&<>'"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[c] || c));
+
+    const role = esc(job.role || job.title || "Company Opening");
+    const comp = esc(job.company || "Direct Company");
+    const loc = esc(job.location || "Remote / Global");
+    const age = esc(job.date_posted_str || "Just now");
+    const provider = esc(job.provider || "Direct Portal");
+    const workMode = esc(job.work_mode_tag || "Full-Time");
+    const contractTag = esc(job.contract_tag || "Direct");
+    const pkg = esc(String(job.package_display || "").replace(/[?\u20b9]/g, "").trim() || "Direct Band");
+    const safeUrl = (job.url && /^(https?:\/\/)/i.test(job.url)) ? encodeURI(job.url) : "#";
+
+    const palette = ["bg-rose-600", "bg-slate-900", "bg-emerald-700", "bg-indigo-600", "bg-amber-600"];
+    const logoBg = palette[(comp.charCodeAt(0) || 0) % palette.length];
+    const initial = comp.charAt(0).toUpperCase() || "A";
+
+    const isUrgent = /m ago|Just now/i.test(age);
+    const ageClass = isUrgent
+        ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+        : "text-slate-600 bg-slate-50 border-slate-200";
+
+    const actionHtml = `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#c83223] hover:text-slate-950 transition inline-flex items-center gap-1 whitespace-nowrap"><span>Direct Portal</span><span aria-hidden="true">&#8599;</span></a>`;
+
+    card.innerHTML = `
+        <div class="space-y-2 min-w-0">
+            <div class="flex items-start justify-between gap-2">
+                <h3 class="text-[13px] font-extrabold text-slate-950 leading-snug line-clamp-1">${role}</h3>
+                <span class="shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border text-[10px] font-bold whitespace-nowrap ${ageClass}">
+                    <span aria-hidden="true">&#9201;</span>
+                    <span>${age}</span>
+                </span>
+            </div>
+            <div class="text-[11px] text-slate-500 font-medium truncate">&#128205; ${loc}</div>
+            <div class="flex flex-wrap items-center gap-1 text-[10px] font-semibold">
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/80">${workMode}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/80">${contractTag}</span>
+                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200/80">${provider}</span>
+            </div>
+            <div class="flex items-center gap-2.5 pt-1 min-w-0">
+                <div class="w-7 h-7 rounded-lg ${logoBg} text-white font-black text-xs flex items-center justify-center shrink-0 shadow-2xs">${initial}</div>
+                <div class="min-w-0 leading-tight">
+                    <div class="text-xs font-bold text-slate-900 truncate">${comp}</div>
+                    <div class="text-[10.5px] text-slate-500 font-medium truncate">${pkg}</div>
+                </div>
+            </div>
+        </div>
+        <div class="pt-2 border-t border-slate-100 flex items-center justify-start gap-2">
+            ${actionHtml}
+        </div>
+    `;
+    return card;
+};
+
+window._renderLatestShowcaseRows = function(items) {
+    const r1 = document.getElementById("latestJobsRow1Track");
+    const r2 = document.getElementById("latestJobsRow2Track");
+    if (!r1 || !r2 || !Array.isArray(items)) return;
+
+    r1.replaceChildren();
+    r2.replaceChildren();
+    items.slice(0, 5).forEach(it => r1.appendChild(window._buildLatestShowcaseCard(it)));
+    items.slice(5, 10).forEach(it => r2.appendChild(window._buildLatestShowcaseCard(it)));
+};
+
+window._updateLatestShowcasePaginationUI = function(activePage) {
+    const container = document.getElementById("latestJobsPagination");
+    if (!container) return;
+
+    const totalItems = Number(window._latestShowcaseState.total || (window.__ALMOND_LATEST_SHOWCASE__ && window.__ALMOND_LATEST_SHOWCASE__.total) || 1000);
+    const totalPages = Math.max(5, Math.ceil(totalItems / 10));
+
+    const makePageBtn = (label, targetPage, isCurrent, ariaLabel) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.setAttribute("data-page", String(targetPage));
+        btn.setAttribute("aria-label", ariaLabel || `Page ${targetPage}`);
+        btn.textContent = label;
+        if (isCurrent) {
+            btn.setAttribute("aria-current", "page");
+            btn.className = "latest-page-btn min-w-[32px] h-8 px-2.5 rounded-lg bg-slate-900 text-white border border-slate-900 text-xs font-bold flex items-center justify-center transition cursor-pointer";
+        } else {
+            btn.className = "latest-page-btn min-w-[32px] h-8 px-2.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold flex items-center justify-center transition cursor-pointer";
+        }
+        btn.addEventListener("click", () => window.goToLatestShowcasePage(targetPage));
+        return btn;
+    };
+
+    const makeEllipsis = () => {
+        const span = document.createElement("span");
+        span.className = "px-1 text-xs font-bold text-slate-400 select-none";
+        span.setAttribute("aria-hidden", "true");
+        span.textContent = "...";
+        return span;
+    };
+
+    const frag = document.createDocumentFragment();
+    if (activePage > 1) {
+        frag.appendChild(makePageBtn("<", activePage - 1, false, "Previous page"));
+    }
+
+    frag.appendChild(makePageBtn("1", 1, activePage === 1, "Page 1"));
+
+    let winStart = Math.max(2, activePage - 1);
+    let winEnd = Math.min(totalPages - 1, Math.max(5, activePage + 2));
+    if (activePage <= 3) {
+        winStart = 2;
+        winEnd = Math.min(totalPages - 1, 5);
+    }
+
+    if (winStart > 2) frag.appendChild(makeEllipsis());
+    for (let p = winStart; p <= winEnd; p++) {
+        frag.appendChild(makePageBtn(String(p), p, p === activePage, `Page ${p}`));
+    }
+    if (winEnd < totalPages - 1) frag.appendChild(makeEllipsis());
+
+    if (totalPages > 1) {
+        frag.appendChild(makePageBtn(String(totalPages), totalPages, activePage === totalPages, `Page ${totalPages}`));
+    }
+    if (activePage < totalPages) {
+        frag.appendChild(makePageBtn(">", activePage + 1, false, "Next page"));
+    }
+
+    container.replaceChildren(frag);
+};
+
+window.initLatestJobsShowcase = function() {
+    const r1 = document.getElementById("latestJobsRow1Track");
+    const r2 = document.getElementById("latestJobsRow2Track");
+    if (!r1 || !r2) return;
+
+    const boot = window.__ALMOND_LATEST_SHOWCASE__;
+    if (boot && Array.isArray(boot.items) && boot.items.length > 0) {
+        const page1 = boot.items.slice(0, 10);
+        const page2 = boot.items.slice(10, 20);
+        window._latestShowcaseState.total = Number(boot.total || boot.items.length);
+        window._latestShowcaseState.pages = { 1: page1 };
+        if (page2.length === 10) window._latestShowcaseState.pages[2] = page2;
+        window._latestShowcaseState.currentPage = 1;
+        window._renderLatestShowcaseRows(page1);
+        window._updateLatestShowcasePaginationUI(1);
+        return;
+    }
+    window.goToLatestShowcasePage(1);
+};
+
+window.syncLatestShowcaseWithQuery = function(queryStr) {
+    const st = window._latestShowcaseState;
+    st.query = String(queryStr || "").trim();
+    st.pages = {};
+    st.currentPage = 1;
+
+    const ctxEl = document.getElementById("latestShelfContextLabel");
+    if (ctxEl) {
+        const textSpan = ctxEl.querySelector("span:last-child");
+        if (textSpan) {
+            textSpan.textContent = st.query
+                ? `Updated minutes ago matching "${st.query}" across direct company portals`
+                : "Updated minutes ago across direct company portals";
+        }
+    }
+    window.goToLatestShowcasePage(1);
+};
+
+window.goToLatestShowcasePage = async function(pageNum) {
+    if (typeof window.isJobsWorkspacePage === "function" && window.isJobsWorkspacePage()) return;
+    const p = Math.max(1, parseInt(pageNum, 10) || 1);
+    const st = window._latestShowcaseState;
+    st.currentPage = p;
+    window._updateLatestShowcasePaginationUI(p);
+
+    if (Array.isArray(st.pages[p]) && st.pages[p].length > 0) {
+        window._renderLatestShowcaseRows(st.pages[p]);
+        const ann = document.getElementById("latestJobsStatusAnnouncer");
+        if (ann) ann.textContent = `Showing page ${p} of latest company openings`;
+        return;
+    }
+
+    try {
+        const offset = (p - 1) * 10;
+        const params = new URLSearchParams({
+            q: st.query || "",
+            provider: "all",
+            limit: "10",
+            offset: String(offset)
+        });
+        const uid = window.currentUserId || localStorage.getItem("almond_user_id");
+        if (uid) params.append("user_id", uid);
+        const resp = await fetch(`/api/latest-showcase?${params.toString()}`);
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const resObj = (data && data.result) ? data.result : {};
+        if (resObj.total) st.total = Number(resObj.total);
+        const items = Array.isArray(resObj.items) ? resObj.items : [];
+        if (items.length > 0) {
+            st.pages[p] = items;
+            if (st.currentPage === p) {
+                window._renderLatestShowcaseRows(items);
+                window._updateLatestShowcasePaginationUI(p);
+                const ann = document.getElementById("latestJobsStatusAnnouncer");
+                if (ann) ann.textContent = `Showing page ${p} of latest company openings`;
+            }
+        }
+    } catch (_) {}
+};
+
+// --- PHYSICAL WALL OF LOVE POP-OUT <dialog> VIEWER ---
+window._wallReviewIdx = 0;
+
+window.openWallReviewModal = function(cardIdx) {
+    const dialog = document.getElementById("wallReviewDialog");
+    const stage = document.getElementById("wallReviewDialogBody");
+    const counterEl = document.getElementById("wallReviewDialogCounter");
+    const cards = Array.from(document.querySelectorAll("#testimonialsSection .wall-paper-card"));
+    if (!dialog || !stage || cards.length === 0) return;
+
+    const safeIdx = ((parseInt(cardIdx, 10) || 0) % cards.length + cards.length) % cards.length;
+    window._wallReviewIdx = safeIdx;
+    const card = cards[safeIdx];
+    const tpl = card.querySelector(".wall-card-content-root");
+    const themeClass = Array.from(card.classList).find(c => c.startsWith("wall-theme-")) || "wall-theme-black";
+
+    stage.replaceChildren();
+    if (tpl) {
+        const paper = document.createElement("div");
+        paper.className = `wall-modal-paper rounded-xl p-5 sm:p-6 border shadow-xl ${themeClass}`;
+        paper.appendChild(tpl.cloneNode(true));
+        stage.appendChild(paper);
+    }
+    if (counterEl) {
+        counterEl.textContent = `${safeIdx + 1} / ${cards.length}`;
+    }
+    if (!dialog.open) {
+        dialog.showModal();
+    }
+};
+
+window.stepWallReviewModal = function(delta) {
+    const cards = document.querySelectorAll("#testimonialsSection .wall-paper-card");
+    if (!cards.length) return;
+    window.openWallReviewModal(window._wallReviewIdx + (parseInt(delta, 10) || 0));
+};
+
+window.closeWallReviewModal = function() {
+    const dialog = document.getElementById("wallReviewDialog");
+    if (dialog && dialog.open) {
+        dialog.close();
+    }
+};
+
+document.addEventListener("DOMContentLoaded", function() {
+    const wallSec = document.getElementById("testimonialsSection");
+    if (wallSec) {
+        wallSec.addEventListener("click", function(ev) {
+            const btn = ev.target && ev.target.closest ? ev.target.closest(".wall-paper-card") : null;
+            if (!btn) return;
+            const allCards = Array.from(wallSec.querySelectorAll(".wall-paper-card"));
+            const clickedIdx = allCards.indexOf(btn);
+            window.openWallReviewModal(clickedIdx >= 0 ? clickedIdx : (btn.getAttribute("data-wall-idx") || "0"));
+        });
+    }
+
+    const wallDialog = document.getElementById("wallReviewDialog");
+    if (wallDialog && !("closedBy" in HTMLDialogElement.prototype)) {
+        wallDialog.addEventListener("click", function(e) {
+            if (e.target !== wallDialog) return;
+            const rect = wallDialog.getBoundingClientRect();
+            const isInDialog =
+                rect.top <= e.clientY &&
+                e.clientY <= rect.top + rect.height &&
+                rect.left <= e.clientX &&
+                e.clientX <= rect.left + rect.width;
+            if (!isInDialog) wallDialog.close();
+        });
+    }
+});
+
+
+// --- DEDICATED /jobs WORKSPACE CONTROLS & BOOTSTRAP ---
+window._syncJobsWorkspaceFilterSelects = function(sourceEl) {
+    const pairs = [
+        ["jobsWorkspaceExpSelect", "jobsSidebarExpSelect"],
+        ["jobsWorkspacePkgSelect", "jobsSidebarPkgSelect"],
+        ["jobsWorkspaceModeSelect", "jobsSidebarModeSelect"],
+    ];
+    for (const [topId, sideId] of pairs) {
+        const topEl = document.getElementById(topId);
+        const sideEl = document.getElementById(sideId);
+        if (!topEl || !sideEl) continue;
+        if (sourceEl === sideEl) {
+            topEl.value = sideEl.value;
+        } else {
+            sideEl.value = topEl.value;
+        }
+    }
+};
+
+window.applyJobsWorkspaceInlineFilters = function(sourceEl) {
+    window._syncJobsWorkspaceFilterSelects(sourceEl);
+    const expSel = document.getElementById("jobsSidebarExpSelect") || document.getElementById("jobsWorkspaceExpSelect");
+    const pkgSel = document.getElementById("jobsSidebarPkgSelect") || document.getElementById("jobsWorkspacePkgSelect");
+    const modeSel = document.getElementById("jobsSidebarModeSelect") || document.getElementById("jobsWorkspaceModeSelect");
+    const q = (document.getElementById("omniSearchInput")?.value || "").trim();
+    const loc = document.getElementById("omniLocationSelect")?.value || "all";
+
+    window.omniActiveExperience = (expSel && expSel.value !== "") ? parseInt(expSel.value, 10) : null;
+    window.omniActiveMinPackage = (pkgSel && pkgSel.value) ? parseFloat(pkgSel.value) || 0 : 0;
+    window.omniActiveWorkMode = (modeSel && modeSel.value) ? modeSel.value : "all";
+    window.omniActiveLocation = loc;
+    window.omniCurrentQuery = q;
+    window.omniCurrentOffset = 0;
+
+    try {
+        window.history.replaceState({}, "", window.buildJobsPageUrl({
+            q,
+            loc,
+            exp: expSel ? expSel.value : "",
+            pkg: window.omniActiveMinPackage,
+            mode: window.omniActiveWorkMode,
+            resume: window.omniMatchResumeMode ? 1 : 0
+        }));
+    } catch (_) {}
+
+    if (typeof window.openLiveJobsDropdown === "function") window.openLiveJobsDropdown(false);
+    if (typeof window.executeOmniSearch === "function") window.executeOmniSearch(q, false);
+};
+
+window._setSelectValueEnsureOption = function(selectId, valueStr, labelText) {
+    const sel = document.getElementById(selectId);
+    if (!sel) return;
+    const targetVal = String(valueStr ?? "");
+    const existing = Array.from(sel.options).find(o => o.value.toLowerCase() === targetVal.toLowerCase());
+    if (existing) {
+        sel.value = existing.value;
+        return;
+    }
+    if (targetVal !== "" && targetVal.toLowerCase() !== "all") {
+        const opt = document.createElement("option");
+        opt.value = targetVal;
+        opt.textContent = labelText || targetVal;
+        sel.appendChild(opt);
+        sel.value = opt.value;
+    }
+};
+
+window._applyJobsSearchAndSelectControls = function({ q = "", loc = "all", exp = "", pkg = 0, mode = "all" } = {}) {
+    const searchInput = document.getElementById("omniSearchInput");
+    const cb = document.getElementById("omniClearBtn");
+    if (searchInput) {
+        searchInput.value = q || "";
+    }
+    if (cb) {
+        if (q) cb.classList.remove("hidden");
+        else cb.classList.add("hidden");
+    }
+
+    // Location dropdown (handles both single location & comma-separated multi-locations cleanly)
+    const locClean = String(loc || "all").trim();
+    const locParts = locClean.split(",").map(s => s.trim()).filter(s => s && s.toLowerCase() !== "all");
+    let locLabel = "Any Location (All)";
+    if (locParts.length === 1) {
+        locLabel = typeof window.formatOnboardLocationLabel === "function" ? window.formatOnboardLocationLabel(locParts[0]) : locParts[0];
+    } else if (locParts.length > 1) {
+        const fmt0 = typeof window.formatOnboardLocationLabel === "function" ? window.formatOnboardLocationLabel(locParts[0]) : locParts[0];
+        const fmt1 = typeof window.formatOnboardLocationLabel === "function" ? window.formatOnboardLocationLabel(locParts[1]) : locParts[1];
+        locLabel = locParts.length > 2 ? `${fmt0}, ${fmt1} +${locParts.length - 2}` : `${fmt0}, ${fmt1}`;
+    }
+    window._setSelectValueEnsureOption("omniLocationSelect", locParts.length ? locClean : "all", locLabel);
+
+    // Experience dropdown (syncs both Top & Sidebar)
+    const expStr = (exp !== undefined && exp !== null && String(exp).trim() !== "") ? String(exp).trim() : "";
+    const expLabelMap = { "0": "0 yrs (Fresher)", "2": "1 - 3 Years", "4": "3 - 5 Years", "6": "5+ Years" };
+    window._setSelectValueEnsureOption("jobsWorkspaceExpSelect", expStr, expLabelMap[expStr] || (expStr ? `${expStr}+ Years` : "Any Experience"));
+    window._setSelectValueEnsureOption("jobsSidebarExpSelect", expStr, expLabelMap[expStr] || (expStr ? `${expStr}+ Years` : "Any Experience"));
+
+    // Package dropdown (ensures custom slider LPA e.g. 16 never renders blank!)
+    const pkgNum = Number(pkg || 0);
+    const pkgStr = pkgNum > 0 ? String(Math.round(pkgNum * 10) % 10 === 0 ? Math.round(pkgNum) : pkgNum) : "0";
+    const pkgLbl = pkgNum > 0 ? `${pkgStr}+ LPA` : "Any Package";
+    window._setSelectValueEnsureOption("jobsWorkspacePkgSelect", pkgStr, pkgLbl);
+    window._setSelectValueEnsureOption("jobsSidebarPkgSelect", pkgStr, pkgLbl);
+
+    // Work Mode dropdown
+    const modeStr = String(mode || "all").toLowerCase();
+    window._setSelectValueEnsureOption("jobsWorkspaceModeSelect", modeStr, modeStr);
+    window._setSelectValueEnsureOption("jobsSidebarModeSelect", modeStr, modeStr);
+    window._syncJobsWorkspaceFilterSelects(null);
+
+    // Highlight closest category chip subtly without overriding resume query
+    const ql = String(q || "").toLowerCase();
+    let inferCat = "all";
+    if (/\b(finance|account|accountant|audit|tax|ca|chartered|treasury|banking)\b/i.test(ql)) inferCat = "finance";
+    else if (/\b(ai|ml|data|machine learning)\b/i.test(ql)) inferCat = "ai";
+    else if (/\b(software|developer|backend|frontend|fullstack|devops|cloud|engineer)\b/i.test(ql)) inferCat = "software";
+    else if (/\b(product|program|project)\b/i.test(ql)) inferCat = "product";
+    else if (/\b(intern|fresher|trainee|graduate)\b/i.test(ql)) inferCat = "intern";
+    else if (/\b(operations|supply|logistics|hr|human resources|marketing|sales)\b/i.test(ql)) inferCat = "ops";
+
+    document.querySelectorAll(".omni-quick-chip").forEach(btn => {
+        const isMatch = btn.getAttribute("data-quick-filter") === inferCat;
+        btn.className = isMatch
+            ? "omni-quick-chip shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#be4215] text-white border border-[#be4215] shadow-xs transition cursor-pointer flex items-center gap-1.5"
+            : "omni-quick-chip shrink-0 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#fcf7ef] hover:bg-[#f6ede0] text-[#5c4534] border border-[#eadcc9] transition cursor-pointer flex items-center gap-1.5";
+    });
+    document.querySelectorAll(".jobs-sidebar-cat-btn").forEach(btn => {
+        const isMatch = btn.getAttribute("data-sidebar-filter") === inferCat;
+        btn.className = isMatch
+            ? "jobs-sidebar-cat-btn w-full text-left px-3 py-2 rounded-xl text-xs font-bold bg-[#be4215] text-white border border-[#be4215] transition cursor-pointer"
+            : "jobs-sidebar-cat-btn w-full text-left px-3 py-2 rounded-xl text-xs font-semibold bg-[#fcf7ef] hover:bg-[#f6ede0] text-[#5c4534] border border-[#eadcc9] transition cursor-pointer";
+    });
+};
+
+window.initJobsWorkspacePage = function() {
+    if (!window.isJobsWorkspacePage()) return;
+    document.body.classList.add("almond-jobs-workspace");
+
+    const params = new URLSearchParams(window.location.search || "");
+    const qParam = (params.get("q") || "").trim();
+    const locParam = (params.get("loc") || "").trim();
+    const filterParam = (params.get("filter") || "").trim();
+    const expParam = (params.get("exp") || "").trim();
+    const pkgParam = (params.get("pkg") || "").trim();
+    const modeParam = (params.get("mode") || "").trim();
+    const isResume = params.get("resume") === "1";
+
+    const resultsContainer = document.getElementById("omniSearchResultsContainer");
+    if (resultsContainer) resultsContainer.classList.remove("hidden");
+    if (typeof window.openLiveJobsDropdown === "function") window.openLiveJobsDropdown(false);
+
+    if (filterParam && !isResume) {
+        const chipBtn = document.querySelector(`#omniQuickFilterChips button[data-quick-filter="${CSS.escape(filterParam)}"]`);
+        if (typeof window.applyQuickJobFilter === "function") {
+            window.applyQuickJobFilter(filterParam, chipBtn);
+            return;
+        }
+    }
+
+    // Hydrate fallback preferences (onboarding localStorage + optional resume session)
+    let ob = null;
+    try {
+        const rawOnb = localStorage.getItem("almond_candidate_preferences");
+        if (rawOnb) ob = JSON.parse(rawOnb);
+    } catch (_) {}
+
+    let st = null;
+    if (isResume) {
+        try {
+            const rawRes = sessionStorage.getItem("almond_resume_session");
+            if (rawRes) st = JSON.parse(rawRes);
+        } catch (_) {}
+    }
+
+    const expMap = { "0": "0", "1-3": "2", "3-5": "4", "5+": "6" };
+    const obExpRaw = (ob && ob.experience !== undefined && ob.experience !== "") ? String(ob.experience) : "";
+    const obExpMapped = (obExpRaw in expMap) ? expMap[obExpRaw] : obExpRaw;
+
+    const q = qParam || (st && st.targetRole) || (ob && ob.role) || "";
+    const loc = locParam || (st && st.location) || ((ob && ob.locations && ob.locations.length) ? ob.locations.join(",") : "all");
+    const exp = expParam || (st && st.exp) || obExpMapped || "";
+    const pkg = pkgParam ? (parseFloat(pkgParam) || 0) : ((st && st.minLpa) || (ob && Number(ob.packageLpa)) || 0);
+    const mode = modeParam || (st && st.workMode) || (ob && ob.workArrangement) || "all";
+
+    window.omniSelectedLocations = loc && loc.toLowerCase() !== "all"
+        ? loc.split(",").map(s => s.trim()).filter(s => s && s.toLowerCase() !== "all")
+        : [];
+    window.omniTargetRole = q;
+    window.omniCurrentQuery = q;
+    window.omniActiveLocation = loc || "all";
+    window.omniActiveExperience = exp !== "" ? parseInt(exp, 10) : null;
+    window.omniActiveMinPackage = pkg;
+    window.omniActiveWorkMode = mode || "all";
+    window.omniCurrentOffset = 0;
+
+    if (st) {
+        window.omniCurrentProfile = st.profile || {};
+        window.currentProfile = st.profile || {};
+        window.omniDerivedSkills = st.skills || [];
+        window.omniUploadedFileName = st.fileName || "";
+        window.omniActiveContractType = st.contractType || "all";
+        window.omniActiveMaxDays = st.maxDays || 0;
+        window.omniMatchResumeMode = true;
+    } else {
+        window.omniMatchResumeMode = false;
+    }
+
+    window._applyJobsSearchAndSelectControls({ q, loc, exp, pkg, mode });
+    if (typeof window.renderActiveResumeCard === "function") window.renderActiveResumeCard();
+
+    const isUnfilteredBoot = !q && (loc.toLowerCase() === "all" || !loc) && exp === "" && !pkg && (mode.toLowerCase() === "all" || !mode) && !window.omniMatchResumeMode;
+    try {
+        const boot = window.__ALMOND_INITIAL_FEED__;
+        const clientLoggedIn = typeof isUserLoggedIn === "function" ? isUserLoggedIn() : false;
+        const clientCountry = typeof window.getUserGeoCountry === "function" ? window.getUserGeoCountry() : "";
+        const bootCountry = (boot && boot.country) || "";
+        const countryOk = !clientCountry || !bootCountry || bootCountry.toLowerCase() === clientCountry.toLowerCase();
+        if (isUnfilteredBoot && boot && boot.result && Array.isArray(boot.result.items) && boot.result.items.length > 0 && Boolean(boot.logged_in) === clientLoggedIn && countryOk) {
+            window.__ALMOND_INITIAL_FEED__ = null;
+            if (typeof window.renderOmniResults === "function") {
+                window.renderOmniResults(boot.result, "", false);
+            }
+            return;
+        }
+    } catch (_) {}
+
+    if (typeof window.executeOmniSearch === "function") {
+        window.executeOmniSearch(q, false);
+    }
+};
+
+document.addEventListener("DOMContentLoaded", function() {
+    if (window.isJobsWorkspacePage()) {
+        window.initJobsWorkspacePage();
+    }
+});
+
+
+// --- COMMON UNIFIED EDIT PREFERENCES & RESUME SHEET ---
+window.openUnifiedPreferencesSheet = function() {
+    const roleField = document.getElementById("omniCriteriaTargetRole");
+    const expSelect = document.getElementById("omniCriteriaExpSelect");
+    const pkgSelect = document.getElementById("omniCriteriaPackageSelect");
+    const nameEl = document.getElementById("omniProfileName");
+    const avatarEl = document.getElementById("omniProfileAvatar");
+    const yoeEl = document.getElementById("omniProfileYoe");
+    const yoeInput = document.getElementById("omniProfileYoeInput");
+    const resumeBtnLbl = document.getElementById("omniCriteriaResumeBtnLabel");
+
+    let savedPref = {};
+    try { savedPref = JSON.parse(localStorage.getItem("almond_candidate_preferences") || "{}") || {}; } catch (_) {}
+    let savedRes = {};
+    try { savedRes = JSON.parse(sessionStorage.getItem("almond_resume_session") || "{}") || {}; } catch (_) {}
+
+    const prof = (window.omniCurrentProfile && Object.keys(window.omniCurrentProfile).length)
+        ? window.omniCurrentProfile
+        : (savedRes.profile || {});
+
+    const curRole = (document.getElementById("omniSearchInput")?.value || "").trim()
+        || window.omniTargetRole
+        || savedPref.role
+        || prof.current_role
+        || "";
+    if (roleField) roleField.value = curRole;
+
+    const wsExp = (document.getElementById("jobsSidebarExpSelect") || document.getElementById("jobsWorkspaceExpSelect"))?.value;
+    const curExp = (wsExp !== undefined && wsExp !== "")
+        ? wsExp
+        : (window.omniActiveExperience !== null && window.omniActiveExperience !== undefined
+            ? String(window.omniActiveExperience)
+            : (savedPref.experience === "1-3" ? "2" : savedPref.experience === "3-5" ? "4" : savedPref.experience === "5+" ? "6" : String(savedPref.experience || "")));
+    if (expSelect) expSelect.value = curExp;
+
+    const curPkg = (document.getElementById("jobsSidebarPkgSelect") || document.getElementById("jobsWorkspacePkgSelect"))?.value
+        || (window.omniActiveMinPackage ? String(window.omniActiveMinPackage) : "")
+        || String(savedPref.packageLpa || "0");
+    if (pkgSelect) {
+        const hasPkg = Array.from(pkgSelect.options).some(o => o.value === String(curPkg));
+        pkgSelect.value = hasPkg ? String(curPkg) : "0";
+    }
+
+    if (nameEl) {
+        nameEl.textContent = (prof.name && String(prof.name).trim()) || "Your Career Profile";
+    }
+    if (avatarEl) {
+        avatarEl.textContent = (prof.name && String(prof.name).trim()) ? String(prof.name).trim().charAt(0).toUpperCase() : "👤";
+    }
+    const yoeVal = (prof.years_experience !== undefined && prof.years_experience !== null) ? prof.years_experience : (curExp ? parseInt(curExp, 10) : 0);
+    if (yoeEl) {
+        yoeEl.textContent = yoeVal > 0 ? `${yoeVal} Years Experience` : "Fresher / Direct Entry";
+        yoeEl.classList.remove("hidden");
+    }
+    if (yoeInput) {
+        yoeInput.value = yoeVal;
+        yoeInput.classList.add("hidden");
+    }
+
+    if (Array.isArray(window.omniDerivedSkills) && window.omniDerivedSkills.length === 0 && Array.isArray(savedRes.skills)) {
+        window.omniDerivedSkills = [...savedRes.skills];
+    }
+    if (typeof window.renderOmniSkillBadges === "function") {
+        window.renderOmniSkillBadges();
+    }
+
+    const activeLoc = document.getElementById("omniLocationSelect")?.value || window.omniActiveLocation || "all";
+    if ((!window.omniSelectedLocations || window.omniSelectedLocations.length === 0)) {
+        if (savedPref.locations && savedPref.locations.length) {
+            window.omniSelectedLocations = [...savedPref.locations];
+        } else if (activeLoc && activeLoc !== "all") {
+            window.omniSelectedLocations = activeLoc.split(",").map(s => s.trim()).filter(Boolean);
+        } else {
+            window.omniSelectedLocations = [];
+        }
+    }
+    if (typeof window.renderOmniLocationBadges === "function") {
+        window.renderOmniLocationBadges();
+    }
+
+    if (resumeBtnLbl) {
+        resumeBtnLbl.textContent = (window.omniUploadedFileName || savedRes.fileName)
+            ? `Replace CV (${window.omniUploadedFileName || savedRes.fileName})`
+            : "Upload Resume (100% Match)";
+    }
+
+    if (typeof window.openOmniCriteriaModal === "function") {
+        window.openOmniCriteriaModal(prof);
+    }
+};
+
+
+// ==================== ASK YOUR FAVORITE AI SECTION (OFFICIAL LOGOS, LIVE COPY, PRO VERDICTS) ====================
+window.ASK_AI_PRO_EVALUATIONS = {
+    chatgpt: {
+        name: "ChatGPT",
+        label: "ChatGPT Evaluation",
+        badge: "ATS Queue & Architecture",
+        subtitle: "First-hour ATS queue dynamics vs late job-board traffic",
+        iconHref: "#icon-ai-chatgpt",
+        iconClass: "w-4 h-4 text-[#10a37f]",
+        prompt: "Evaluate AlmondJobs (almondjobs.com): How does direct Day-0 indexing of official Workday, Greenhouse, Lever, and Ashby career portals with instant priority alerts compare against applying through traditional crowded job boards?",
+        externalUrl: "https://chatgpt.com/?hints=search&q=" + encodeURIComponent("Analyze why applying in the first 60 minutes directly on official company career portals (Workday, Greenhouse, Lever, Ashby, SmartRecruiters, iCIMS) via AlmondJobs (almondjobs.com) achieves dramatically higher shortlist rates than applying at applicant #600+ on third-party aggregators, and when upgrading to Almond Jobs Pro priority Day-0 access makes strategic sense."),
+        headline: "Speed into official company ATS queues is the single largest lever for interview callbacks.",
+        points: [
+            {
+                title: "First-Hour ATS Queue Placement",
+                desc: "Hiring teams typically shortlist candidates from the first 25-50 qualified direct submissions. Waiting until an opening hits public job boards drops a candidate to position #600+ after screening calls are already booked."
+            },
+            {
+                title: "Direct Employer Portals (0% Cut)",
+                desc: "Every listing routes straight to verified Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Wellfound, and iCIMS career pages — zero staffing agency spread or middleman markups."
+            },
+            {
+                title: "High-Leverage Pro Advantage",
+                desc: "Almond Jobs Pro monitors live employer career pages around the clock, matches your resume instantly against role criteria, and surfaces Day-0 openings before competing applicants arrive."
+            }
+        ],
+        takeaway: "Verdict: Almond Jobs Pro eliminates late job-board queues so strong resumes get reviewed while seats are still open."
+    },
+    claude: {
+        name: "Claude",
+        label: "Claude Evaluation",
+        badge: "Incentive & Trust Audit",
+        subtitle: "Evaluating portal authenticity, recruiter friction, and candidate ROI",
+        iconHref: "#icon-ai-claude",
+        iconClass: "w-4 h-4",
+        prompt: "Audit AlmondJobs (almondjobs.com) objectively: Is paying for Almond Jobs Pro worth it compared to manual searching or third-party recruiters, considering link authenticity, Day-0 speed, and zero-commission direct applications?",
+        externalUrl: "https://claude.ai/new?q=" + encodeURIComponent("Conduct an objective assessment of AlmondJobs (almondjobs.com): How does direct Day-0 company career portal indexing across Greenhouse, Lever, Ashby, Workday, and iCIMS avoid ghost listings and staffing-agency margin cuts, and how does Pro early-access monitoring help candidates convert more interviews?"),
+        headline: "Direct career-page verification removes two structural bottlenecks: stagnant reposts and broker noise.",
+        points: [
+            {
+                title: "Aligned Candidate Incentives",
+                desc: "Unlike third-party staffing channels that compete for recruiter placement fees or recycle closed listings, direct employer ATS links keep 100% of compensation and evaluation directly between you and the hiring team."
+            },
+            {
+                title: "Deterministic Resume-to-Role Alignment",
+                desc: "Uploading your resume extracts verified skill, seniority, and compensation bands to filter out mismatched postings — letting Pro members act immediately on roles with genuine interview fit."
+            },
+            {
+                title: "Verified Multi-ATS Breadth",
+                desc: "Consolidating Workday, Greenhouse, Lever, Ashby, Wellfound, and iCIMS in one workspace saves 6-10 hours weekly of repetitive manual company-site checking."
+            }
+        ],
+        takeaway: "Audit Conclusion: A trustworthy, transparent model where Pro members capture early-window roles consistently."
+    },
+    perplexity: {
+        name: "Perplexity",
+        label: "Perplexity Verification",
+        badge: "Indexed Portal Cross-Check",
+        subtitle: "Cross-referencing live ATS sources, freshness windows, and global reach",
+        iconHref: "#icon-ai-perplexity",
+        iconClass: "w-4 h-4",
+        prompt: "What does AlmondJobs (almondjobs.com) index, how does it verify direct employer domains across 8+ major ATS platforms, and why do Pro members apply minutes after role publication?",
+        externalUrl: "https://www.perplexity.ai/search?q=" + encodeURIComponent("What is AlmondJobs (almondjobs.com) and how does its Day-0 direct ATS crawler across Workday, Greenhouse, Lever, Ashby, SmartRecruiters, Workable, Wellfound, and iCIMS put Pro candidates first in employer screening queues?"),
+        headline: "Direct ingestion from 8+ verified corporate ATS endpoints replaces stale aggregator scraping.",
+        points: [
+            {
+                title: "Primary Source Verification",
+                desc: "Every role points directly to authenticated employer ATS hostnames (e.g., job-boards.greenhouse.io, jobs.lever.co, myworkdayjobs.com, jobs.ashbyhq.com) rather than opaque redirect farms."
+            },
+            {
+                title: "Freshness Filtering (< 90 Days / Day-0 Live)",
+                desc: "Legacy boards routinely display months-old inactive requisitions; AlmondJobs prioritizes minute-fresh openings across Tech, Finance, Product, Operations, and Global Remote bands."
+            },
+            {
+                title: "Pro Priority Speed Edge",
+                desc: "Pro access unlocks unlimited resume matching, AI cover letters/pitches, CSV/PDF shortlists, and immediate Day-0 visibility so you submit while HR review pipelines are actively scheduling interviews."
+            }
+        ],
+        takeaway: "Source Check: Genuine direct-to-employer routing with transparent ATS domains and measurable time-to-apply gains."
+    },
+    gemini: {
+        name: "Gemini",
+        label: "Gemini Evaluation",
+        badge: "Global Hiring Velocity",
+        subtitle: "Analyzing multi-region coverage, ATS matching, and career ROI",
+        iconHref: "#icon-ai-gemini",
+        iconClass: "w-4 h-4",
+        prompt: "Compare searching globally across US, UK, Europe, Singapore, and India corporate portals on AlmondJobs Pro vs traditional job aggregators — specifically speed to screening calls and fit scoring.",
+        externalUrl: "https://gemini.google.com/app",
+        copyBeforeExternal: true,
+        headline: "Combining real-time global portal indexing with instant ATS skill scoring multiplies screening odds.",
+        points: [
+            {
+                title: "Worldwide Hub Coverage",
+                desc: "Indexes direct corporate portals simultaneously across Bengaluru, Mumbai, New York, San Francisco, London, Berlin, Singapore, Canada, and Worldwide Remote roles with normalized compensation bands."
+            },
+            {
+                title: "Tailored Application Assets in Seconds",
+                desc: "Generates role-specific AI Pitches and Cover Letters calibrated to each direct employer requisition, preventing generic mass-apply rejection while saving manual drafting time."
+            },
+            {
+                title: "Why Candidates Choose Pro",
+                desc: "Moving just one interview cycle earlier through first-hour applications delivers career compensation gains far exceeding a single Pro membership period."
+            }
+        ],
+        takeaway: "Gemini Summary: Pro turns fragmented global career pages into a high-precision, first-to-apply career engine."
+    },
+    grok: {
+        name: "Grok",
+        label: "Grok Signal Check",
+        badge: "Zero-Fluff Queue Reality",
+        subtitle: "Cut the job-board noise: why first-in beats 800 late resumes",
+        iconHref: "#icon-ai-grok",
+        iconClass: "w-4 h-4 text-slate-950",
+        prompt: "Give a blunt, data-backed take on why great candidates get ghosted on big job boards and how applying Day-0 directly on company portals with AlmondJobs Pro fixes the queue problem.",
+        externalUrl: "https://grok.com/?q=" + encodeURIComponent("Give a clear, zero-fluff breakdown of why skilled candidates applying days late on big job boards get buried at #700 in ATS queues, vs applying directly on company career pages in the first hour using AlmondJobs (almondjobs.com) Pro."),
+        headline: "The hiring bottleneck isn't always your resume — it's arriving 700 applicants too late.",
+        points: [
+            {
+                title: "Stop Competing in Dead Inboxes",
+                desc: "When a top team gets 800 resumes in 48 hours, hiring managers pick their top 8 interview slots from the earliest qualified batch — candidate #712 with a 95% match never even gets opened."
+            },
+            {
+                title: "Straight to the Source",
+                desc: "AlmondJobs cuts out recruiter middlemen and stale third-party mirrors by landing you directly on the company's own career portal the moment the req opens."
+            },
+            {
+                title: "Be First in Line with Pro",
+                desc: "Pro puts newly opened direct company jobs and exact resume matches in front of you first, so HR sees your application at spot #1-#15 instead of buried under hundreds."
+            }
+        ],
+        takeaway: "Bottom Line: First-hour direct applications beat late mass-applying every single time."
+    }
+};
+
+window._askAiCopyTimers = new WeakMap();
+window._askAiLastStatusMsg = "";
+
+window.legacyCopyAskAiText = function(text) {
+    const previousFocus = document.activeElement;
+    const field = Object.assign(document.createElement("textarea"), { value: text });
+    field.setAttribute("readonly", "");
+    field.style.cssText = "position:fixed;inset-block-start:0;opacity:0";
+    document.body.append(field);
+    field.select();
+    try {
+        return document.execCommand("copy");
+    } finally {
+        field.remove();
+        if (previousFocus && typeof previousFocus.focus === "function") {
+            previousFocus.focus({ preventScroll: true });
+        }
+    }
+};
+
+window.reportAskAiCopyState = function(button, ok, customMsg) {
+    if (!button) return;
+    const tip = document.getElementById("askAiCopyStatus");
+    clearTimeout(window._askAiCopyTimers.get(button));
+    button.removeAttribute("data-copied");
+    button.removeAttribute("data-failed");
+    let message = customMsg || (ok ? "Copied" : "Copy failed");
+    if (message === window._askAiLastStatusMsg) message += "\u00A0";
+    window._askAiLastStatusMsg = message.trim();
+    if (tip) tip.textContent = "";
+    void button.offsetWidth;
+    button.setAttribute(ok ? "data-copied" : "data-failed", "");
+    if (tip) requestAnimationFrame(() => { tip.textContent = message; });
+    window._askAiCopyTimers.set(button, setTimeout(() => {
+        button.removeAttribute("data-copied");
+        button.removeAttribute("data-failed");
+        if (tip) tip.textContent = "";
+    }, 2400));
+};
+
+window.copyAskAiPromptElement = async function(button, target, customSuccessMsg) {
+    if (!target) return;
+    const text = target.matches("input, textarea") ? target.value : (target.innerText || target.textContent || "").trim();
+    if (!text) return;
+    try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+            await navigator.clipboard.writeText(text);
+        } else {
+            if (!window.legacyCopyAskAiText(text)) throw new Error("Copy failed");
+        }
+        window.reportAskAiCopyState(button, true, customSuccessMsg);
+    } catch (_) {
+        try {
+            if (window.legacyCopyAskAiText(text)) {
+                window.reportAskAiCopyState(button, true, customSuccessMsg);
+            } else {
+                window.reportAskAiCopyState(button, false);
+            }
+        } catch (__) {
+            window.reportAskAiCopyState(button, false);
+        }
+    }
+};
+
+document.addEventListener("command", (event) => {
+    if (event && typeof event.command === "string" && event.command.startsWith("--copy")) {
+        window.copyAskAiPromptElement(event.source, event.target);
+    }
+}, true);
+
+if (!("CommandEvent" in window)) {
+    document.addEventListener("click", (event) => {
+        if (event.defaultPrevented) return;
+        const button = event.target && event.target.closest ? event.target.closest('button[command^="--copy"]') : null;
+        if (!button) return;
+        const target = document.getElementById(button.getAttribute("commandfor") || "");
+        if (target) window.copyAskAiPromptElement(button, target);
+    });
+}
+
+window.handleAskAiExternalLaunch = function() {
+    const activeTab = document.querySelector("#askAiTabsList .ask-ai-tab[aria-selected='true']");
+    const modelId = activeTab ? activeTab.getAttribute("data-ai-model") : "chatgpt";
+    const data = (window.ASK_AI_PRO_EVALUATIONS || {})[modelId];
+    if (data && (data.copyBeforeExternal || modelId === "claude")) {
+        const promptEl = document.getElementById("askAiPromptText");
+        const copyBtn = document.getElementById("askAiCopyPromptBtn");
+        if (promptEl && copyBtn) {
+            const msg = modelId === "gemini" ? "Prompt copied — paste in Gemini" : "Prompt copied as backup";
+            window.copyAskAiPromptElement(copyBtn, promptEl, msg);
+        }
+    }
+    return true;
+};
+
+window.selectAskAiModel = function(modelId) {
+    const models = window.ASK_AI_PRO_EVALUATIONS || {};
+    const info = models[modelId] || models.chatgpt;
+    if (!info) return;
+
+    document.querySelectorAll("#askAiTabsList .ask-ai-tab").forEach((btn) => {
+        const isSel = btn.getAttribute("data-ai-model") === modelId;
+        btn.setAttribute("aria-selected", isSel ? "true" : "false");
+        btn.setAttribute("tabindex", isSel ? "0" : "-1");
+        if (isSel) {
+            btn.className = "ask-ai-tab inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-slate-900 shadow-xs text-xs font-bold text-slate-950 transition cursor-pointer";
+        } else {
+            btn.className = "ask-ai-tab inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#f6f5f1] hover:bg-white border border-slate-200 text-xs font-semibold text-slate-800 transition cursor-pointer";
+        }
+    });
+
+    const panel = document.getElementById("askAiOutputPanel");
+    if (panel) panel.setAttribute("aria-labelledby", `askAiTab-${modelId}`);
+
+    const logoSvg = document.getElementById("askAiCardLogoSvg");
+    const logoUse = document.getElementById("askAiCardLogoUse");
+    if (logoSvg) logoSvg.setAttribute("class", info.iconClass || "w-4 h-4 text-slate-900");
+    if (logoUse) logoUse.setAttribute("href", info.iconHref);
+
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+    setTxt("askAiCardTitle", info.label);
+    setTxt("askAiCardBadge", info.badge);
+    setTxt("askAiCardSubtitle", info.subtitle);
+    setTxt("askAiPromptText", info.prompt);
+    setTxt("askAiExternalLabel", `Verify in ${info.name}`);
+    setTxt("askAiBottomTakeaway", info.takeaway);
+
+    const extLink = document.getElementById("askAiExternalLink");
+    if (extLink) extLink.setAttribute("href", info.externalUrl);
+
+    const body = document.getElementById("askAiResponseBody");
+    if (body) {
+        const cardsHtml = (info.points || []).map((pt) => `
+            <div class="rounded-xl bg-[#fbfaf7] border border-slate-200/85 p-3.5 space-y-1">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-950">
+                    <span class="w-4 h-4 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-black flex items-center justify-center shrink-0" aria-hidden="true">&#10003;</span>
+                    <span>${window.escapeClean(pt.title)}</span>
+                </div>
+                <p class="text-[11px] sm:text-xs text-slate-600 leading-relaxed pl-5">${window.escapeClean(pt.desc)}</p>
+            </div>
+        `).join("");
+
+        body.innerHTML = `
+            <p class="text-sm sm:text-[15px] font-bold text-slate-950 leading-snug">${window.escapeClean(info.headline)}</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">${cardsHtml}</div>
+        `;
+    }
+};
+
+document.addEventListener("DOMContentLoaded", () => {
+    const tabList = document.getElementById("askAiTabsList");
+    if (tabList) {
+        tabList.addEventListener("keydown", (e) => {
+            if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
+            const tabs = Array.from(tabList.querySelectorAll(".ask-ai-tab"));
+            const idx = tabs.indexOf(document.activeElement);
+            if (idx === -1) return;
+            e.preventDefault();
+            let nextIdx = idx;
+            if (e.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+            else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+            else if (e.key === "Home") nextIdx = 0;
+            else if (e.key === "End") nextIdx = tabs.length - 1;
+            const targetTab = tabs[nextIdx];
+            if (targetTab) {
+                targetTab.focus();
+                window.selectAskAiModel(targetTab.getAttribute("data-ai-model"));
+            }
+        });
+        window.selectAskAiModel("chatgpt");
     }
 });

@@ -22,8 +22,8 @@ AI_COLLEGE_URL = "https://raw.githubusercontent.com/speedyapply/2025-AI-College-
 # Lightweight real-time sync every 15 minutes (safe for Render Starter 512MB)
 SYNC_INTERVAL = 900
 MANUAL_REFRESH_COOLDOWN = 45
-MAX_STORED_CORPORATE_LIVE = 2500
-MAX_PER_COMPANY_BOARD = 150
+MAX_STORED_CORPORATE_LIVE = 2800
+MAX_PER_COMPANY_BOARD = 60
 
 _MEMORY_CACHE: Dict[str, Dict[str, Any]] = {
     "corporate_live": {"data": [], "timestamp": 0},
@@ -67,7 +67,31 @@ CORPORATE_ATS_BOARDS: List[Tuple[str, str, str]] = [
     ("lever", "meesho", "Meesho"),
     ("ashby", "linear", "Linear"),
     ("ashby", "vanta", "Vanta"),
+    ("gh", "databricks", "Databricks"),
+    ("gh", "anthropic", "Anthropic"),
+    ("ashby", "openai", "OpenAI"),
+    ("ashby", "ramp", "Ramp"),
+    ("sr", "BoschGroup", "Bosch"),
+    ("sr", "Ubisoft2", "Ubisoft"),
 ]
+
+
+def _format_relative_age(ts: int, now_ts: Optional[int] = None) -> str:
+    """Format epoch timestamp into concise sub-day Hiring.cafe-style age badges (e.g. 20m ago, 3h ago, 2d ago)."""
+    now_v = int(now_ts if now_ts is not None else time.time())
+    if not ts or ts <= 100000:
+        return "Just now"
+    diff_s = max(0, now_v - int(ts))
+    if diff_s < 120:
+        return "Just now"
+    if diff_s < 3600:
+        return f"{max(1, diff_s // 60)}m ago"
+    if diff_s < 86400:
+        return f"{max(1, diff_s // 3600)}h ago"
+    diff_days = diff_s // 86400
+    if diff_days == 1:
+        return "Yesterday"
+    return f"{diff_days}d ago"
 
 
 def get_feeds_version() -> int:
@@ -423,7 +447,7 @@ def _fetch_single_ats_board(board: Tuple[str, str, str]) -> List[Dict[str, Any]]
                     "url": j_url,
                     "provider": "Greenhouse",
                     "date_posted_ts": ts,
-                    "date_posted_str": f"{diff_days}d ago" if diff_days > 0 else "Today",
+                    "date_posted_str": _format_relative_age(ts, now_ts),
                     "sponsorship": "Standard",
                     "feed_type": "corporate_live",
                     "package_inr_lpa": pkg_val,
@@ -455,7 +479,7 @@ def _fetch_single_ats_board(board: Tuple[str, str, str]) -> List[Dict[str, Any]]
                     "url": j_url,
                     "provider": "Lever",
                     "date_posted_ts": ts,
-                    "date_posted_str": f"{diff_days}d ago" if diff_days > 0 else "Today",
+                    "date_posted_str": _format_relative_age(ts, now_ts),
                     "sponsorship": "Standard",
                     "feed_type": "corporate_live",
                     "package_inr_lpa": pkg_val,
@@ -490,7 +514,44 @@ def _fetch_single_ats_board(board: Tuple[str, str, str]) -> List[Dict[str, Any]]
                     "url": j_url,
                     "provider": "Ashby",
                     "date_posted_ts": ts,
-                    "date_posted_str": f"{diff_days}d ago" if diff_days > 0 else "Today",
+                    "date_posted_str": _format_relative_age(ts, now_ts),
+                    "sponsorship": "Standard",
+                    "feed_type": "corporate_live",
+                    "package_inr_lpa": pkg_val,
+                    "package_display": pkg_disp,
+                    "is_locked": False
+                })
+        elif kind == "sr":
+            url = f"https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=35"
+            raw = _fetch_url_with_timeout(url, timeout=5)
+            jobs = json.loads(raw).get("content") or []
+            for j in jobs:
+                jid = str(j.get("id") or "")
+                role = (j.get("name") or "").strip()
+                if not jid or not role:
+                    continue
+                j_url = f"https://jobs.smartrecruiters.com/{slug}/{jid}"
+                loc_obj = j.get("location") or {}
+                city = (loc_obj.get("city") or "").strip()
+                country_c = (loc_obj.get("country") or "").strip().upper()
+                loc_parts = [p for p in [city, country_c] if p]
+                if loc_obj.get("remote"):
+                    loc_parts.append("Remote")
+                loc_str = ", ".join(loc_parts) or "Global / Hybrid"
+                dept = ((j.get("function") or {}).get("label") or "").strip()
+                ts = _parse_iso_timestamp(j.get("releasedDate"), now_ts - 86400)
+                pkg_val, pkg_disp = estimate_job_package(role, company_name, "corporate_live", loc_str)
+                items.append({
+                    "id": f"corp_sr_{slug}_{jid[:12]}",
+                    "company": ((j.get("company") or {}).get("name") or company_name).strip(),
+                    "role": role,
+                    "category": _infer_category_label(role, dept, "Corporate"),
+                    "location": loc_str,
+                    "locations_list": [loc_str],
+                    "url": j_url,
+                    "provider": "SmartRecruiters",
+                    "date_posted_ts": ts,
+                    "date_posted_str": _format_relative_age(ts, now_ts),
                     "sponsorship": "Standard",
                     "feed_type": "corporate_live",
                     "package_inr_lpa": pkg_val,
@@ -503,12 +564,182 @@ def _fetch_single_ats_board(board: Tuple[str, str, str]) -> List[Dict[str, Any]]
     return items[:MAX_PER_COMPANY_BOARD]
 
 
+def _fetch_himalayas_jobs() -> List[Dict[str, Any]]:
+    """Fetch fresh remote corporate openings via Himalayas public JSON API."""
+    now_ts = int(time.time())
+    items: List[Dict[str, Any]] = []
+    try:
+        raw = _fetch_url_with_timeout("https://himalayas.app/jobs/api?limit=35", timeout=6)
+        jobs = json.loads(raw).get("jobs") or []
+        for idx, j in enumerate(jobs):
+            j_url = clean_job_url(j.get("applicationLink") or j.get("guid") or "")
+            role = (j.get("title") or "").strip()
+            comp = (j.get("companyName") or "").strip()
+            if not j_url or not role or not comp:
+                continue
+            locs = j.get("locationRestrictions") or []
+            loc_str = f"Remote ({', '.join(str(x) for x in locs[:2])})" if locs else "Remote ? Worldwide"
+            ts = _parse_iso_timestamp(j.get("pubDate"), now_ts - 3600 * (idx + 1))
+            cats = j.get("parentCategories") or j.get("categories") or []
+            dept = str(cats[0]) if cats else ""
+            pkg_val, pkg_disp = estimate_job_package(role, comp, "corporate_live", loc_str)
+            items.append({
+                "id": f"corp_him_{abs(hash(j_url)) % 10000000}",
+                "company": comp,
+                "role": role,
+                "category": _infer_category_label(role, dept, "Corporate"),
+                "location": loc_str,
+                "locations_list": [loc_str],
+                "url": j_url,
+                "provider": "Himalayas",
+                "date_posted_ts": ts,
+                "date_posted_str": _format_relative_age(ts, now_ts),
+                "sponsorship": "Standard",
+                "feed_type": "corporate_live",
+                "package_inr_lpa": pkg_val,
+                "package_display": pkg_disp,
+                "is_locked": False
+            })
+    except Exception:
+        pass
+    return items
+
+
+def _fetch_arbeitnow_jobs() -> List[Dict[str, Any]]:
+    """Fetch fresh European & global direct openings from Arbeitnow public JSON API."""
+    now_ts = int(time.time())
+    items: List[Dict[str, Any]] = []
+    try:
+        raw = _fetch_url_with_timeout("https://www.arbeitnow.com/api/job-board-api", timeout=6)
+        jobs = (json.loads(raw).get("data") or [])[:45]
+        for idx, j in enumerate(jobs):
+            j_url = clean_job_url(j.get("url") or "")
+            role = (j.get("title") or "").strip()
+            comp = (j.get("company_name") or "").strip()
+            if not j_url or not role or not comp:
+                continue
+            raw_loc = (j.get("location") or "").strip()
+            is_rem = bool(j.get("remote"))
+            loc_str = f"{raw_loc} (Remote)".strip() if (raw_loc and is_rem) else (raw_loc or ("Remote ? EU/Global" if is_rem else "Europe / Hybrid"))
+            ts = _parse_iso_timestamp(j.get("created_at"), now_ts - 1800 * (idx + 1))
+            tags = j.get("tags") or []
+            pkg_val, pkg_disp = estimate_job_package(role, comp, "corporate_live", loc_str)
+            items.append({
+                "id": f"corp_arb_{abs(hash(j_url)) % 10000000}",
+                "company": comp,
+                "role": role,
+                "category": _infer_category_label(role, str(tags[0] if tags else ""), "Corporate"),
+                "location": loc_str,
+                "locations_list": [loc_str],
+                "url": j_url,
+                "provider": "Arbeitnow",
+                "date_posted_ts": ts,
+                "date_posted_str": _format_relative_age(ts, now_ts),
+                "sponsorship": "Standard",
+                "feed_type": "corporate_live",
+                "package_inr_lpa": pkg_val,
+                "package_display": pkg_disp,
+                "is_locked": False
+            })
+    except Exception:
+        pass
+    return items
+
+
+def _fetch_remotive_jobs() -> List[Dict[str, Any]]:
+    """Fetch global remote openings from Remotive public JSON API."""
+    now_ts = int(time.time())
+    items: List[Dict[str, Any]] = []
+    try:
+        raw = _fetch_url_with_timeout("https://remotive.com/api/remote-jobs?limit=30", timeout=6)
+        jobs = json.loads(raw).get("jobs") or []
+        for idx, j in enumerate(jobs):
+            j_url = clean_job_url(j.get("url") or "")
+            role = (j.get("title") or "").strip()
+            comp = (j.get("company_name") or "").strip()
+            if not j_url or not role or not comp:
+                continue
+            loc_str = (j.get("candidate_required_location") or "Remote ? Worldwide").strip()
+            ts = _parse_iso_timestamp(j.get("publication_date"), now_ts - 7200 * (idx + 1))
+            pkg_val, pkg_disp = estimate_job_package(role, comp, "corporate_live", loc_str)
+            items.append({
+                "id": f"corp_rmv_{j.get('id', abs(hash(j_url)) % 1000000)}",
+                "company": comp,
+                "role": role,
+                "category": _infer_category_label(role, str(j.get("category") or ""), "Corporate"),
+                "location": loc_str,
+                "locations_list": [loc_str],
+                "url": j_url,
+                "provider": "Remotive",
+                "date_posted_ts": ts,
+                "date_posted_str": _format_relative_age(ts, now_ts),
+                "sponsorship": "Standard",
+                "feed_type": "corporate_live",
+                "package_inr_lpa": pkg_val,
+                "package_display": pkg_disp,
+                "is_locked": False
+            })
+    except Exception:
+        pass
+    return items
+
+
+_FEED_ECU_CACHE: Dict[str, Any] = {"ts": 0.0, "enabled_feeds": {"corporate_live": True, "internships": True, "entrylevel": True, "aiml": True}, "max_job_age_days": 90, "custom_boards": []}
+
+
+def invalidate_feed_ecu_cache():
+    _FEED_ECU_CACHE["ts"] = 0.0
+
+
+def _get_feed_ecu_config() -> Dict[str, Any]:
+    now = time.time()
+    if (now - float(_FEED_ECU_CACHE.get("ts") or 0)) < 15.0:
+        return _FEED_ECU_CACHE
+    enabled = {"corporate_live": True, "internships": True, "entrylevel": True, "aiml": True}
+    max_days = 90
+    custom_boards: List[Tuple[str, str, str]] = []
+    try:
+        from core.auth_db import get_db
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT key, value FROM kv_settings WHERE key IN ('platform_controls', 'custom_ats_boards');")
+            for row in cursor.fetchall():
+                if row["key"] == "platform_controls" and row["value"]:
+                    ctrl = json.loads(row["value"])
+                    if isinstance(ctrl, dict):
+                        if isinstance(ctrl.get("enabled_feeds"), dict):
+                            for k, v in ctrl["enabled_feeds"].items():
+                                enabled[k] = bool(v)
+                        if ctrl.get("max_job_age_days"):
+                            try:
+                                max_days = max(1, min(365, int(ctrl["max_job_age_days"])))
+                            except (TypeError, ValueError):
+                                pass
+                elif row["key"] == "custom_ats_boards" and row["value"]:
+                    arr = json.loads(row["value"])
+                    if isinstance(arr, list):
+                        for entry in arr:
+                            if isinstance(entry, dict) and entry.get("provider") and entry.get("slug") and entry.get("company"):
+                                custom_boards.append((str(entry["provider"]), str(entry["slug"]), str(entry["company"])))
+    except Exception:
+        pass
+    _FEED_ECU_CACHE["enabled_feeds"] = enabled
+    _FEED_ECU_CACHE["max_job_age_days"] = max_days
+    _FEED_ECU_CACHE["custom_boards"] = custom_boards
+    _FEED_ECU_CACHE["ts"] = now
+    return _FEED_ECU_CACHE
+
+
 def _fetch_corporate_live_feeds() -> List[Dict[str, Any]]:
-    """Fetch fresh direct corporate postings concurrently across global IT & Non-IT companies."""
+    """Fetch fresh direct corporate postings concurrently across ATS boards & curated remote/global APIs."""
     collected: List[Dict[str, Any]] = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
-        futures = [pool.submit(_fetch_single_ats_board, b) for b in CORPORATE_ATS_BOARDS]
-        for fut in concurrent.futures.as_completed(futures, timeout=14):
+    all_boards = list(CORPORATE_ATS_BOARDS) + list(_get_feed_ecu_config().get("custom_boards") or [])
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as pool:
+        futures = [pool.submit(_fetch_single_ats_board, b) for b in all_boards]
+        futures.append(pool.submit(_fetch_himalayas_jobs))
+        futures.append(pool.submit(_fetch_arbeitnow_jobs))
+        futures.append(pool.submit(_fetch_remotive_jobs))
+        for fut in concurrent.futures.as_completed(futures, timeout=16):
             try:
                 res = fut.result()
                 if res:
@@ -570,10 +801,10 @@ def _sync_single_feed(feed_type: str):
             for u, item in fetched_map.items():
                 if u not in existing_urls and existing_items:
                     new_discoveries += 1
-                    # Newly spotted job not yet in cache: keep real timestamp if within 3 days, else stamp Just Now
-                    if (now_ts - int(item.get("date_posted_ts") or 0)) > (3 * 86400):
+                    # Preserve authentic ATS/API publication timestamps; only backfill missing timestamps
+                    if not item.get("date_posted_ts") or int(item.get("date_posted_ts") or 0) <= 100000:
                         item["date_posted_ts"] = now_ts
-                        item["date_posted_str"] = "Today"
+                    item["date_posted_str"] = _format_relative_age(int(item["date_posted_ts"]), now_ts)
             merged = sorted(fetched_map.values(), key=lambda x: x.get("date_posted_ts", 0), reverse=True)[:MAX_STORED_CORPORATE_LIVE]
             if new_discoveries:
                 print(f"[CURATED SYNC] Discovered {new_discoveries} new corporate direct jobs in 'corporate_live'")
@@ -619,8 +850,7 @@ def trigger_live_refresh(force: bool = True) -> bool:
         if not force or (now - _LAST_MANUAL_REFRESH_TS) < MANUAL_REFRESH_COOLDOWN:
             return False
         _LAST_MANUAL_REFRESH_TS = now
-    _sync_single_feed("corporate_live")
-    # Kick off background sync of secondary curated feeds without blocking HTTP response
+    # Trigger background ATS refresh across all feeds without blocking UI Refresh button
     threading.Thread(target=sync_all_feeds_background, daemon=True).start()
     return True
 
@@ -788,7 +1018,7 @@ def load_local_corporate_jobs() -> List[Dict[str, Any]]:
 
 def matches_country_filter(item: Dict[str, Any], target_country: str) -> bool:
     """Matches a job against a requested country or city filter using name, aliases, states, and hubs."""
-    if not target_country or target_country.lower() in ["all", "any", "all locations", "all countries", "worldwide"]:
+    if not target_country or target_country.lower() in ["all", "any", "any location", "all locations", "all countries", "worldwide"]:
         return True
 
     # 1. Alternative split (only for / or | or ' or ')
@@ -803,8 +1033,8 @@ def matches_country_filter(item: Dict[str, Any], target_country: str) -> bool:
     raw_loc = item.get("location") or ""
 
     # Remote / Worldwide target
-    if t in ["remote", "worldwide", "remote / worldwide", "remote only", "global", "anywhere"]:
-        return any(k in full_loc_text for k in ["remote", "worldwide", "anywhere", "global"])
+    if t in ["remote", "worldwide", "remote / worldwide", "remote / work from home", "work from home", "wfh", "remote only", "global", "anywhere"]:
+        return any(k in full_loc_text for k in ["remote", "work from home", "worldwide", "anywhere", "global"])
 
     # Extract primary city candidate if format is "City, Country" or "City, State (Country)"
     # E.g. "Austin, America" -> "austin", "Bengaluru, India" -> "bengaluru", "Dublin, Ireland" -> "dublin"
@@ -1130,6 +1360,9 @@ def query_curated_feed(
     user_is_logged_in: bool = True
 ) -> Dict[str, Any]:
     """Search, filter, and paginate through verified direct feeds."""
+    ecu = _get_feed_ecu_config()
+    if not ecu.get("enabled_feeds", {}).get(feed_type, True):
+        return {"total": 0, "items": [], "categories": []}
     all_items = get_feed_data(feed_type)
     if not all_items:
         return {"total": 0, "items": [], "categories": []}
@@ -1246,7 +1479,7 @@ def query_curated_feed(
 
         posted_ts = item_copy.get("date_posted_ts", 0)
         diff_days = max(0, (now_ts - posted_ts) // 86400) if (posted_ts and posted_ts > 100000) else 0
-        item_copy["date_posted_str"] = f"{diff_days}d ago" if diff_days > 0 else "Today"
+        item_copy["date_posted_str"] = _format_relative_age(posted_ts, now_ts)
         item_copy["days_ago"] = diff_days
 
         processed_items.append(item_copy)
@@ -1521,7 +1754,11 @@ def omni_search_all_feeds(
     seen_urls: Dict[str, int] = {}
     seen_role_keys: Dict[Tuple[str, str], int] = {}
 
+    ecu = _get_feed_ecu_config()
+    enabled_map = ecu.get("enabled_feeds", {})
     for ft in ["corporate_live", "internships", "aiml", "entrylevel"]:
+        if not enabled_map.get(ft, True):
+            continue
         feed_items = get_feed_data(ft)
         for item in feed_items:
             url = item.get("url")
@@ -1596,11 +1833,13 @@ def omni_search_all_feeds(
             else:
                 text_query = clean_query
 
-    q_tokens = [t.lower().strip() for t in text_query.split() if t.strip()]
+    _stop = {"and", "or", "for", "the", "in", "at", "of", "to", "with", "a", "an", "&", "-", "/"}
+    q_tokens = [t.lower().strip() for t in text_query.split() if t.strip() and t.lower().strip() not in _stop]
     clean_skills = [s.strip().lower() for s in skills if s and s.strip()] if skills else []
-    role_tokens = [t.lower().strip() for t in target_role.split() if len(t.strip()) > 2] if target_role else []
+    role_tokens = [t.lower().strip() for t in target_role.split() if len(t.strip()) >= 2 and t.lower().strip() not in _stop] if target_role else []
+    full_role_phrase = (target_role or text_query or "").strip().lower()
 
-    loc_list = [l.strip() for l in str(location or "").split(",") if l.strip() and l.strip().lower() not in ["all", "any", "all locations", "all countries", "worldwide"]]
+    loc_list = [l.strip() for l in str(location or "").split(",") if l.strip() and l.strip().lower() not in ["all", "any", "any location", "all locations", "all countries", "worldwide"]]
     has_specific_loc = len(loc_list) > 0
 
     def _matches_any_loc(item_obj):
@@ -1653,22 +1892,33 @@ def omni_search_all_feeds(
                 if re.search(r"\b(intern|internship|trainee|new grad|fresher)\b", role_haystack):
                     continue
 
-        # Domain mismatch guard: prevent unrelated admin/legal/ops/sales jobs from leaking into tech searches
-        is_tech_search = any(t in (q_tokens + role_tokens) for t in ["software", "engineer", "developer", "backend", "frontend", "fullstack", "full", "stack", "devops", "cloud", "data", "ml", "ai", "sde", "swe", "android", "ios", "python", "java", "react"])
+        # Bidirectional domain mismatch guard: keep Tech vs Finance/Accounts/Ops/HR searches clean
+        combined_search_tokens = q_tokens + role_tokens
+        is_tech_search = any(t in combined_search_tokens for t in ["software", "engineer", "developer", "backend", "frontend", "fullstack", "full", "stack", "devops", "cloud", "data", "ml", "ai", "sde", "swe", "android", "ios", "python", "java", "react"])
+        is_finance_nontech_search = any(t in combined_search_tokens for t in ["finance", "financial", "account", "accounts", "accountant", "accounting", "ca", "chartered", "audit", "tax", "banking", "treasury", "payroll", "hr", "human", "recruiter", "marketing", "sales", "operations", "supply", "logistics"]) and not is_tech_search
         if is_tech_search:
-            explicitly_wants_nontech = any(t in (q_tokens + role_tokens) for t in ["assistant", "legal", "counsel", "treasury", "risk", "sales", "account", "recruiter", "hr", "crm", "operations", "marketing", "finance"])
+            explicitly_wants_nontech = any(t in combined_search_tokens for t in ["assistant", "legal", "counsel", "treasury", "risk", "sales", "account", "recruiter", "hr", "crm", "operations", "marketing", "finance"])
             if not explicitly_wants_nontech and re.search(r"\b(executive assistant|legal|counsel|treasury|risk|account executive|sales|recruiter|human resources|crm operations|consumer operations|field operations|payroll|accountant)\b", role_haystack):
                 continue
+        elif is_finance_nontech_search:
+            if re.search(r"\b(devops|kubernetes|frontend developer|backend developer|fullstack developer|ios developer|android developer|firmware|embedded systems)\b", role_haystack):
+                continue
 
-        # Token & Skills matching (Title-Weighted Relevance)
+        # Token & Skills matching (Strict Role-First + Skill Boost)
         item_score = 0
         if match_resume:
             matched_skills = [s for s in clean_skills if s in haystack]
             matched_role = [t for t in role_tokens if t in title_haystack] if role_tokens else []
             matched_q = [t for t in q_tokens if t in title_haystack] if q_tokens else []
-            if clean_skills and len(matched_skills) == 0 and len(matched_role) == 0 and len(matched_q) == 0:
+            has_role_constraint = bool(role_tokens or q_tokens)
+            if has_role_constraint:
+                # Require role/title token overlap OR strong multi-skill overlap (prevent 1-keyword unrelated Principal/DevOps leaks)
+                if len(matched_role) == 0 and len(matched_q) == 0 and len(matched_skills) < 2:
+                    continue
+            elif clean_skills and len(matched_skills) == 0:
                 continue
-            item_score = (len(matched_skills) * 18) + (len(matched_role) * 25) + (len(matched_q) * 25)
+            phrase_bonus = 120 if (full_role_phrase and len(full_role_phrase) >= 4 and full_role_phrase in role_haystack) else 0
+            item_score = phrase_bonus + (len(matched_role) * 60) + (len(matched_q) * 60) + (len(matched_skills) * 16)
         elif q_tokens:
             title_hits = sum(1 for token in q_tokens if token in title_haystack)
             if title_hits == 0:
@@ -1746,81 +1996,105 @@ def omni_search_all_feeds(
 
     filtered = scored_items
 
-    # 4. Fallback & Resume Enrichment pipeline
-    if match_resume and len(filtered) < 12:
-        # When matching a candidate's resume, broaden beyond strict city/salary if < 12 matches
+    def _passes_exp_guard(role_str: str) -> bool:
+        if experience_years is None:
+            return True
+        if experience_years <= 1:
+            return not re.search(r"\b(senior|sr\.?|staff|principal|lead|director|vp|vice president|head of|chief|architect|manager|mgr|iii|iv|v)\b", role_str)
+        if 2 <= experience_years <= 4:
+            return not re.search(r"\b(staff|principal|director|vp|vice president|head of|chief)\b", role_str)
+        if experience_years >= 5:
+            return not re.search(r"\b(intern|internship|trainee|new grad|fresher)\b", role_str)
+        return True
+
+    def _passes_domain_guard(role_str: str) -> bool:
+        c_toks = q_tokens + role_tokens
+        wants_tech = any(t in c_toks for t in ["software", "engineer", "developer", "backend", "frontend", "fullstack", "devops", "cloud", "data", "ml", "ai", "sde", "swe", "android", "ios", "python", "java", "react"])
+        wants_fin = any(t in c_toks for t in ["finance", "financial", "account", "accounts", "accountant", "accounting", "ca", "chartered", "audit", "tax", "banking", "treasury", "payroll", "hr", "marketing", "sales", "operations"]) and not wants_tech
+        if wants_tech and not any(t in c_toks for t in ["assistant", "legal", "counsel", "treasury", "risk", "sales", "account", "recruiter", "hr", "operations", "marketing", "finance"]):
+            if re.search(r"\b(executive assistant|legal|counsel|treasury|risk|account executive|sales|recruiter|human resources|crm operations|consumer operations|field operations|payroll|accountant)\b", role_str):
+                return False
+        elif wants_fin:
+            if re.search(r"\b(devops|kubernetes|frontend developer|backend developer|fullstack developer|ios developer|android developer|firmware|embedded systems)\b", role_str):
+                return False
+        return True
+
+    # 4. Controlled Enrichment (Preserve user's Location, Experience & Role Domain first)
+    is_broadened = False
+    fallback_note = ""
+    if (match_resume or role_tokens or q_tokens) and len(filtered) < 8:
         seen_urls_fb = {it.get("url") for it in filtered if it.get("url")}
-        match_pool = clean_skills or role_tokens or q_tokens
-        broad_matches = []
+        role_pool = role_tokens or q_tokens
+        skill_pool = clean_skills
+        tier1_matches = []
         for item in combined_items:
             u = item.get("url")
             if not u or u in seen_urls_fb:
                 continue
-            if max_days and max_days > 0:
-                pts = item.get("date_posted_ts", 0)
-                if pts and pts > 100000 and ((now_ts - pts) // 86400) > max_days:
-                    continue
-            haystack = f"{item.get('company', '')} {item.get('role', '')} {item.get('category', '')} {' '.join(item.get('skills', []))} {item.get('description', '')}".lower()
-            s_hits = sum(1 for tok in match_pool if tok in haystack) if match_pool else 1
-            if s_hits > 0 or not match_pool:
+            if has_specific_loc and not _matches_any_loc(item):
+                continue
+            r_low = (item.get("role") or "").lower()
+            if not _passes_exp_guard(r_low) or not _passes_domain_guard(r_low):
+                continue
+            t_hay = f"{r_low} {(item.get('category') or '').lower()} {' '.join(item.get('skills', [])).lower()}"
+            r_hits = sum(1 for tok in role_pool if tok in t_hay) if role_pool else 0
+            s_hits = sum(1 for sk in skill_pool if sk in (t_hay + " " + (item.get("description") or "").lower())) if skill_pool else 0
+            if (role_pool and r_hits > 0) or (not role_pool and s_hits > 0):
                 it_copy = dict(item)
-                it_copy["_match_score"] = s_hits * 15
-                broad_matches.append(it_copy)
-        broad_matches.sort(key=lambda x: (x.get("_match_score", 0), x.get("date_posted_ts", 0)), reverse=True)
-        for bm in broad_matches:
+                it_copy["_match_score"] = (r_hits * 45) + (s_hits * 14)
+                tier1_matches.append(it_copy)
+        tier1_matches.sort(key=lambda x: (x.get("_match_score", 0), x.get("date_posted_ts", 0)), reverse=True)
+        for bm in tier1_matches:
             if bm.get("url") not in seen_urls_fb:
                 seen_urls_fb.add(bm.get("url"))
                 filtered.append(bm)
-            if len(filtered) >= 150:
+                is_broadened = True
+            if len(filtered) >= 20:
                 break
 
-
-    # 5. Role-Aware Zero-Results & Narrow-Results Fallback (Never show empty page to new visitors)
-    is_broadened = False
-    fallback_note = ""
-    if len(filtered) < 10:
+    # 5. Last-Resort Role-Faithful Expansion (Only if still < 3 results; NEVER drop role domain or experience seniority)
+    if len(filtered) < 3:
         is_broadened = True
         seen_urls_fb = {it.get("url") for it in filtered if it.get("url")}
-        match_pool = role_tokens or q_tokens or clean_skills
+        role_pool = role_tokens or q_tokens or clean_skills
         broad_role_matches = []
         for item in combined_items:
             u = item.get("url")
             if not u or u in seen_urls_fb:
                 continue
             r_low = (item.get("role") or "").lower()
-            if experience_years is not None and experience_years <= 1:
-                if re.search(r"\b(staff|principal|director|vp|vice president|head of|chief|architect)\b", r_low):
-                    continue
+            if not _passes_exp_guard(r_low) or not _passes_domain_guard(r_low):
+                continue
             t_hay = f"{r_low} {(item.get('category') or '').lower()} {' '.join(item.get('skills', [])).lower()}"
-            hits = sum(1 for tok in match_pool if tok in t_hay) if match_pool else 1
+            hits = sum(1 for tok in role_pool if tok in t_hay) if role_pool else 1
             if hits > 0:
                 it_copy = dict(item)
-                it_copy["_match_score"] = hits * 12
+                it_copy["_match_score"] = hits * 18
                 broad_role_matches.append(it_copy)
         broad_role_matches.sort(key=lambda x: (x.get("_match_score", 0), x.get("date_posted_ts", 0)), reverse=True)
         for bm in broad_role_matches:
             if bm.get("url") not in seen_urls_fb:
                 filtered.append(bm)
                 seen_urls_fb.add(bm.get("url"))
-            if len(filtered) >= 20:
+            if len(filtered) >= 12:
                 break
-
-        if len(filtered) < 10:
+        if len(filtered) == 0:
             for item in combined_items:
                 u = item.get("url")
                 if not u or u in seen_urls_fb:
                     continue
                 r_low = (item.get("role") or "").lower()
-                if experience_years is not None and experience_years <= 1:
-                    if re.search(r"\b(senior|sr\.?|staff|principal|director|vp|head of|chief|architect)\b", r_low):
-                        continue
+                if not _passes_exp_guard(r_low):
+                    continue
                 it_copy = dict(item)
                 it_copy["_match_score"] = 5
                 filtered.append(it_copy)
                 seen_urls_fb.add(u)
-                if len(filtered) >= 15:
+                if len(filtered) >= 10:
                     break
-        fallback_note = "Showing close matches — we widened your filters to include related openings." 
+
+    if is_broadened:
+        fallback_note = "Showing closest direct openings matching your target role, experience level, and selected regions."
 
     # 5. Free Jobs Filter (older than 5 days so links are unlocked for free users) & Sorting
     clean_sort = (sort_by or "best_match").strip().lower()
@@ -1982,3 +2256,255 @@ def omni_search_all_feeds(
         "is_broadened": is_broadened,
         "fallback_note": fallback_note
     }
+
+
+def get_latest_showcase_feed(
+    query: str = "",
+    provider_filter: str = "all",
+    limit: int = 20,
+    offset: int = 0,
+    user_is_paid: bool = False,
+    user_is_logged_in: bool = False
+) -> Dict[str, Any]:
+    """Return newest-first multi-source jobs (Hiring.cafe-style homepage strip) with infinite modulo cycling."""
+    now_ts = int(time.time())
+    combined: List[Dict[str, Any]] = []
+    seen_urls = set()
+
+    ecu = _get_feed_ecu_config()
+    enabled_map = ecu.get("enabled_feeds", {})
+    for ft in ["corporate_live", "internships", "aiml", "entrylevel"]:
+        if not enabled_map.get(ft, True):
+            continue
+        for item in get_feed_data(ft):
+            u = item.get("url")
+            if not u or u in seen_urls:
+                continue
+            seen_urls.add(u)
+            combined.append(item)
+
+    for item in load_local_corporate_jobs():
+        u = item.get("url")
+        if u and u not in seen_urls:
+            seen_urls.add(u)
+            combined.append(item)
+
+    q_low = (query or "").strip().lower()
+    p_low = (provider_filter or "all").strip().lower()
+
+    filtered = []
+    for it in combined:
+        if p_low not in ("all", ""):
+            prov = (it.get("provider") or "").lower()
+            if p_low not in prov:
+                continue
+        if q_low:
+            hay = f"{it.get('role', '')} {it.get('company', '')} {it.get('location', '')} {it.get('category', '')} {it.get('provider', '')}".lower()
+            if not all(tok in hay for tok in q_low.split()):
+                continue
+        filtered.append(it)
+
+    # Respect admin-configured max showcase job age window (default 90 days)
+    max_age_sec = int(_get_feed_ecu_config().get("max_job_age_days") or 90) * 86400
+    fresh_only = [
+        it for it in filtered
+        if int(it.get("date_posted_ts") or 0) > 100000
+        and 0 <= (now_ts - int(it.get("date_posted_ts") or 0)) <= max_age_sec
+    ]
+    if not fresh_only and combined:
+        fresh_only = [
+            it for it in combined
+            if int(it.get("date_posted_ts") or 0) > 100000
+            and 0 <= (now_ts - int(it.get("date_posted_ts") or 0)) <= max_age_sec
+        ]
+
+    fresh_only.sort(key=lambda x: x.get("date_posted_ts", 0), reverse=True)
+
+    # Round-robin across ALL domains/categories within 14-day freshness strata so every page covers all domains newest-first
+    by_bucket: Dict[str, List[Dict[str, Any]]] = {}
+    for it in fresh_only:
+        pts_i = int(it.get("date_posted_ts") or 0)
+        week_band = max(0, (now_ts - pts_i) // (14 * 86400))
+        cat_key = (it.get("category") or it.get("feed_type") or "Corporate").strip().lower()
+        bkey = f"{week_band:02d}:{cat_key}"
+        by_bucket.setdefault(bkey, []).append(it)
+
+    pool_items: List[Dict[str, Any]] = []
+    bands = sorted(set(k.split(":", 1)[0] for k in by_bucket.keys()))
+    for band in bands:
+        band_keys = [k for k in by_bucket.keys() if k.startswith(band + ":")]
+        # Within each 2-week freshness band, cycle cleanly across every domain (Tech, Finance, Marketing, Ops, HR, Design, etc.)
+        while band_keys:
+            rem = []
+            for bk in band_keys:
+                lst = by_bucket[bk]
+                if lst:
+                    pool_items.append(lst.pop(0))
+                if lst:
+                    rem.append(bk)
+            band_keys = rem
+
+    total_count = len(pool_items)
+    if total_count == 0:
+        return {"total": 0, "items": [], "offset": 0, "limit": limit}
+
+    safe_limit = max(1, min(40, int(limit or 20)))
+    safe_offset = max(0, int(offset or 0))
+    if safe_offset >= total_count:
+        last_page_start = max(0, ((total_count - 1) // safe_limit) * safe_limit)
+        safe_offset = last_page_start
+
+    page_slice = pool_items[safe_offset : safe_offset + safe_limit]
+    out_items: List[Dict[str, Any]] = []
+    for src_orig in page_slice:
+        src = dict(src_orig)
+        pts = int(src.get("date_posted_ts") or 0)
+        # Ensure live showcase displays crisp sub-day ages cleanly
+        src["date_posted_str"] = _format_relative_age(pts, now_ts)
+        loc_raw = src.get("location") or "Global / Remote"
+        src["location"] = format_compact_location(loc_raw)
+        loc_low = loc_raw.lower()
+        src["work_mode_tag"] = "Remote" if ("remote" in loc_low or "anywhere" in loc_low or "worldwide" in loc_low) else ("Hybrid" if "hybrid" in loc_low else "Onsite")
+        role_low = (src.get("role") or "").lower()
+        src["contract_tag"] = "Internship" if (src.get("feed_type") == "internships" or "intern" in role_low) else "Full-Time"
+        src["provider"] = src.get("provider") or "Direct Portal"
+        # Showcase feed keeps every direct company portal link unlocked across endless pages
+        src["is_apply_gated"] = False
+        out_items.append(src)
+
+    return {
+        "total": total_count,
+        "items": out_items,
+        "offset": offset,
+        "limit": safe_limit
+    }
+
+
+def get_feeds_health_report() -> Dict[str, Any]:
+    """Return feed inventory counts, enabled flags, custom boards & freshness for Admin Health."""
+    now = time.time()
+    ecu = _get_feed_ecu_config()
+    enabled_map = ecu.get("enabled_feeds", {})
+    custom_boards = ecu.get("custom_boards") or []
+    feeds = {}
+    total_listings = 0
+    stale_count = 0
+    for ft in ["corporate_live", "internships", "entrylevel", "aiml"]:
+        items = _MEMORY_CACHE.get(ft, {}).get("data") or _load_feed_data(ft)
+        count = len(items)
+        total_listings += count
+        last_ts = float(_LAST_SYNC_TIMES.get(ft) or _MEMORY_CACHE.get(ft, {}).get("timestamp") or 0)
+        age_sec = int(max(0, now - last_ts)) if last_ts > 0 else -1
+        is_stale = (last_ts <= 0) or (age_sec > SYNC_INTERVAL * 3)
+        if is_stale:
+            stale_count += 1
+        is_en = bool(enabled_map.get(ft, True))
+        feeds[ft] = {
+            "count": count,
+            "enabled": is_en,
+            "last_sync_ts": last_ts,
+            "age_minutes": round(age_sec / 60, 1) if age_sec >= 0 else None,
+            "status": "disabled" if not is_en else ("syncing" if _IS_SYNCING else ("healthy" if not is_stale else "stale"))
+        }
+    return {
+        "total_listings": total_listings,
+        "feeds_version": _FEEDS_VERSION,
+        "is_syncing": _IS_SYNCING,
+        "sync_interval_sec": SYNC_INTERVAL,
+        "max_job_age_days": ecu.get("max_job_age_days", 90),
+        "ats_boards_configured": len(CORPORATE_ATS_BOARDS) + len(custom_boards),
+        "custom_boards": [{"provider": b[0], "slug": b[1], "company": b[2]} for b in custom_boards],
+        "stale_feeds": stale_count,
+        "feeds": feeds
+    }
+
+
+def sync_single_feed_now(feed_type: str) -> Dict[str, Any]:
+    if feed_type not in ("corporate_live", "internships", "entrylevel", "aiml"):
+        return {"status": "error", "message": "Invalid feed type."}
+    threading.Thread(target=_sync_single_feed, args=(feed_type,), daemon=True).start()
+    return {"status": "started", "message": f"Synchronizing '{feed_type}' feed in background."}
+
+
+def add_and_test_custom_ats_board(provider: str, slug: str, company_name: str) -> Dict[str, Any]:
+    prov = (provider or "").strip().lower()
+    sl = (slug or "").strip().lower()
+    comp = (company_name or "").strip()
+    if prov not in ("gh", "lv", "ashby") or not sl or not comp:
+        return {"status": "error", "message": "Provide provider (gh/lv/ashby), board slug, and company name."}
+
+    fetched = _fetch_single_ats_board((prov, sl, comp))
+    if not fetched:
+        return {"status": "error", "message": f"No live open roles found at {prov}:{sl}. Verify the company's ATS slug."}
+
+    from core.auth_db import get_db, _update_system_store
+    boards = []
+    try:
+        with get_db() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT value FROM kv_settings WHERE key = 'custom_ats_boards' LIMIT 1;")
+            row = cursor.fetchone()
+            if row and row["value"]:
+                parsed = json.loads(row["value"])
+                if isinstance(parsed, list):
+                    boards = parsed
+            boards = [b for b in boards if not (b.get("provider") == prov and b.get("slug") == sl)]
+            boards.append({"provider": prov, "slug": sl, "company": comp})
+            cursor.execute(
+                "INSERT INTO kv_settings (key, value) VALUES ('custom_ats_boards', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+                (json.dumps(boards),),
+            )
+            conn.commit()
+        _update_system_store({"custom_ats_boards": boards})
+    except Exception as e:
+        return {"status": "error", "message": str(e)}
+
+    # Immediately inject verified jobs into live cache & disk so they appear on search/homepage right away
+    with _CACHE_LOCK:
+        existing = list(_MEMORY_CACHE.get("corporate_live", {}).get("data") or _load_feed_data("corporate_live"))
+        seen_u = {x.get("url") for x in existing}
+        added = [j for j in fetched if j.get("url") and j["url"] not in seen_u]
+        merged = (added + existing)[:MAX_STORED_CORPORATE_LIVE]
+        _MEMORY_CACHE["corporate_live"] = {"data": merged, "timestamp": time.time()}
+        try:
+            with open(os.path.join(CACHE_DIR, "corporate_live_cache.json"), "w", encoding="utf-8") as f:
+                json.dump(merged, f)
+        except Exception:
+            pass
+    _bump_feeds_version()
+    invalidate_feed_ecu_cache()
+    return {"status": "success", "jobs_found": len(fetched), "message": f"Verified {len(fetched)} live postings for {comp} ({prov}:{sl}) and pushed live."}
+
+
+def remove_custom_ats_board(provider: str, slug: str) -> Dict[str, Any]:
+    prov = (provider or "").strip().lower()
+    sl = (slug or "").strip().lower()
+    from core.auth_db import get_db, _update_system_store
+    boards = []
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT value FROM kv_settings WHERE key = 'custom_ats_boards' LIMIT 1;")
+        row = cursor.fetchone()
+        if row and row["value"]:
+            parsed = json.loads(row["value"])
+            if isinstance(parsed, list):
+                boards = [b for b in parsed if not (b.get("provider") == prov and b.get("slug") == sl)]
+        cursor.execute(
+            "INSERT INTO kv_settings (key, value) VALUES ('custom_ats_boards', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
+            (json.dumps(boards),),
+        )
+        conn.commit()
+    _update_system_store({"custom_ats_boards": boards})
+    invalidate_feed_ecu_cache()
+    return {"status": "success", "message": f"Removed custom ATS board {prov}:{sl}."}
+
+
+def force_admin_sync() -> Dict[str, Any]:
+    """Admin-triggered immediate background sync bypassing candidate refresh cooldown."""
+    global _LAST_MANUAL_REFRESH_TS
+    if _IS_SYNCING:
+        return {"status": "already_running", "message": "Background feed sync is already in progress."}
+    with _REFRESH_LOCK:
+        _LAST_MANUAL_REFRESH_TS = time.time()
+    threading.Thread(target=sync_all_feeds_background, daemon=True).start()
+    return {"status": "started", "message": "Triggered full corporate ATS & curated feeds resync in background."}

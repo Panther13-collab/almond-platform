@@ -43,8 +43,15 @@ class SlidingWindowRateLimiter:
             "/api/auth/verify-otp": (10, 60),    # Max 10 OTP verifications / min (anti-bruteforce)
             "/api/feedback/submit": (6, 60),     # Max 6 feedback submissions / min (anti-spam)
             "/api/payment/create-order": (10, 60),
+            "/api/omni-search": (45, 60),
+            "/api/pitch/generate": (15, 60),
+            "/api/cover-letter/generate": (15, 60),
+            "/api/security/human-challenge": (30, 60),
             "/api/security/verify-human": (30, 60),
-            "DEFAULT": (60, 60)                  # Max 60 general requests / min
+            "/api/telemetry/consent-context": (30, 60),
+            "/admin/login": (10, 60),
+            "/api/admin/login": (10, 60),
+            "DEFAULT": (90, 60)                  # Max 90 general requests / min
         }
         self.cleanup_interval = 300
         self.last_cleanup = time.time()
@@ -121,7 +128,15 @@ class BotShieldMiddleware(BaseHTTPMiddleware):
         ua = (request.headers.get("user-agent") or "").strip().lower()
         path = request.url.path
 
-        # 1. Block Known Automated Attack Tools
+        # 1. Block Known Automated Attack Tools & Sensitive Path Probes
+        low_path = (path or "").lower()
+        blocked_probes = ("/.env", "/.git", "/wp-login", "/wp-admin", "/phpmyadmin", "/xmlrpc.php", "/core/", "/data/", "/uploads/")
+        if any(bp in low_path for bp in blocked_probes):
+            return JSONResponse(
+                status_code=403,
+                content={"error": "Forbidden", "message": "Access to internal configuration paths is prohibited."}
+            )
+
         if any(bot in ua for bot in KNOWN_MALICIOUS_BOTS):
             return JSONResponse(
                 status_code=403,
@@ -167,6 +182,19 @@ class BotShieldMiddleware(BaseHTTPMiddleware):
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "object-src 'none'; "
+            "base-uri 'self'; "
+            "frame-ancestors 'self'; "
+            "form-action 'self' https://accounts.google.com https://checkout.razorpay.com; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://connect.facebook.net https://checkout.razorpay.com https://accounts.google.com https://unpkg.com https://cdn.jsdelivr.net https://cdn.tailwindcss.com; "
+            "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+            "font-src 'self' data: https://fonts.gstatic.com; "
+            "img-src 'self' data: https: blob:; "
+            "connect-src 'self' https://*.supabase.co https://www.google-analytics.com https://region1.google-analytics.com https://analytics.google.com https://connect.facebook.net https://www.facebook.com https://oauth2.googleapis.com https://lumberjack.razorpay.com; "
+            "frame-src 'self' https://checkout.razorpay.com https://api.razorpay.com https://accounts.google.com;"
+        )
         response.headers["X-Almond-Shield"] = "Active-Protected"
 
         return response

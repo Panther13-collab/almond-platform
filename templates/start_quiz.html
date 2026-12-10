@@ -6,23 +6,85 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="description" content="Match directly with corporate job openings on Greenhouse, Ashby & Lever in Bengaluru, Hyderabad & Remote. No consultancies, no spam.">
     <link rel="icon" type="image/png" href="/static/logo.png">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/tailwind-cdn.js"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <style>
-        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Antonio:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800;900&display=swap');
+        :root {
+            color-scheme: dark;
+        }
         body {
             font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: #faf9f6;
+            background-color: #0a0a0c;
+            background-image:
+                radial-gradient(ellipse 950px 520px at 50% 0%, rgba(168, 36, 26, 0.24) 0%, rgba(110, 22, 18, 0.12) 48%, transparent 78%),
+                linear-gradient(to right, rgba(255, 255, 255, 0.024) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255, 255, 255, 0.024) 1px, transparent 1px);
+            background-size: 100% 100%, 56px 56px, 56px 56px;
             -webkit-tap-highlight-color: transparent;
         }
         .step-transition {
             transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
         }
+        .quiz-glass-card {
+            background: #ffffff;
+            color: #0f172a;
+            border: 1px solid rgba(255, 255, 255, 0.98);
+            box-shadow:
+                0 28px 64px -18px rgba(0, 0, 0, 0.55),
+                0 8px 24px -6px rgba(200, 50, 35, 0.14);
+        }
+        .almond-cta-crimson {
+            background: #c83223;
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            box-shadow: 0 8px 24px -6px rgba(200, 50, 35, 0.55);
+            transition: background-color 0.2s ease, transform 0.18s ease, box-shadow 0.2s ease;
+        }
+        .almond-cta-crimson:hover {
+            background: #d93829;
+            transform: translateY(-1px);
+            box-shadow: 0 12px 28px -6px rgba(217, 56, 41, 0.65);
+        }
+        .quiz-preview-glass-card {
+            background: linear-gradient(145deg, rgba(46, 39, 71, 0.54) 0%, rgba(28, 24, 44, 0.44) 100%);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border: 1px solid rgba(196, 181, 253, 0.22);
+            box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.65);
+        }
+        @media (forced-colors: active) {
+            .quiz-preview-glass-card {
+                border: 1px solid ButtonText;
+            }
+        }
+        @keyframes quizDomainScrollUp {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(0, -50%, 0); }
+        }
+        .quiz-domain-scroll-window {
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 9%, #000 76%, rgba(0, 0, 0, 0.35) 92%, transparent 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, #000 9%, #000 76%, rgba(0, 0, 0, 0.35) 92%, transparent 100%);
+        }
+        .quiz-domain-scroll-veil {
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.72) 48%, #000 100%);
+            mask-image: linear-gradient(to bottom, transparent 0%, rgba(0, 0, 0, 0.72) 48%, #000 100%);
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .quiz-domain-scroll-track { animation: quizDomainScrollUp 26s linear infinite; will-change: transform; }
+        }
+        .quiz-domain-scroll-window:hover .quiz-domain-scroll-track {
+            animation-play-state: paused;
+        }
     </style>
-    <!-- Meta Pixel & Telemetry -->
+    <!-- Meta Pixel & Telemetry (Default-Enabled Unless Opted Out / GPC) -->
     <script>
         window.__ALMOND_META_PIXEL_ID__ = window.__ALMOND_META_PIXEL_ID__ || "";
-        if (window.__ALMOND_META_PIXEL_ID__) {
+        const _almondQuizGpc = Boolean(navigator.globalPrivacyControl) && !/(?:^|; )almond_pref_override=manual(?:;|$)/i.test(document.cookie || "");
+        const _almondQuizOptOut = /(?:^|; )almond_cookie_consent=(?:declined|essential|opted_out)(?:;|$)|(?:^|; )almond_pref_advertising=false(?:;|$)/i.test(document.cookie || "");
+        if (window.__ALMOND_META_PIXEL_ID__ && !_almondQuizGpc && !_almondQuizOptOut) {
             !function(f,b,e,v,n,t,s)
             {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
             n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -37,83 +99,139 @@
         }
     </script>
 </head>
-<body class="min-h-screen text-slate-900 flex flex-col justify-between antialiased selection:bg-violet-100 selection:text-violet-900">
+<body class="min-h-screen text-white flex flex-col justify-between antialiased relative overflow-x-hidden selection:bg-[#d93829]/40 selection:text-white">
 
-    <!-- Top Mini Brand Bar -->
-    <header class="w-full py-3.5 px-4 sm:px-6 bg-white/90 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30 flex items-center justify-between">
+    <!-- Top Minimal Obsidian Brand Bar -->
+    <header class="w-full py-3.5 px-4 sm:px-8 bg-[#0a0a0c]/96 border-b border-white/10 sticky top-0 z-30 flex items-center justify-between shadow-lg">
         <a href="/" class="flex items-center gap-2.5 no-underline">
-            <img src="/static/logo.png" alt="Almond Logo" class="w-7 h-7 object-contain">
-            <span class="font-black text-slate-950 text-base tracking-tight">Almond Job<span class="text-violet-600">s</span></span>
+            <div class="w-8 h-8 rounded-lg bg-[#1c1512] border border-amber-500/25 p-1 flex items-center justify-center shrink-0">
+                <img src="/static/logo.png" alt="Almond Logo" class="w-6 h-6 object-contain">
+            </div>
+            <div class="flex flex-col leading-tight">
+                <span class="font-bold text-white text-base tracking-tight">Almond Jobs</span>
+                <span class="text-[10px] text-zinc-400 font-medium hidden sm:block">3.3M+ Live Direct Company Portals</span>
+            </div>
         </a>
-        <div class="flex items-center gap-2">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-900 border border-emerald-200 text-[11px] font-bold">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+        <div class="flex items-center gap-2.5">
+            <span class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/60 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                 <span>Direct Portals Only</span>
             </span>
-            <a href="/" class="text-xs font-bold text-slate-500 hover:text-slate-900 transition ml-2">Browse All</a>
+            <a href="/" class="almond-cta-crimson px-4 py-2 rounded-lg text-white text-xs font-semibold transition">Browse All Direct Jobs</a>
         </div>
     </header>
 
-    <!-- Main Funnel Container -->
-    <main class="w-full max-w-xl mx-auto px-4 py-6 sm:py-10 flex-1 flex flex-col justify-center">
+    <!-- Main 2-Column Editorial Split + Dark Obsidian Interactive Quiz Card -->
+    <main class="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 flex-1 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
 
-        <!-- Progress Bar Indicator -->
-        <div id="quizProgressBarContainer" class="mb-6 space-y-2">
-            <div class="flex items-center justify-between text-xs font-black uppercase tracking-wider text-slate-500">
-                <span id="quizStepLabel">Step 1 of 4</span>
-                <span id="quizStepName">Target Role</span>
+        <!-- Left Editorial Headline + Team Photo Stage -->
+        <div class="lg:col-span-5 flex flex-col items-center lg:items-start text-center lg:text-left space-y-5">
+            <div class="space-y-3">
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141418] border border-white/10 text-zinc-300 text-xs font-bold shadow-2xs">
+                    <span>⚡ It just takes 60 seconds</span>
+                </span>
+                <h1 class="text-3xl sm:text-5xl font-black tracking-tight leading-[1.06] select-none text-white">
+                    Apply Directly to Company Career Pages.
+                </h1>
+                <p class="text-base sm:text-lg font-extrabold text-[#ea583c] tracking-tight">
+                    Zero Middlemen. Zero Consultancy Brokers.
+                </p>
+                <p class="text-xs sm:text-sm font-normal text-zinc-300 max-w-md leading-relaxed">
+                    It just takes 60 seconds to unlock fresh openings from famous IT &amp; Non-IT companies matched to your role and city.
+                </p>
             </div>
-            <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">
-                <div id="quizProgressBar" class="h-full bg-gradient-to-r from-violet-600 to-indigo-600 rounded-full transition-all duration-300" style="width: 25%;"></div>
+            <!-- Animated Scrolling Domains Window (Matching Onboarding Screenshot) -->
+            <div class="hidden lg:block quiz-domain-scroll-window relative w-full max-w-sm h-[288px] overflow-hidden select-none mt-2">
+                <div id="quizDomainScrollTrack" class="quiz-domain-scroll-track flex flex-col gap-3 pb-3">
+                    <div class="quiz-preview-glass-card rounded-2xl p-4 mr-4">
+                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-400 mb-1">
+                            <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>Posted now</span></span>
+                            <span class="font-mono text-[10px] text-violet-200 bg-violet-500/20 border border-violet-300/25 px-2.5 py-0.5 rounded-full">Google</span>
+                        </div>
+                        <div class="text-base font-extrabold text-white tracking-tight">Google &middot; Software Engineer</div>
+                        <div class="text-xs text-zinc-400 font-medium mt-0.5">IT &amp; Cloud &middot; Bengaluru &middot; Direct Portal</div>
+                    </div>
+                    <div class="quiz-preview-glass-card rounded-2xl p-4 ml-4">
+                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-emerald-400 mb-1">
+                            <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>30 mins ago</span></span>
+                            <span class="font-mono text-[10px] text-violet-200 bg-violet-500/20 border border-violet-300/25 px-2.5 py-0.5 rounded-full">Goldman Sachs</span>
+                        </div>
+                        <div class="text-base font-extrabold text-white tracking-tight">Goldman Sachs &middot; Financial Analyst</div>
+                        <div class="text-xs text-zinc-400 font-medium mt-0.5">Finance &amp; Banking &middot; Mumbai &middot; Direct Portal</div>
+                    </div>
+                    <div class="quiz-preview-glass-card rounded-2xl p-4 mr-4">
+                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-violet-300 mb-1">
+                            <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-violet-400"></span><span>Today</span></span>
+                            <span class="font-mono text-[10px] text-violet-200 bg-violet-500/20 border border-violet-300/25 px-2.5 py-0.5 rounded-full">Amazon</span>
+                        </div>
+                        <div class="text-base font-extrabold text-white tracking-tight">Amazon &middot; Operations Manager</div>
+                        <div class="text-xs text-zinc-400 font-medium mt-0.5">Operations &amp; Supply Chain &middot; Hyderabad &middot; Direct Portal</div>
+                    </div>
+                </div>
+                <div aria-hidden="true" class="quiz-domain-scroll-veil pointer-events-none absolute inset-x-0 bottom-0 h-[36%] z-20"></div>
             </div>
         </div>
+
+        <!-- Right Interactive Crisp High-Contrast Quiz Card -->
+        <div class="lg:col-span-7 w-full max-w-xl mx-auto quiz-glass-card text-slate-900 rounded-3xl p-5 sm:p-8">
+
+            <!-- Progress Bar Indicator -->
+            <div id="quizProgressBarContainer" class="mb-6 space-y-2">
+                <div class="flex items-center justify-between text-xs font-black uppercase tracking-wider">
+                    <span id="quizStepLabel" class="text-[#c83223]">Step 1 of 4</span>
+                    <span id="quizStepName" class="text-slate-400">Target Role</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                    <div id="quizProgressBar" class="h-full bg-[#c83223] rounded-full transition-all duration-300" style="width: 25%;"></div>
+                </div>
+            </div>
 
         <!-- STEP 1: TARGET ROLE -->
         <section id="step1" class="step-card space-y-4">
             <div class="text-center sm:text-left space-y-1">
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">What role are you targeting?</h2>
-                <p class="text-sm font-medium text-slate-600">We scan company ATS portals the instant jobs are opened.</p>
+                <p class="text-sm font-medium text-slate-600">It just takes 60 seconds — we scan official company portals the instant jobs open.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-                <button type="button" onclick="selectRole('Software Engineer / Full Stack')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">💻</span>
+                <button type="button" onclick="selectRole('Software Engineer / Full Stack')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-rose-50 text-[#c83223] flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">💻</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Software / Full Stack</span>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-[#c83223]">Software / Full Stack</span>
                         <span class="block text-[11px] font-medium text-slate-500">React, Node, Go, Full Stack</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectRole('Backend Engineer')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">⚙️</span>
+                <button type="button" onclick="selectRole('Backend Engineer')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">⚙️</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Backend Engineer</span>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-[#c83223]">Backend Engineer</span>
                         <span class="block text-[11px] font-medium text-slate-500">Python, Java, Spring, Microservices</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectRole('Frontend / Mobile')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">📱</span>
+                <button type="button" onclick="selectRole('Frontend / Mobile')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">📱</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Frontend / Mobile</span>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-[#c83223]">Frontend / Mobile</span>
                         <span class="block text-[11px] font-medium text-slate-500">React, Next.js, Flutter, iOS</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectRole('AI / Machine Learning / Data')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">🤖</span>
+                <button type="button" onclick="selectRole('AI / Machine Learning / Data')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">🤖</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">AI / ML & Data</span>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-[#c83223]">AI / ML &amp; Data</span>
                         <span class="block text-[11px] font-medium text-slate-500">GenAI, PyTorch, Data Engineering</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectRole('Fresher / Graduate Intern')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">🎓</span>
+                <button type="button" onclick="selectRole('Fresher / Graduate Intern')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">🎓</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Fresher / Intern</span>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-[#c83223]">Fresher / Intern</span>
                         <span class="block text-[11px] font-medium text-slate-500">Entry level, Graduate, Internship</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectRole('DevOps / Cloud / QA')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">☁️</span>
+                <button type="button" onclick="selectRole('DevOps / Cloud / QA')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-rose-50 text-rose-700 flex items-center justify-center text-lg shrink-0 group-hover:scale-105 transition">☁️</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">DevOps / Cloud / QA</span>
+                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-[#c83223]">DevOps / Cloud / QA</span>
                         <span class="block text-[11px] font-medium text-slate-500">AWS, Kubernetes, CI/CD, SDET</span>
                     </div>
                 </button>
@@ -129,49 +247,63 @@
                     </button>
                 </div>
                 <h2 class="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight">Where do you want to work?</h2>
-                <p class="text-sm font-medium text-slate-600">Select your preferred city or remote setup.</p>
+                <p class="text-sm font-medium text-slate-600">Select famous global cities, Remote / Work From Home, or Any Location.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-                <button type="button" onclick="selectLocation('bengaluru')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                <button type="button" onclick="selectLocation('bengaluru')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-rose-50 text-[#c83223] flex items-center justify-center text-base shrink-0">🇮🇳</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Bengaluru (Tech Hub)</span>
-                        <span class="block text-[11px] font-medium text-slate-500">Whitefield, ORR, HSR, Koramangala</span>
+                        <span class="block text-sm font-extrabold text-slate-900">India &middot; Bengaluru / Mumbai</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Bengaluru, Mumbai, Delhi NCR, Hyderabad</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectLocation('hyderabad')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                <button type="button" onclick="selectLocation('New York')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-base shrink-0">🇺🇸</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Hyderabad</span>
-                        <span class="block text-[11px] font-medium text-slate-500">HITEC City, Gachibowli, Madhapur</span>
+                        <span class="block text-sm font-extrabold text-slate-900">USA &middot; New York / SF</span>
+                        <span class="block text-[11px] font-medium text-slate-500">New York, San Francisco, Seattle, Austin</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectLocation('pune')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                <button type="button" onclick="selectLocation('London')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center text-base shrink-0">🇬🇧</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Pune</span>
-                        <span class="block text-[11px] font-medium text-slate-500">Hinjawadi, Magarpatta, Baner</span>
+                        <span class="block text-sm font-extrabold text-slate-900">UK &middot; London / Manchester</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Finance, AI, Product &amp; Engineering</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectLocation('delhi')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">🏢</span>
+                <button type="button" onclick="selectLocation('Berlin')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-base shrink-0">🇩🇪</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Delhi NCR / Gurgaon</span>
-                        <span class="block text-[11px] font-medium text-slate-500">Cyber City, Noida, Golf Course Road</span>
+                        <span class="block text-sm font-extrabold text-slate-900">Europe &middot; Berlin / Amsterdam</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Berlin, Munich, Amsterdam, Paris, Dublin</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectLocation('remote')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center text-lg shrink-0">🌐</span>
+                <button type="button" onclick="selectLocation('Singapore')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-base shrink-0">🇸🇬</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">100% Remote</span>
-                        <span class="block text-[11px] font-medium text-slate-500">Work from anywhere in India / Global</span>
+                        <span class="block text-sm font-extrabold text-slate-900">APAC &amp; UAE &middot; Singapore / Dubai</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Singapore, Tokyo, Sydney, Dubai</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectLocation('all')" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-purple-100 text-purple-700 flex items-center justify-center text-lg shrink-0">📍</span>
+                <button type="button" onclick="selectLocation('Toronto')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-sky-50 text-sky-700 flex items-center justify-center text-base shrink-0">🇨🇦</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">All India Tech Hubs</span>
-                        <span class="block text-[11px] font-medium text-slate-500">Open to any premier location</span>
+                        <span class="block text-sm font-extrabold text-slate-900">Canada &middot; Toronto / Vancouver</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Toronto, Vancouver, Montreal</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectLocation('remote')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center text-base shrink-0">🌐</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900">Remote / Work From Home</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Work from anywhere globally</span>
+                    </div>
+                </button>
+                <button type="button" onclick="selectLocation('all')" class="quiz-option-btn p-3.5 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-9 h-9 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center text-base shrink-0">🌍</span>
+                    <div>
+                        <span class="block text-sm font-extrabold text-slate-900">Any Location</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Open to all verified global hubs</span>
                     </div>
                 </button>
             </div>
@@ -189,45 +321,45 @@
                 <p class="text-sm font-medium text-slate-600">Filters out mismatched seniority requirements.</p>
             </div>
             <div class="space-y-2.5 pt-2">
-                <button type="button" onclick="selectExperience('0-1')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                <button type="button" onclick="selectExperience('0-1')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
                     <div class="flex items-center gap-3.5">
-                        <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">🌱</span>
+                        <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg shrink-0">🌱</span>
                         <div>
-                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Fresher / 0 - 1 Year</span>
-                            <span class="block text-[11px] font-medium text-slate-500">Graduates, entry-level candidates & interns</span>
+                            <span class="block text-sm font-extrabold text-slate-900">Fresher / 0 - 1 Year</span>
+                            <span class="block text-[11px] font-medium text-slate-500">Graduates, entry-level candidates &amp; interns</span>
                         </div>
                     </div>
-                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                    <span class="text-slate-400 group-hover:text-[#c83223] transition">&rarr;</span>
                 </button>
-                <button type="button" onclick="selectExperience('1-3')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                <button type="button" onclick="selectExperience('1-3')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
                     <div class="flex items-center gap-3.5">
-                        <span class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-lg shrink-0">🚀</span>
+                        <span class="w-10 h-10 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-lg shrink-0">🚀</span>
                         <div>
-                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">1 - 3 Years</span>
+                            <span class="block text-sm font-extrabold text-slate-900">1 - 3 Years</span>
                             <span class="block text-[11px] font-medium text-slate-500">Junior to mid engineer roles</span>
                         </div>
                     </div>
-                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                    <span class="text-slate-400 group-hover:text-[#c83223] transition">&rarr;</span>
                 </button>
-                <button type="button" onclick="selectExperience('3-5')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                <button type="button" onclick="selectExperience('3-5')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
                     <div class="flex items-center gap-3.5">
-                        <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">⭐</span>
+                        <span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center text-lg shrink-0">⭐</span>
                         <div>
-                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">3 - 5 Years</span>
+                            <span class="block text-sm font-extrabold text-slate-900">3 - 5 Years</span>
                             <span class="block text-[11px] font-medium text-slate-500">Mid-senior software developer</span>
                         </div>
                     </div>
-                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                    <span class="text-slate-400 group-hover:text-[#c83223] transition">&rarr;</span>
                 </button>
-                <button type="button" onclick="selectExperience('5+')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
+                <button type="button" onclick="selectExperience('5+')" class="w-full quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center justify-between group cursor-pointer shadow-2xs hover:shadow-md">
                     <div class="flex items-center gap-3.5">
-                        <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">👑</span>
+                        <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg shrink-0">👑</span>
                         <div>
-                            <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">5+ Years (Senior / Lead)</span>
-                            <span class="block text-[11px] font-medium text-slate-500">Senior, Staff, Tech Lead & Engineering Manager</span>
+                            <span class="block text-sm font-extrabold text-slate-900">5+ Years (Senior / Lead)</span>
+                            <span class="block text-[11px] font-medium text-slate-500">Senior, Staff, Tech Lead &amp; Engineering Manager</span>
                         </div>
                     </div>
-                    <span class="text-slate-400 group-hover:text-violet-600 transition">&rarr;</span>
+                    <span class="text-slate-400 group-hover:text-[#c83223] transition">&rarr;</span>
                 </button>
             </div>
         </section>
@@ -244,31 +376,31 @@
                 <p class="text-sm font-medium text-slate-600">Disclosed directly by employers — zero recruiter spread.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2">
-                <button type="button" onclick="selectPackage(0)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                <button type="button" onclick="selectPackage(0)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
                     <span class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center text-lg shrink-0">🤝</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">Market Standard</span>
+                        <span class="block text-sm font-extrabold text-slate-900">Market Standard</span>
                         <span class="block text-[11px] font-medium text-slate-500">Show all verified roles</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectPackage(6)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-lg shrink-0">💰</span>
+                <button type="button" onclick="selectPackage(6)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg shrink-0">💰</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">6 - 12 LPA</span>
-                        <span class="block text-[11px] font-medium text-slate-500">Early growth & Tier-1 startups</span>
+                        <span class="block text-sm font-extrabold text-slate-900">6 - 12 LPA</span>
+                        <span class="block text-[11px] font-medium text-slate-500">Early growth &amp; Tier-1 startups</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectPackage(12)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">💎</span>
+                <button type="button" onclick="selectPackage(12)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-violet-50 text-violet-700 flex items-center justify-center text-lg shrink-0">💎</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">12 - 25 LPA</span>
+                        <span class="block text-sm font-extrabold text-slate-900">12 - 25 LPA</span>
                         <span class="block text-[11px] font-medium text-slate-500">High-growth tech companies</span>
                     </div>
                 </button>
-                <button type="button" onclick="selectPackage(25)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-violet-50/70 border-2 border-slate-200 hover:border-violet-500 text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
-                    <span class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center text-lg shrink-0">🚀</span>
+                <button type="button" onclick="selectPackage(25)" class="quiz-option-btn p-4 rounded-2xl bg-white hover:bg-rose-50/50 border-2 border-slate-200 hover:border-[#c83223] text-left transition flex items-center gap-3.5 group cursor-pointer shadow-2xs hover:shadow-md">
+                    <span class="w-10 h-10 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center text-lg shrink-0">🚀</span>
                     <div>
-                        <span class="block text-sm font-extrabold text-slate-900 group-hover:text-violet-900">25+ LPA</span>
+                        <span class="block text-sm font-extrabold text-slate-900">25+ LPA</span>
                         <span class="block text-[11px] font-medium text-slate-500">Top-tier product engineering</span>
                     </div>
                 </button>
@@ -279,18 +411,18 @@
         <section id="step5" class="step-card hidden space-y-5">
             <!-- Loading screen -->
             <div id="quizMatchLoading" class="text-center py-12 space-y-4">
-                <div class="w-14 h-14 rounded-2xl bg-violet-600 text-white mx-auto flex items-center justify-center shadow-md shadow-violet-500/20">
+                <div class="w-14 h-14 rounded-2xl bg-[#c83223] text-white mx-auto flex items-center justify-center shadow-md shadow-[#c83223]/30">
                     <div class="w-7 h-7 border-3 border-white border-t-transparent rounded-full animate-spin"></div>
                 </div>
                 <div class="space-y-1">
                     <h3 class="text-lg font-black text-slate-950">Scanning Direct ATS Openings...</h3>
-                    <p class="text-xs font-semibold text-slate-500">Checking Greenhouse, Ashby & Lever corporate career pages</p>
+                    <p class="text-xs font-semibold text-slate-500">Checking Greenhouse, Ashby &amp; Lever corporate career pages</p>
                 </div>
             </div>
 
             <!-- Instant Results Container -->
             <div id="quizMatchResults" class="hidden space-y-5">
-                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-50 via-white to-violet-50 border-2 border-emerald-300 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
+                <div class="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-emerald-50 via-white to-rose-50 border-2 border-emerald-200 text-center sm:text-left flex flex-col sm:flex-row items-center justify-between gap-3 shadow-xs">
                     <div>
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black uppercase tracking-wider mb-1">
                             <span>✓ Direct Match Ready</span>
@@ -303,7 +435,7 @@
                         </p>
                     </div>
                     <div class="text-center sm:text-right shrink-0">
-                        <span class="text-2xl sm:text-3xl font-black text-violet-700 block" id="matchedCountDisplay">15+</span>
+                        <span class="text-2xl sm:text-3xl font-black text-[#c83223] block" id="matchedCountDisplay">15+</span>
                         <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Live Openings</span>
                     </div>
                 </div>
@@ -313,20 +445,20 @@
                     <!-- Populated dynamically via JS -->
                 </div>
 
-                <!-- Frictionless 1-Tap Save To Email Form (Instant Sign Up Without Passwords/OTP) -->
-                <div class="p-5 sm:p-6 rounded-3xl bg-white border-2 border-violet-300 shadow-xl space-y-3.5 text-center sm:text-left">
+                <!-- Frictionless 1-Tap Save To Email Form -->
+                <div class="p-5 sm:p-6 rounded-3xl bg-white border-2 border-slate-200 shadow-xl space-y-3.5 text-center sm:text-left">
                     <div class="flex items-center gap-3">
-                        <div class="w-10 h-10 rounded-2xl bg-violet-100 text-violet-700 flex items-center justify-center text-lg shrink-0">📬</div>
+                        <div class="w-10 h-10 rounded-2xl bg-rose-50 text-[#c83223] flex items-center justify-center text-lg shrink-0">📬</div>
                         <div>
-                            <h4 class="text-base font-black text-slate-950 tracking-tight">Save my matches (free & instant)</h4>
+                            <h4 class="text-base font-black text-slate-950 tracking-tight">Save my matches (free &amp; instant)</h4>
                             <p class="text-xs text-slate-500 font-semibold">Enter your email to unlock all direct links — no password needed.</p>
                         </div>
                     </div>
 
                     <form id="quizInstantSaveForm" onsubmit="handleQuizInstantSave(event)" class="space-y-3">
                         <div class="flex flex-col sm:flex-row gap-2">
-                            <input type="email" id="quizEmailInput" required placeholder="Enter your email (e.g. name@gmail.com)" class="flex-1 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-violet-500 focus:bg-white focus:outline-none text-sm font-medium text-slate-900 transition">
-                            <button type="submit" id="quizSaveSubmitBtn" class="px-6 py-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white font-black text-xs uppercase tracking-wider shadow-md hover:scale-[1.02] active:scale-98 transition cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
+                            <input type="email" id="quizEmailInput" required placeholder="Enter your email (e.g. name@gmail.com)" class="flex-1 px-4 py-3 rounded-xl bg-slate-50 border border-slate-200 focus:border-[#c83223] focus:bg-white focus:outline-none text-sm font-medium text-slate-900 transition">
+                            <button type="submit" id="quizSaveSubmitBtn" class="almond-cta-crimson px-6 py-3 rounded-xl text-white font-bold text-xs uppercase tracking-wider cursor-pointer flex items-center justify-center gap-1.5 shrink-0 whitespace-nowrap">
                                 <span>Save &amp; View All Jobs &rarr;</span>
                             </button>
                         </div>
@@ -341,18 +473,19 @@
 
                 <!-- Link to Main Board -->
                 <div class="text-center pt-2">
-                    <a href="/" class="text-xs font-bold text-slate-500 hover:text-violet-700 underline transition">
+                    <a href="/" class="text-xs font-bold text-slate-600 hover:text-[#c83223] underline transition">
                         Or explore 9,000+ active openings across 3.3M+ company portals &rarr;
                     </a>
                 </div>
             </div>
         </section>
 
+        </div>
     </main>
 
-    <!-- Simple Trust Footer -->
-    <footer class="w-full py-4 text-center text-xs text-slate-400 border-t border-slate-200/80 bg-white/50">
-        <p>&copy; 2026 Almond Jobs &bull; Direct Corporate ATS Ingestion &bull; No Recruiters</p>
+    <!-- Simple Obsidian Trust Footer -->
+    <footer class="relative z-10 w-full py-4 text-center text-xs text-zinc-400 border-t border-white/10 bg-[#0a0a0c]/88 backdrop-blur-md">
+        <p>No brokers &bull; Company career pages only &bull; Pay shown where disclosed</p>
     </footer>
 
     <!-- Quiz Logic Script -->
@@ -488,24 +621,24 @@
                 const safeUrl = (item.url && item.url.startsWith("http")) ? item.url : "#save-email";
 
                 const actionBtn = isSample
-                    ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-violet-700 text-white font-extrabold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+                    ? `<a href="${safeUrl}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
                         <span>Apply Direct ↗</span>
                        </a>`
-                    : `<button type="button" onclick="document.getElementById('quizEmailInput')?.focus()" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-black text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
+                    : `<button type="button" onclick="document.getElementById('quizEmailInput')?.focus()" class="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white font-bold text-xs shadow-xs flex items-center justify-center gap-1.5 transition whitespace-nowrap">
                         <span>🔒 Save Email to Unlock</span>
                        </button>`;
 
                 const card = document.createElement("div");
-                card.className = "p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs hover:shadow-md hover:border-violet-300 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left";
+                card.className = "p-4 rounded-2xl bg-white border border-slate-200 shadow-2xs hover:shadow-md hover:border-[#c83223]/50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left";
                 card.innerHTML = `
                     <div class="flex items-start gap-3 min-w-0 flex-1">
-                        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-violet-600 to-indigo-600 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
+                        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white font-black text-base flex items-center justify-center shrink-0 shadow-xs">
                             ${letter}
                         </div>
                         <div class="min-w-0 space-y-1">
                             <div class="flex items-center gap-2 flex-wrap">
                                 <h4 class="text-sm font-black text-slate-950">${comp}</h4>
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-50 text-violet-800 border border-violet-200">Corporate Portal</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Corporate Portal</span>
                                 <span class="text-[10px] font-medium text-slate-500">${dateStr}</span>
                             </div>
                             <div class="text-xs font-bold text-slate-800">${role}</div>
@@ -563,10 +696,9 @@
                     localStorage.setItem("almond_user_email", email);
                 }
 
-                if (typeof fbq === "function") {
+                if (typeof fbq === "function" && !_almondQuizGpc && !_almondQuizOptOut) {
                     fbq('track', 'CompleteRegistration', {
-                        content_name: 'Quiz Save Email',
-                        email: email
+                        content_name: 'Quiz Save Registration'
                     });
                 }
 
@@ -587,7 +719,98 @@
 
         document.addEventListener("DOMContentLoaded", () => {
             if (window.lucide) lucide.createIcons();
+            const qTrack = document.getElementById("quizDomainScrollTrack");
+            if (qTrack) {
+                const items = [
+                    { time: "Posted now", live: true, role: "Google · Software Engineer", meta: "IT & Cloud · Bengaluru", domain: "careers.google.com" },
+                    { time: "30 mins ago", live: true, role: "Goldman Sachs · Financial Analyst", meta: "Finance & Banking · Mumbai", domain: "goldmansachs.com" },
+                    { time: "Today", live: false, role: "Amazon · Operations Manager", meta: "Operations · Hyderabad", domain: "amazon.jobs" },
+                    { time: "Posted now", live: true, role: "Microsoft · Cloud Solutions Engineer", meta: "Enterprise IT · Hybrid", domain: "careers.microsoft.com" },
+                    { time: "30 mins ago", live: true, role: "Deloitte · Business Analyst", meta: "Consulting · Gurugram", domain: "jobs2.deloitte.com" },
+                    { time: "Today", live: false, role: "NVIDIA · Deep Learning Engineer", meta: "AI Hardware · Remote", domain: "nvidia.wd5.myworkdayjobs.com" },
+                    { time: "Posted now", live: true, role: "JPMorgan Chase · Risk & Finance Associate", meta: "Investment Banking · Mumbai", domain: "careers.jpmorgan.com" },
+                    { time: "Today", live: false, role: "Flipkart · Product & Supply Chain Lead", meta: "E-Commerce · Bengaluru", domain: "flipkartcareers.com" }
+                ];
+                const makeCard = (d, i, clone) => {
+                    const card = document.createElement("div");
+                    if (clone) card.setAttribute("aria-hidden", "true");
+                    card.className = `quiz-preview-glass-card rounded-2xl p-4 ${i % 2 === 0 ? "mr-4" : "ml-4"}`;
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between gap-2 text-[11px] font-bold ${d.live ? "text-emerald-400" : "text-violet-300"} mb-1">
+                            <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full ${d.live ? "bg-emerald-400" : "bg-violet-400"}"></span><span>${d.time}</span></span>
+                            <span class="font-mono text-[10px] text-violet-300/90 bg-violet-500/15 border border-violet-300/20 px-2 py-0.5 rounded-full truncate max-w-[165px]">${d.domain}</span>
+                        </div>
+                        <div class="text-base font-extrabold text-white tracking-tight">${d.role}</div>
+                        <div class="text-xs text-zinc-400 font-medium mt-0.5">${d.meta}</div>
+                    `;
+                    return card;
+                };
+                qTrack.innerHTML = "";
+                items.forEach((d, i) => qTrack.appendChild(makeCard(d, i, false)));
+                items.forEach((d, i) => qTrack.appendChild(makeCard(d, i, true)));
+            }
         });
+    </script>
+    <!-- Mandatory Session Human Check for Quick Start -->
+    <div id="quizHumanGate" class="hidden fixed inset-0 bg-slate-950/95 backdrop-blur-xl z-[99999] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Security Verification">
+        <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-slate-200 text-slate-900 text-center">
+            <img src="/static/favicon-192x192.png?v=6" alt="Almond Jobs" class="w-12 h-12 rounded-2xl mx-auto mb-3 shadow-md object-cover">
+            <h3 class="font-black text-slate-950 text-lg tracking-tight">Security Checkpoint</h3>
+            <p class="text-xs text-slate-600 mt-1 mb-4 font-medium">Verify you are human to load Almond Jobs for this session.</p>
+            <label for="quizHumanCheckbox" id="quizHumanBoxLabel" class="w-full min-h-[58px] py-3 px-4 bg-slate-50 hover:bg-violet-50 border-2 border-slate-300 hover:border-violet-500 rounded-2xl flex items-center justify-between gap-3 cursor-pointer select-none">
+                <span class="flex items-center gap-3">
+                    <input type="checkbox" id="quizHumanCheckbox" class="w-6 h-6 rounded border-slate-400 accent-violet-600 cursor-pointer">
+                    <span id="quizHumanBtnText" class="text-sm font-extrabold text-slate-900">I am not a robot</span>
+                </span>
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Almond Shield</span>
+            </label>
+            <p id="quizHumanHint" class="text-xs text-slate-500 mt-3 font-medium">Tick the box above to verify your session and continue.</p>
+        </div>
+    </div>
+    <script>
+        (function initQuizHumanGate() {
+            try {
+                if (sessionStorage.getItem("almond_human_verified") === "true") return;
+                const gate = document.getElementById("quizHumanGate");
+                const chk = document.getElementById("quizHumanCheckbox");
+                const txt = document.getElementById("quizHumanBtnText");
+                const hint = document.getElementById("quizHumanHint");
+                if (!gate || !chk) return;
+                gate.classList.remove("hidden");
+                document.documentElement.style.overflow = "hidden";
+                let challengeData = null;
+                fetch("/api/security/human-challenge").then(r => r.ok ? r.json() : null).then(d => { if (d && d.challenge) challengeData = d.challenge; }).catch(() => {});
+                chk.addEventListener("change", async (e) => {
+                    if (!chk.checked) return;
+                    if (!e.isTrusted) {
+                        chk.checked = false;
+                        if (hint) hint.textContent = "Please click the checkbox manually.";
+                        return;
+                    }
+                    if (!challengeData) {
+                        try {
+                            const r0 = await fetch("/api/security/human-challenge");
+                            if (r0.ok) challengeData = (await r0.json()).challenge;
+                        } catch (_) {}
+                    }
+                    const res = await fetch("/api/security/verify-human", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ check_method: "checkbox", is_trusted: true, challenge: challengeData })
+                    });
+                    if (res.ok) {
+                        sessionStorage.setItem("almond_human_verified", "true");
+                        if (txt) txt.textContent = "Human Verified ✓";
+                        if (hint) hint.textContent = "Verification confirmed! Continuing...";
+                        document.documentElement.style.overflow = "";
+                        setTimeout(() => gate.classList.add("hidden"), 250);
+                    } else {
+                        chk.checked = false;
+                        if (hint) hint.textContent = "Verification check failed. Please try again.";
+                    }
+                });
+            } catch (_) {}
+        })();
     </script>
 </body>
 </html>

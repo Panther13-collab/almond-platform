@@ -291,3 +291,78 @@ def send_recovery_offer_email(
         return {"delivered": True, "email": clean_email}
     except Exception as e:
         return {"delivered": False, "error": str(e)}
+
+
+def send_feedback_reply_email(
+    to_email: str,
+    candidate_name: str = "Candidate",
+    original_message: str = "",
+    admin_reply: str = "",
+) -> dict:
+    """Send an official founder/team email reply directly to a candidate who submitted feedback."""
+    import html
+    clean_email = (to_email or "").strip().lower()
+    if not clean_email or "@" not in clean_email:
+        return {"delivered": False, "error": "Candidate email missing or invalid."}
+    if not Config.is_smtp_configured():
+        return {"delivered": False, "error": "SMTP credentials not configured in environment."}
+
+    safe_name = html.escape((candidate_name or "Candidate").strip() or "Candidate")
+    safe_orig = html.escape((original_message or "").strip()[:500])
+    safe_reply = html.escape((admin_reply or "").strip()[:2000]).replace("\n", "<br>")
+
+    html_body = f"""<!DOCTYPE html>
+<html lang="en">
+<body style="margin:0;padding:32px 16px;background:#f8fafc;font-family:-apple-system,BlinkMacSystemFont,'Inter',sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" style="max-width:540px;background:#ffffff;border-radius:18px;border:1px solid #e2e8f0;padding:32px;text-align:left;">
+          <tr>
+            <td>
+              <div style="font-size:12px;font-weight:700;color:#5b4be0;margin-bottom:8px;letter-spacing:0.04em;">ALMOND JOBS &bull; TEAM RESPONSE</div>
+              <h1 style="margin:0 0 12px;font-size:20px;font-weight:800;color:#0f172a;">Thanks for reaching out, {safe_name}!</h1>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#334155;">Our team reviewed your feedback and replied below:</p>
+              <div style="background:#f8fafc;border-left:3px solid #cbd5e1;padding:12px 14px;border-radius:0 10px 10px 0;margin:0 0 16px;font-size:12.5px;color:#64748b;">
+                <strong style="color:#475569;">Your message:</strong><br>{safe_orig}
+              </div>
+              <div style="background:#eef2ff;border:1px solid #c7d2fe;padding:14px 16px;border-radius:12px;margin:0 0 22px;font-size:14px;line-height:1.6;color:#1e1b4b;">
+                {safe_reply}
+              </div>
+              <p style="margin:0;font-size:12px;color:#64748b;line-height:1.5;">
+                You can reply directly to this email if you would like to share more details &bull; <a href="https://almondjobs.com" style="color:#5b4be0;text-decoration:none;font-weight:600;">almondjobs.com</a>
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>"""
+
+    try:
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = "Re: Your Feedback on Almond Jobs"
+        msg["From"] = Config.SMTP_FROM or f"Almond Jobs <{Config.SMTP_USER}>"
+        msg["To"] = clean_email
+        msg["Reply-To"] = Config.SMTP_USER
+        plain = f"Hi {candidate_name},\n\nYour feedback:\n{original_message}\n\nOur reply:\n{admin_reply}\n\nReply directly to continue the conversation.\n"
+        msg.attach(MIMEText(plain, "plain", "utf-8"))
+        msg.attach(MIMEText(html_body, "html", "utf-8"))
+
+        context = ssl.create_default_context()
+        if Config.SMTP_PORT == 465:
+            with smtplib.SMTP_SSL(Config.SMTP_HOST, Config.SMTP_PORT, context=context, timeout=6) as server:
+                server.login(Config.SMTP_USER, Config.SMTP_PASS)
+                server.send_message(msg)
+        else:
+            with smtplib.SMTP(Config.SMTP_HOST, Config.SMTP_PORT, timeout=6) as server:
+                server.ehlo()
+                server.starttls(context=context)
+                server.ehlo()
+                server.login(Config.SMTP_USER, Config.SMTP_PASS)
+                server.send_message(msg)
+        return {"delivered": True, "email": clean_email}
+    except Exception as e:
+        return {"delivered": False, "error": str(e)}

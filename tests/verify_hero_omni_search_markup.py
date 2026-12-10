@@ -13,7 +13,8 @@ class TestHeroOmniSearchMarkup(unittest.TestCase):
         self.assertIn('id="omniSearchBarContainer"', self.html, "Missing #omniSearchBarContainer")
         self.assertIn('id="omniSearchInput"', self.html, "Missing #omniSearchInput")
         self.assertIn('id="omniClearBtn"', self.html, "Missing #omniClearBtn")
-        self.assertIn('id="omniResumeUploadBtn"', self.html, "Missing #omniResumeUploadBtn")
+        self.assertNotIn('id="omniResumeUploadBtn"', self.html, "Hero #omniResumeUploadBtn should be removed from Homepage")
+        self.assertIn('id="omniBarResumeMatchBtn"', self.html, "Missing #omniBarResumeMatchBtn")
         self.assertIn('id="omniResumeFileInput"', self.html, "Missing #omniResumeFileInput")
 
     def test_omni_search_results_container_present(self):

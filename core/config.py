@@ -7,7 +7,8 @@ load_dotenv(dotenv_path=env_path, override=True)
 
 class Config:
     # Environment
-    ENV = os.getenv("ENVIRONMENT", "development")
+    ENV = (os.getenv("ENV") or os.getenv("ENVIRONMENT") or "development").strip().lower()
+    IS_PRODUCTION = (ENV == "production") or (os.getenv("RENDER", "").strip().lower() == "true")
     PORT = int(os.getenv("PORT", 8000))
 
     # Pricing

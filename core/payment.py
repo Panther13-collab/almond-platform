@@ -291,9 +291,17 @@ def verify_razorpay_signature(
                 pass
 
         pl_lower = (plan_name or "").lower()
-        if "180" in pl_lower or "6-month" in pl_lower or "6 month" in pl_lower or "dominance" in pl_lower or "6m" in pl_lower or amount_inr >= 2500:
+        if "180" in pl_lower or "6-month" in pl_lower or "6 month" in pl_lower or "dominance" in pl_lower or "6m" in pl_lower:
+            if currency == "INR" and amount_inr < 2000:
+                return {"status": "error", "http_status": 400, "message": "Payment amount mismatch for 6-Month Pro plan."}
             duration = 180
-        elif "90" in pl_lower or "mastery" in pl_lower or "3-month" in pl_lower or "3 month" in pl_lower or "sprint" in pl_lower or "3m" in pl_lower or (amount_inr >= 1500 and amount_inr < 2500):
+        elif amount_inr >= 2500:
+            duration = 180
+        elif "90" in pl_lower or "mastery" in pl_lower or "3-month" in pl_lower or "3 month" in pl_lower or "sprint" in pl_lower or "3m" in pl_lower:
+            if currency == "INR" and amount_inr < 1200:
+                return {"status": "error", "http_status": 400, "message": "Payment amount mismatch for 3-Month Pro plan."}
+            duration = 90
+        elif 1500 <= amount_inr < 2500:
             duration = 90
         elif "day" in pl_lower or "24" in pl_lower:
             duration = 1
@@ -388,8 +396,8 @@ def verify_razorpay_signature(
                 "message": f"Verification error: {str(e)}"
             }
 
-    # Unconfigured Sandbox Mode only
-    if order_id.startswith("order_sandbox_"):
+    # Unconfigured Non-Production Sandbox Mode only
+    if not Config.IS_PRODUCTION and Config.ENV != "production" and not Config.is_razorpay_configured() and order_id.startswith("order_sandbox_"):
         return _finalize_payment()
 
     return {

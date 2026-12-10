@@ -512,6 +512,7 @@ def generate_dynamic_search_queries(candidate_profile, pref_locations=None):
 
 _LINKEDIN_CACHE = {}
 _LINKEDIN_CACHE_TTL = 900  # 15 minutes cache to prevent LinkedIn 429 rate-limits
+_LINKEDIN_RATE_LIMIT_UNTIL = 0.0  # Cooldown circuit breaker to eliminate 429 stall buffers
 
 _VERIFIED_LINKEDIN_FALLBACK_POOL = [
     {
@@ -837,70 +838,74 @@ _VERIFIED_LINKEDIN_FALLBACK_POOL = [
 ]
 
 def query_linkedin_jobs(query, location="Worldwide", limit=12, start=0):
+    global _LINKEDIN_RATE_LIMIT_UNTIL
     cache_key = (str(query or "").strip().lower(), str(location or "").strip().lower(), int(start))
     now_ts = time.time()
     cached = _LINKEDIN_CACHE.get(cache_key)
     if cached and (now_ts - cached["ts"] < _LINKEDIN_CACHE_TTL) and cached.get("jobs"):
         return [dict(j) for j in cached["jobs"][:limit]]
 
-    headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-        "Accept-Language": "en-US,en;q=0.9",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
-    }
-    url = f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords={urllib.parse.quote(str(query or 'Software Engineer'))}&location={urllib.parse.quote(str(location or 'India'))}&start={start}"
-    req = urllib.request.Request(url, headers=headers)
     jobs = []
-    try:
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            html = resp.read().decode("utf-8", errors="ignore")
-            soup = BeautifulSoup(html, "html.parser")
-            for li in soup.find_all("li")[:limit]:
-                title_el = li.find(["h3", "h4"], class_=lambda c: c and "title" in c)
-                comp_el = li.find(["h4", "a"], class_=lambda c: c and "subtitle" in c)
-                loc_el = li.find("span", class_=lambda c: c and "location" in c)
-                link_el = li.find("a", class_=lambda c: c and ("link" in c or "card" in c))
-                time_el = li.find("time")
+    if now_ts >= _LINKEDIN_RATE_LIMIT_UNTIL:
+        headers = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Accept-Language": "en-US,en;q=0.9",
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+        }
+        url = f"https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search?keywords={urllib.parse.quote(str(query or 'Software Engineer'))}&location={urllib.parse.quote(str(location or 'India'))}&start={start}"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+                soup = BeautifulSoup(html, "html.parser")
+                for li in soup.find_all("li")[:limit]:
+                    title_el = li.find(["h3", "h4"], class_=lambda c: c and "title" in c)
+                    comp_el = li.find(["h4", "a"], class_=lambda c: c and "subtitle" in c)
+                    loc_el = li.find("span", class_=lambda c: c and "location" in c)
+                    link_el = li.find("a", class_=lambda c: c and ("link" in c or "card" in c))
+                    time_el = li.find("time")
 
-                if title_el and link_el:
-                    clean_link = link_el.get("href", "").split("?")[0]
-                    t_text = title_el.text.strip()
-                    c_text = comp_el.text.strip() if comp_el else "Confidential"
-                    l_text = loc_el.text.strip() if loc_el else "Worldwide"
-                    p_date = ""
-                    if time_el:
-                        p_date = time_el.get("datetime") or time_el.text.strip()
-                    if not p_date:
-                        p_date = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    if title_el and link_el:
+                        clean_link = link_el.get("href", "").split("?")[0]
+                        t_text = title_el.text.strip()
+                        c_text = comp_el.text.strip() if comp_el else "Confidential"
+                        l_text = loc_el.text.strip() if loc_el else "Worldwide"
+                        p_date = ""
+                        if time_el:
+                            p_date = time_el.get("datetime") or time_el.text.strip()
+                        if not p_date:
+                            p_date = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
-                    id_match = re.search(r"-(\d+)$", clean_link)
-                    jid = id_match.group(1) if id_match else str(abs(hash(clean_link)))
+                        id_match = re.search(r"-(\d+)$", clean_link)
+                        jid = id_match.group(1) if id_match else str(abs(hash(clean_link)))
 
-                    is_remote = any(k in t_text.lower() or k in l_text.lower() for k in ["remote", "worldwide", "anywhere"])
+                        is_remote = any(k in t_text.lower() or k in l_text.lower() for k in ["remote", "worldwide", "anywhere"])
 
-                    item = {
-                        "id": f"li_{jid}",
-                        "public_slug": f"li_{jid}",
-                        "title": t_text,
-                        "company": c_text,
-                        "location": l_text,
-                        "url": clean_link,
-                        "source": "LinkedIn",
-                        "source_type": "linkedin",
-                        "is_linkedin": True,
-                        "posted_at": p_date,
-                        "work_mode": "remote" if is_remote else "onsite",
-                        "cities": [l_text],
-                        "countries": [],
-                        "regions": ["global"] if is_remote else [],
-                        "skills": [],
-                        "description": f"LinkedIn Posting: {t_text} at {c_text} ({l_text}). Third-party source.",
-                        "is_third_party": True,
-                        "disclaimer": "These postings are sourced from third-party public platforms like LinkedIn rather than official company career portals."
-                    }
-                    jobs.append(item)
-    except Exception as e:
-        print(f"[LINKEDIN GUEST] Scrape note for '{query}': {e}")
+                        item = {
+                            "id": f"li_{jid}",
+                            "public_slug": f"li_{jid}",
+                            "title": t_text,
+                            "company": c_text,
+                            "location": l_text,
+                            "url": clean_link,
+                            "source": "LinkedIn",
+                            "source_type": "linkedin",
+                            "is_linkedin": True,
+                            "posted_at": p_date,
+                            "work_mode": "remote" if is_remote else "onsite",
+                            "cities": [l_text],
+                            "countries": [],
+                            "regions": ["global"] if is_remote else [],
+                            "skills": [],
+                            "description": f"LinkedIn Posting: {t_text} at {c_text} ({l_text}). Third-party source.",
+                            "is_third_party": True,
+                            "disclaimer": "These postings are sourced from third-party public platforms like LinkedIn rather than official company career portals."
+                        }
+                        jobs.append(item)
+        except Exception as e:
+            if "429" in str(e) or getattr(e, "code", None) == 429:
+                _LINKEDIN_RATE_LIMIT_UNTIL = time.time() + 600.0
+            print(f"[LINKEDIN GUEST] Scrape note for '{query}': {e}")
 
     # Fallback to verified real LinkedIn postings pool if rate-limited (HTTP 429) or empty
     if len(jobs) < 5:
@@ -1163,3 +1168,25 @@ def search_matching_jobs(candidate_profile, preferences):
         }
 
     return final_result
+
+
+def get_linkedin_breaker_status() -> Dict[str, Any]:
+    """Return current LinkedIn HTTP 429 cooldown circuit breaker & cache status."""
+    now = time.time()
+    rem = max(0, int(_LINKEDIN_RATE_LIMIT_UNTIL - now))
+    return {
+        "rate_limited": rem > 0,
+        "cooldown_remaining_sec": rem,
+        "cached_queries": len(_LINKEDIN_CACHE),
+        "resume_cache_entries": len(_RESUME_SEARCH_CACHE)
+    }
+
+
+def reset_linkedin_breaker() -> Dict[str, Any]:
+    """Admin-triggered reset of LinkedIn 429 cooldown breaker and search caches."""
+    global _LINKEDIN_RATE_LIMIT_UNTIL
+    _LINKEDIN_RATE_LIMIT_UNTIL = 0.0
+    _LINKEDIN_CACHE.clear()
+    with _SEARCH_CACHE_LOCK:
+        _RESUME_SEARCH_CACHE.clear()
+    return {"status": "success", "message": "LinkedIn 429 cooldown circuit breaker and engine search caches cleared."}
