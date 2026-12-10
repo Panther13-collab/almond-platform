@@ -410,13 +410,13 @@ def render_category_page(slug: str) -> str:
     <meta property="og:description" content="{html.escape(meta['description'])}">
     <meta property="og:url" content="{BASE_URL}/jobs/{slug}">
     <meta property="og:type" content="website">
-    <meta property="og:image" content="{BASE_URL}/static/almond_creamy_hero.png">
+    <meta property="og:image" content="{BASE_URL}/static/almond_explainer_poster.jpg">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{html.escape(meta['title'])}">
     <meta name="twitter:description" content="{html.escape(meta['description'])}">
     
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=4">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/tailwind-cdn.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800;900&display=swap" rel="stylesheet">
     <style>body {{ font-family: 'Plus Jakarta Sans', sans-serif; }}</style>
     

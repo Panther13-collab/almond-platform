@@ -1815,7 +1815,7 @@ async def api_google_login(request: Request):
     <meta charset="utf-8">
     <title>Google Sign-In Configuration Required</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/tailwind-cdn.js"></script>
 </head>
 <body class="bg-slate-50 text-slate-800 flex items-center justify-center min-h-screen p-4 font-sans">
     <div class="max-w-md w-full bg-white rounded-3xl p-8 shadow-xl border border-slate-200 text-center space-y-4">
