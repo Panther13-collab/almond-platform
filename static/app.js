@@ -448,8 +448,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     // Check if user just completed Google OAuth or signup with pending upgrade action
     const pendingPostAuth = sessionStorage.getItem("almond_post_auth_action");
     if (pendingPostAuth === "upgrade" && isUserLoggedIn() && !isUserPaid()) {
-        sessionStorage.removeItem("almond_post_auth_action");
         setTimeout(() => {
+            const profModal = document.getElementById("profileModal");
+            const welcomeView = document.getElementById("authWelcomeView");
+            const editingWelcome = profModal && !profModal.classList.contains("hidden") && welcomeView && !welcomeView.classList.contains("hidden");
+            if (editingWelcome) return;
+            sessionStorage.removeItem("almond_post_auth_action");
             if (typeof window.openUpgradeModal === "function") window.openUpgradeModal();
         }, 800);
     }
@@ -1784,8 +1788,18 @@ function initHeroInfoModal() {
 
     const profileModal = document.getElementById('profileModal');
     if (profileModal) {
+        let _profBackdropDown = false;
+        profileModal.addEventListener('mousedown', (e) => {
+            _profBackdropDown = (e.target === profileModal);
+        });
         profileModal.addEventListener('click', (e) => {
-            if (e.target === profileModal) closeProfileModal();
+            const shouldClose = _profBackdropDown && e.target === profileModal;
+            _profBackdropDown = false;
+            if (!shouldClose) return;
+            const welcomeVisible = document.getElementById('authWelcomeView') && !document.getElementById('authWelcomeView').classList.contains('hidden');
+            const editFormVisible = document.getElementById('profileDetailsEditForm') && !document.getElementById('profileDetailsEditForm').classList.contains('hidden');
+            if (welcomeVisible || editFormVisible) return;
+            closeProfileModal();
         });
     }
 
@@ -1794,7 +1808,11 @@ function initHeroInfoModal() {
             closeHeroInfoModal();
             closeVipPricingModal();
             if (typeof window.closeVipPassModal === 'function') window.closeVipPassModal();
-            closeProfileModal();
+            const welcomeVisible = document.getElementById('authWelcomeView') && !document.getElementById('authWelcomeView').classList.contains('hidden');
+            const editFormVisible = document.getElementById('profileDetailsEditForm') && !document.getElementById('profileDetailsEditForm').classList.contains('hidden');
+            if (!welcomeVisible && !editFormVisible) {
+                closeProfileModal();
+            }
         }
     });
 }
@@ -6310,21 +6328,31 @@ window._almondSyncProfileDetailsUI = function(profileObj = null) {
         setTxt("profDispPhone", phone || "Not added");
         setTxt("profDispIntent", `${accountType === "consultancy" ? "Consultancy / Agency" : "Individual"} · ${searchingFor === "someone_else" ? "For Someone Else" : "For Myself"}`);
 
-        setVal("editProfName", name === "-" ? "" : name);
-        setVal("editProfAge", age > 0 ? String(age) : "");
-        setVal("editProfGender", gender || "");
-        setVal("editProfLocation", loc || "");
-        setVal("editProfPhone", phone || "");
-        setVal("editProfSearchingFor", searchingFor);
-        setVal("editProfAccountType", accountType);
+        const activeEl = document.activeElement;
+        const editFormEl = document.getElementById("profileDetailsEditForm");
+        const welcomeViewEl = document.getElementById("authWelcomeView");
+        const isEditingProfile = Boolean(!profileObj && editFormEl && !editFormEl.classList.contains("hidden") && activeEl && editFormEl.contains(activeEl));
+        const isEditingWelcome = Boolean(!profileObj && welcomeViewEl && !welcomeViewEl.classList.contains("hidden"));
 
-        setVal("welcomeFullNameInput", name === "-" ? "" : name);
-        setVal("welcomeAgeInput", age > 0 ? String(age) : "");
-        setVal("welcomeGenderSelect", gender || "");
-        setVal("welcomeLocationInput", loc || "");
-        setVal("welcomePhoneInput", phone || "");
-        setVal("welcomeSearchingForSelect", searchingFor);
-        setVal("welcomeAccountTypeSelect", accountType);
+        if (!isEditingProfile) {
+            setVal("editProfName", name === "-" ? "" : name);
+            setVal("editProfAge", age > 0 ? String(age) : "");
+            setVal("editProfGender", gender || "");
+            setVal("editProfLocation", loc || "");
+            setVal("editProfPhone", phone || "");
+            setVal("editProfSearchingFor", searchingFor);
+            setVal("editProfAccountType", accountType);
+        }
+
+        if (!isEditingWelcome) {
+            setVal("welcomeFullNameInput", name === "-" ? "" : name);
+            setVal("welcomeAgeInput", age > 0 ? String(age) : "");
+            setVal("welcomeGenderSelect", gender || "");
+            setVal("welcomeLocationInput", loc || "");
+            setVal("welcomePhoneInput", phone || "");
+            setVal("welcomeSearchingForSelect", searchingFor);
+            setVal("welcomeAccountTypeSelect", accountType);
+        }
     } catch (_) {}
 };
 
@@ -6447,6 +6475,49 @@ window.handleWelcomeDone = async function() {
     window.cancelOtpVerification();
     window.closeProfileModal();
     window.updateTopProfileBar();
+
+    // Execute any deferred post-auth actions only after Welcome intake completes
+    const postAuthAction = sessionStorage.getItem("almond_post_auth_action") || (window._pendingVipUpgrade ? "upgrade" : "");
+    if (postAuthAction === "upgrade" || postAuthAction === "upgrade_checkout") {
+        sessionStorage.removeItem("almond_post_auth_action");
+        const pendingTier = sessionStorage.getItem("almond_pending_checkout_tier");
+        sessionStorage.removeItem("almond_pending_checkout_tier");
+        window._pendingVipUpgrade = false;
+        setTimeout(() => {
+            if (typeof window.openVipPassModal === "function") {
+                window.openVipPassModal();
+                if (pendingTier && typeof window.selectVipPurchaseTier === "function") {
+                    window.selectVipPurchaseTier(pendingTier);
+                }
+                if (postAuthAction === "upgrade_checkout" && typeof window.isUserPaid === "function" && !window.isUserPaid()) {
+                    setTimeout(() => {
+                        if (typeof window.executeVipPassCheckout === "function") window.executeVipPassCheckout();
+                    }, 300);
+                }
+            } else if (typeof window.openUpgradeModal === "function") {
+                window.openUpgradeModal();
+            }
+        }, 250);
+        return;
+    }
+
+    const pendingAiAction = sessionStorage.getItem("almond_pending_ai_action");
+    const pendingAiJobStr = sessionStorage.getItem("almond_pending_ai_job");
+    if (pendingAiAction && pendingAiJobStr) {
+        sessionStorage.removeItem("almond_pending_ai_action");
+        sessionStorage.removeItem("almond_pending_ai_job");
+        try {
+            const pendingJob = JSON.parse(pendingAiJobStr);
+            setTimeout(() => {
+                if (pendingAiAction === "pitch" && typeof window.openPitchModal === "function") {
+                    window.openPitchModal(pendingJob);
+                } else if (pendingAiAction === "cover_letter" && typeof window.openCoverLetterModal === "function") {
+                    window.openCoverLetterModal(pendingJob);
+                }
+            }, 250);
+            return;
+        } catch (_) {}
+    }
 
     // Resume pending search if any
     if (window._pendingJobSearch) {
@@ -6778,15 +6849,7 @@ window.handleVerifyOtpSubmit = async function() {
         if (typeof window._almondSyncProfileDetailsUI === "function") window._almondSyncProfileDetailsUI(data);
         if (authWelcomeView) authWelcomeView.classList.remove("hidden");
         const contribFtr = document.getElementById("profileBottomContributeSection");
-        const postAuthAction = sessionStorage.getItem("almond_post_auth_action");
-        if (postAuthAction === "upgrade") {
-            sessionStorage.removeItem("almond_post_auth_action");
-            setTimeout(() => {
-                if (typeof closeAuthModal === "function") closeAuthModal();
-                if (typeof window.openUpgradeModal === "function") window.openUpgradeModal();
-            }, 500);
-            return;
-        }
+        // Keep Welcome Intake open until user clicks "Enter Platform & Explore"; deferred upgrade runs inside handleWelcomeDone()
         if (contribFtr) contribFtr.classList.add("hidden");
         if (window.lucide) lucide.createIcons();
 
@@ -6925,49 +6988,7 @@ window.executeDirectSignupFallback = async function(email, password, fullName) {
         window.updateTopProfileBar();
         if (typeof window.refreshUnlockedFeedsAfterAuth === "function") window.refreshUnlockedFeedsAfterAuth();
 
-        const postAuthAction = sessionStorage.getItem("almond_post_auth_action") || (window._pendingVipUpgrade ? "upgrade" : "");
-        if (postAuthAction === "upgrade" || postAuthAction === "upgrade_checkout") {
-            sessionStorage.removeItem("almond_post_auth_action");
-            const pendingTier = sessionStorage.getItem("almond_pending_checkout_tier");
-            sessionStorage.removeItem("almond_pending_checkout_tier");
-            window._pendingVipUpgrade = false;
-            window.closeProfileModal();
-            setTimeout(() => {
-                if (typeof window.openVipPassModal === "function") {
-                    window.openVipPassModal();
-                    if (pendingTier && typeof window.selectVipPurchaseTier === "function") {
-                        window.selectVipPurchaseTier(pendingTier);
-                    }
-                    if (postAuthAction === "upgrade_checkout" && typeof window.isUserPaid === "function" && !window.isUserPaid()) {
-                        setTimeout(() => {
-                            if (typeof window.executeVipPassCheckout === "function") window.executeVipPassCheckout();
-                        }, 300);
-                    }
-                }
-            }, 350);
-            return data;
-        }
-
-        const pendingAiAction = sessionStorage.getItem("almond_pending_ai_action");
-        const pendingAiJobStr = sessionStorage.getItem("almond_pending_ai_job");
-        if (pendingAiAction && pendingAiJobStr) {
-            sessionStorage.removeItem("almond_pending_ai_action");
-            sessionStorage.removeItem("almond_pending_ai_job");
-            try {
-                const pendingJob = JSON.parse(pendingAiJobStr);
-                window.closeProfileModal();
-                setTimeout(() => {
-                    if (pendingAiAction === "pitch" && typeof window.openPitchModal === "function") {
-                        window.openPitchModal(pendingJob);
-                    } else if (pendingAiAction === "cover_letter" && typeof window.openCoverLetterModal === "function") {
-                        window.openCoverLetterModal(pendingJob);
-                    }
-                }, 400);
-                return data;
-            } catch (_) {}
-        }
-
-        // Show celebratory in-app Welcome View
+        // Show celebratory in-app Welcome Intake View and keep it open until user finishes editing & clicks "Enter Platform & Explore"
         const authFormView = document.getElementById("authFormView");
         const authOtpStep = document.getElementById("authOtpStep");
         const authWelcomeView = document.getElementById("authWelcomeView");
@@ -6985,18 +7006,6 @@ window.executeDirectSignupFallback = async function(email, password, fullName) {
         const contribFtr = document.getElementById("profileBottomContributeSection");
         if (contribFtr) contribFtr.classList.add("hidden");
         if (window.lucide) lucide.createIcons();
-
-        // If candidate was intercepted while clicking search, immediately resume search!
-        if (window._pendingJobSearch) {
-            window._pendingJobSearch = false;
-            setTimeout(() => {
-                window.closeProfileModal();
-                if (typeof executeSearch === "function") {
-                    executeSearch();
-                    window.goToSlide(3);
-                }
-            }, 1200);
-        }
         return data;
     } catch (err) {
         if (errBox && errText) {
@@ -7123,6 +7132,7 @@ async function completeGoogleAuth(payload) {
         if (modalTitleText) modalTitleText.textContent = "Welcome to Almond Jobs";
         if (modalSubtitleText) modalSubtitleText.textContent = "Signed in with Google";
         if (welcomeUserName) welcomeUserName.textContent = data.full_name || "Candidate";
+        if (typeof window._almondSyncProfileDetailsUI === "function") window._almondSyncProfileDetailsUI(data);
         if (authWelcomeView) authWelcomeView.classList.remove("hidden");
         const contribFtr = document.getElementById("profileBottomContributeSection");
         if (contribFtr) contribFtr.classList.add("hidden");
@@ -11517,9 +11527,14 @@ function closeAnyActiveModal() {
 
     const profModal = document.getElementById("profileModal");
     if (isVisible(profModal)) {
-        if (typeof closeProfileModal === "function") closeProfileModal();
-        else profModal.classList.add("hidden");
-        closedAny = true;
+        const wView = document.getElementById("authWelcomeView");
+        const eForm = document.getElementById("profileDetailsEditForm");
+        const keepOpen = (wView && !wView.classList.contains("hidden")) || (eForm && !eForm.classList.contains("hidden"));
+        if (!keepOpen) {
+            if (typeof closeProfileModal === "function") closeProfileModal();
+            else profModal.classList.add("hidden");
+            closedAny = true;
+        }
     }
 
     const vipPass = document.getElementById("vipPassModal");
